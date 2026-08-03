@@ -16965,7 +16965,7 @@ PrefabInstance:
         type: 3}
       propertyPath: m_Controller
       value: 
-      objectReference: {fileID: 9100000, guid: 3189156efc948aa4387711f297cc5027, type: 2}
+      objectReference: {fileID: 0}
     - target: {fileID: 5866666021909216657, guid: f8a70080ed072c5488e9336df5319d2b,
         type: 3}
       propertyPath: m_ApplyRootMotion

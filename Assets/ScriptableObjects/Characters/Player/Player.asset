@@ -2818,6 +2818,13 @@ MonoBehaviour:
       serializedVersion: 2
       m_Bits: 256
     <AttackBufferDuration>k__BackingField: 0.2
+  <LockOnData>k__BackingField:
+    <SearchRadius>k__BackingField: 12
+    <ReleaseRadius>k__BackingField: 16
+    <TargetLayerMask>k__BackingField:
+      serializedVersion: 2
+      m_Bits: 256
+    <MaximumViewportDistance>k__BackingField: 0.6
   references:
     version: 2
     RefIds: []

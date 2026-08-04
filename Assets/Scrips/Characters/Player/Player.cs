@@ -26,7 +26,9 @@ public class Player : MonoBehaviour
     public IWeaponController WeaponController => weaponControllerSource as IWeaponController;
     public Rigidbody Rigidbody { get; private set; }
     public Transform MainCameraTransform { get; private set; }
-    
+    // 镜头锁定运行时控制器；由 Player 持有，移动/战斗状态只读取其结果，不改写锁定流程。
+    public PlayerLockOnController LockOnController { get; private set; }
+
     private PlayerMovementStateMachine movementStateMachine;
 
     private void Awake()
@@ -35,6 +37,9 @@ public class Player : MonoBehaviour
         Animancer = GetComponent<AnimancerComponent>();
         Animator = Animancer.Animator;
         Input = GetComponent<PlayerInput>();
+        // PlayerActions 是结构体，未初始化时内部 wrapper 为空。
+        // OnEnable 中的锁定输入订阅早于 PlayerInput 自身的 Awake，这里先手动初始化保证可用。
+        Input.EnsureInitialized();
         Rigidbody = GetComponent<Rigidbody>();
         
         ColliderUtility.Initialize(gameObject);
@@ -44,7 +49,22 @@ public class Player : MonoBehaviour
         
         if (Camera.main != null) MainCameraTransform = Camera.main.transform;
 
+        // 锁定控制器依赖真实相机做屏幕中心评分，传入 Camera.main 而非仅其 Transform。
+        LockOnController = new PlayerLockOnController(Input, transform, Camera.main, Data.LockOnData, CameraUtility);
+
         movementStateMachine = new PlayerMovementStateMachine(this);
+    }
+
+    private void OnEnable()
+    {
+        // 与 OnDisable 配对订阅锁定输入，保持输入回调注册的对称性。
+        // LockOnController 在 Awake 构造，生命周期内非空，与 movementStateMachine 一致不做空判。
+        LockOnController.Enable();
+    }
+
+    private void OnDisable()
+    {
+        LockOnController.Disable();
     }
 
     private void OnValidate()
@@ -65,6 +85,8 @@ public class Player : MonoBehaviour
 
     private void Update()
     {
+        // 先更新锁定会话（可能因目标失效/越界解除），再让状态机读取当前锁定结果。
+        LockOnController.Update();
         movementStateMachine.HandleInput();
         movementStateMachine.Update();
     }

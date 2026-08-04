@@ -51,7 +51,7 @@ public class PlayerLockOnController
             return;
         }
 
-        // 目标失效（被禁用等）或超出解除半径都要解锁。第二批会补充死亡桥接。
+        // 目标失效（死亡、被禁用等）或超出解除半径都要解锁。
         if (!CurrentTarget.IsAvailable || IsBeyondReleaseRadius())
         {
             Release();

@@ -352,6 +352,30 @@ public class CombatArchitectureTests
     }
 
     [Test]
+    public void TargetingStaysIndependentOfEnemyCombat()
+    {
+        string targetingSource = File.ReadAllText(ProjectPath(
+            "Assets/Scrips/Targeting/TargetingService.cs"));
+        string targetableSource = File.ReadAllText(ProjectPath(
+            "Assets/Scrips/Targeting/Targetable.cs"));
+        string statsSource = File.ReadAllText(ProjectPath(
+            "Assets/Scrips/Characters/Enemy/EnemyStats.cs"));
+        string enemySource = File.ReadAllText(ProjectPath(
+            "Assets/Scrips/Characters/Enemy/Enemy.cs"));
+
+        // 索敌层一旦认识 Enemy 的战斗属性，通用锁定就退化成敌人专用逻辑。
+        Assert.That(targetingSource, Does.Not.Contain("EnemyStats"));
+        Assert.That(targetableSource, Does.Not.Contain("EnemyStats"));
+
+        // 死亡到失锁必须经由组合根桥接：属性组件只广播 Died，不直接操作可锁定状态。
+        Assert.That(statsSource, Does.Not.Contain("Targetable"));
+        Assert.That(statsSource, Does.Match(@"public\s+event\s+Action\s+Died\s*;"));
+        Assert.That(enemySource, Does.Contain("Stats.Died += OnDied"));
+        Assert.That(enemySource, Does.Contain("Stats.Died -= OnDied"));
+        Assert.That(enemySource, Does.Contain("Targetable.SetAvailable(false)"));
+    }
+
+    [Test]
     public void RemovedInfrastructureStaysRemoved()
     {
         string[] removedPaths =

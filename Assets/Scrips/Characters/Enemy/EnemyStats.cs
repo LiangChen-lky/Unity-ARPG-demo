@@ -4,6 +4,10 @@ using UnityEngine;
 // Enemy 的运行时属性入口。当前只管理生命值，未来属性也由这里统一维护。
 public class EnemyStats : MonoBehaviour
 {
+    // 生命值归零时触发；由 TakeDamage 的已死早退保证整个生命周期内只触发一次。
+    // 这里只广播“死了”这一事实，具体反应（失锁、死亡表现等）由订阅方决定。
+    public event Action Died;
+
     public float MaxHealth { get; private set; }
     public float CurrentHealth { get; private set; }
     public bool IsDead => CurrentHealth <= 0f;
@@ -37,5 +41,11 @@ public class EnemyStats : MonoBehaviour
 
         // 测试阶段记录每次实际扣血结果，便于在 Console 验证攻击命中链路。
         Debug.Log($"{gameObject.name} 受到 {damage} 点伤害，当前生命：{CurrentHealth}/{MaxHealth}。", this);
+
+        // 本次扣血导致死亡时广播；上面的已死早退确保后续伤害不会重复触发。
+        if (IsDead)
+        {
+            Died?.Invoke();
+        }
     }
 }

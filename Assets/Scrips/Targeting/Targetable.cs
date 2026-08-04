@@ -7,7 +7,7 @@ public class Targetable : MonoBehaviour
     // 锁定相机实际看向的点；一般指向胸口或头部的子物体，缺省时退回自身。
     [SerializeField] private Transform lockPoint;
 
-    // 目标当前是否可被锁定；死亡、隐身等失效由外部组合根置为 false（见第二批）。
+    // 目标当前是否可被锁定；死亡、隐身等失效由外部组合根置为 false。
     private bool isAvailable = true;
 
     // 锁定相机的 LookAt 目标；未配置 lockPoint 时使用对象自身 Transform。

@@ -250,6 +250,7 @@ MonoBehaviour:
     type: 2}
   <Stats>k__BackingField: {fileID: 100654884}
   <HitReceiver>k__BackingField: {fileID: 100654880}
+  <Targetable>k__BackingField: {fileID: 100654885}
 --- !u!114 &100654884
 MonoBehaviour:
   m_ObjectHideFlags: 0

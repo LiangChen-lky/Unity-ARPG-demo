@@ -45,10 +45,6 @@ public class PlayerCameraUtility
     // 启用锁定相机并看向目标；Brain 按 Priority 自动将其选为激活相机。
     public void EnableLockOn(Transform lookAtTarget)
     {
-        // 临时日志
-        Debug.Log("使用锁定相机");
-        Debug.Log($"目标物体: {lookAtTarget.name}");
-
         LockOnVirtualCamera.LookAt = lookAtTarget;
         LockOnVirtualCamera.enabled = true;
     }
@@ -56,9 +52,6 @@ public class PlayerCameraUtility
     // 禁用锁定相机并清空目标，Brain 自动回到自由相机。
     public void DisableLockOn()
     {
-        // 临时日志
-        Debug.Log("使用自由相机");
-
         LockOnVirtualCamera.enabled = false;
         LockOnVirtualCamera.LookAt = null;
     }

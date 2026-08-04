@@ -75,16 +75,6 @@ public class TargetingService
             }
         }
 
-        // 临时日志
-        if (best == null)
-        {
-            Debug.Log($"锁定搜索：命中碰撞体 {count} 个，无可用目标（可能被层、视口范围或相机后方剔除）");
-        }
-        else
-        {
-            Debug.Log($"锁定搜索：命中碰撞体 {count} 个，选中 {best.name}，屏幕中心距离 {bestScore:F3}，世界距离 {Mathf.Sqrt(bestDistanceSqr):F2}");
-        }
-
         return best;
     }
 }

@@ -9717,7 +9717,6 @@ GameObject:
   - component: {fileID: 727762874}
   - component: {fileID: 727762876}
   - component: {fileID: 727762877}
-  - component: {fileID: 727762878}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -9871,37 +9870,6 @@ MonoBehaviour:
   _Animator: {fileID: 1745118887}
   _Transitions: {fileID: 0}
   _ActionOnDisable: 0
---- !u!114 &727762878
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 727762870}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 62899f850307741f2a39c98a8b639597, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.PlayerInput
-  m_Actions: {fileID: -944628639613478452, guid: 3abf76b48a9563048aa7473ceb8e49f8,
-    type: 3}
-  m_NotificationBehavior: 0
-  m_UIInputModule: {fileID: 0}
-  m_DeviceLostEvent:
-    m_PersistentCalls:
-      m_Calls: []
-  m_DeviceRegainedEvent:
-    m_PersistentCalls:
-      m_Calls: []
-  m_ControlsChangedEvent:
-    m_PersistentCalls:
-      m_Calls: []
-  m_ActionEvents: []
-  m_NeverAutoSwitchControlSchemes: 0
-  m_DefaultControlScheme: 
-  m_DefaultActionMap: 
-  m_SplitScreenIndex: -1
-  m_Camera: {fileID: 0}
 --- !u!4 &728131425 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3214405113040960797, guid: f8a70080ed072c5488e9336df5319d2b,

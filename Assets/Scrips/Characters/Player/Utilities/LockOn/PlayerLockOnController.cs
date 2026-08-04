@@ -63,15 +63,9 @@ public class PlayerLockOnController
         // 已锁定则本次按键用于主动解除；未锁定则尝试搜索目标。
         if (IsLockedOn)
         {
-            // 临时日志
-            Debug.Log("退出锁定模式");
-
             Release();
             return;
         }
-
-        // 临时日志
-        Debug.Log("进入锁定模式");
 
         Targetable target = targetingService.FindBestTarget(
             searchOrigin.position,

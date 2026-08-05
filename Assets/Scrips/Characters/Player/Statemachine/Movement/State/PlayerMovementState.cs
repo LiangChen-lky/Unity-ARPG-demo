@@ -48,6 +48,8 @@ public class PlayerMovementState : IState, ITriggerHandler
 
     public virtual void PhysicsUpdate()
     {
+        Rotate();
+
         Move();
     }
 
@@ -89,31 +91,58 @@ public class PlayerMovementState : IState, ITriggerHandler
         stateMachine.ReusableData.MovementInput = stateMachine.Player.Input.PlayerActions.Movement.ReadValue<Vector2>();
     }
 
+    // 只负责水平位移：移动方向恒由玩家输入与相机偏航决定，与角色当前朝向无关。
     private void Move()
     {
-        
         if (stateMachine.ReusableData.MovementSpeedModifier == 0f || stateMachine.ReusableData.MovementInput == Vector2.zero)
         {
             return;
         }
 
-        Vector3 movementDirection = GetMovementInput();
-        float targetYAngle = Rotate(movementDirection);
-        Vector3 targetDirection = GetTargetRotationDirection(targetYAngle);
-        
+        Vector3 movementDirection = GetMovementDirection();
+
         Vector3 currentHorizontalVelocity = GetPlayerHorizontalVelocity();
         float speed = GetMovementSpeed();
-        
-        stateMachine.Player.Rigidbody.AddForce(targetDirection * speed - currentHorizontalVelocity, ForceMode.VelocityChange);
+
+        stateMachine.Player.Rigidbody.AddForce(movementDirection * speed - currentHorizontalVelocity, ForceMode.VelocityChange);
     }
 
-    private float Rotate(Vector3 direction)
+    // 只负责角色朝向；与 Move 共用早退条件，保证无移动输入时既不位移也不转身。
+    private void Rotate()
     {
-        float directionAngle = UpdateTargetRotation(direction);
+        if (stateMachine.ReusableData.MovementSpeedModifier == 0f || stateMachine.ReusableData.MovementInput == Vector2.zero)
+        {
+            return;
+        }
+
+        UpdateFacingRotation();
 
         RotateTowardTargetRotation();
+    }
 
-        return directionAngle;
+    // 决定本帧的目标朝向角：没有朝向目标时朝向移动方向，有目标时看向目标。
+    private void UpdateFacingRotation()
+    {
+        Transform facingTarget = stateMachine.ReusableData.FacingTarget;
+
+        if (facingTarget == null)
+        {
+            UpdateTargetRotation(GetMovementInput());
+
+            return;
+        }
+
+        Vector3 directionToTarget = facingTarget.position - stateMachine.Player.transform.position;
+        directionToTarget.y = 0f;
+
+        // 与目标水平重合时方向没有定义，保持当前朝向，避免被算成正北后突然转身。
+        if (directionToTarget.sqrMagnitude <= Mathf.Epsilon)
+        {
+            return;
+        }
+
+        // 指向目标的向量已经在世界空间，不能再叠加相机偏航。
+        UpdateTargetRotation(directionToTarget, false);
     }
 
     private float AddCameraRotationToAngle(float directionAngle)
@@ -156,6 +185,15 @@ public class PlayerMovementState : IState, ITriggerHandler
     protected Vector3 GetMovementInput()
     {
         return new Vector3(stateMachine.ReusableData.MovementInput.x, 0f, stateMachine.ReusableData.MovementInput.y);
+    }
+
+    // 输入方向叠加相机偏航后的世界移动方向；算法与 UpdateTargetRotation 内部一致，但不写入朝向数据。
+    // Dash 等自行决定方向的状态复用它，保证方向口径与普通移动一致。
+    protected Vector3 GetMovementDirection()
+    {
+        float movementYAngle = AddCameraRotationToAngle(GetDirectionAngle(GetMovementInput()));
+
+        return GetTargetRotationDirection(movementYAngle);
     }
     
     protected Vector3 GetPlayerHorizontalVelocity()

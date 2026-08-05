@@ -49,7 +49,9 @@ public class PlayerDashingState : PlayerGroundedState
     {
         base.PhysicsUpdate();
 
-        if (!shouldKeepRotate)
+        // base 的 Rotate 已负责有输入时的转向，这里只补「中途松开输入」后的收尾。
+        // 两者互补而不叠加：同帧转两次会让阻尼计时双倍累加，转向快于配置的到位时间。
+        if (!shouldKeepRotate || stateMachine.ReusableData.MovementInput != Vector2.zero)
         {
             return;
         }
@@ -75,24 +77,26 @@ public class PlayerDashingState : PlayerGroundedState
     private Vector3 GetDashDirection()
     {
         Vector2 movementInput = stateMachine.ReusableData.MovementInput;
-        Vector3 dashDirection = stateMachine.Player.transform.forward;
-        dashDirection.y = 0f;
 
-        if (movementInput != Vector2.zero)
+        if (movementInput == Vector2.zero)
         {
-            dashDirection = new Vector3(movementInput.x, 0f, movementInput.y);
+            Vector3 forwardDirection = stateMachine.Player.transform.forward;
+            forwardDirection.y = 0f;
+
+            return forwardDirection;
         }
 
-        return dashDirection;
+        // 与 base 的 Move 使用同一个方向表达式（输入叠加相机偏航），
+        // 否则挑选四向动画用的方向会和实际冲刺方向差一个相机偏航角。
+        return GetMovementDirection();
     }
 
+    // 保证这次冲刺一定发生，而不是与 base 的 Move/Rotate 重复：
+    // 有输入时 base 会在下一个物理帧写入同样的值，这里写入的会被覆盖；
+    // 但站立冲刺（无输入）时 base 两道门都关闭，只有这里能给出速度和朝向。
+    // 线性阻尼为 0，因此写入的水平速度不会自衰减，冲刺中途松开方向键也能保持。
     private void Dash(Vector3 dashDirection)
     {
-        if (consecutiveDashes >= GroundedData.DashData.ConsecutiveDashesLimitAmount)
-        {
-            return;
-        }
-
         UpdateTargetRotation(dashDirection, false);
 
         stateMachine.Player.Rigidbody.linearVelocity = dashDirection * GetMovementSpeed();

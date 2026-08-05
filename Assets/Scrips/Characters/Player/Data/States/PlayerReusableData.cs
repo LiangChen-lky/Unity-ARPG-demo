@@ -6,7 +6,11 @@ public class PlayerReusableData
     public float MovementSpeedModifier { get; set; }
     public float MovementOnSlopeSpeedModifier { get; set; }
     public PlayerRotationData RotationData { get; set; }
-    
+
+    // 角色朝向目标；null 表示朝向跟随移动方向。
+    // 由 Player 写入、移动状态只读，HFSM 因此不必认识 Targetable 或锁定控制器。
+    public Transform FacingTarget { get; set; }
+
     public Vector3 CurrentJumpForce { get; set; }
     
     public bool ShouldWalk { get; set; }

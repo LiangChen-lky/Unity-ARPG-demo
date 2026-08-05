@@ -87,6 +87,10 @@ public class Player : MonoBehaviour
     {
         // 先更新锁定会话（可能因目标失效/越界解除），再让状态机读取当前锁定结果。
         LockOnController.Update();
+
+        // 锁定结果以中立的 Transform 交给状态机，HFSM 因此不必认识 Targetable 或锁定控制器。
+        movementStateMachine.ReusableData.FacingTarget = LockOnController.CurrentTarget?.LockPoint;
+
         movementStateMachine.HandleInput();
         movementStateMachine.Update();
     }

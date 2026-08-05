@@ -123,6 +123,9 @@ public class PlayerAttackState : PlayerGroundedState
         currentComboIndex = comboIndex;
         combatExecutor.BeginCombo(currentComboIndex);
 
+        // 起手朝向必须先于运动方向确定：位移要沿对准目标后的前向，而不是转身前的旧前向。
+        Vector3 motionDirection = FaceTargetOnComboStart();
+
         ComboConfig comboConfig =
             attackData.CurrentComboList.ComboConfigs[currentComboIndex];
 
@@ -134,9 +137,41 @@ public class PlayerAttackState : PlayerGroundedState
             FadeMode.FromStart);
 
         // 每段 Combo 锁定开始时的角色前向，运行过程中不根据实时 WASD 改变轨迹。
-        Vector3 motionDirection =
-            stateMachine.Player.Rigidbody.rotation * Vector3.forward;
         motionDriver.Begin(comboConfig.MotionData, motionDirection);
+    }
+
+    /// <summary>
+    /// 锁定时每段连招起手立刻对准目标，并返回本段实际采用的前向。
+    /// 段内不再跟随：攻击期间 MovementSpeedModifier 为 0，base 的 Rotate 不参与，
+    /// 因此敌人移动只影响下一段的起手方向。
+    /// 这里用瞬间对齐而非阻尼收敛，起手慢转会让命中判定方向和视觉朝向在前几帧对不上。
+    /// </summary>
+    private Vector3 FaceTargetOnComboStart()
+    {
+        Vector3 currentForward = stateMachine.Player.Rigidbody.rotation * Vector3.forward;
+
+        Transform facingTarget = stateMachine.ReusableData.FacingTarget;
+
+        if (facingTarget == null)
+        {
+            return currentForward;
+        }
+
+        Vector3 directionToTarget = facingTarget.position - stateMachine.Player.transform.position;
+        directionToTarget.y = 0f;
+
+        // 与目标水平重合时方向没有定义，保持当前朝向，避免被算成正北后突然转身。
+        if (directionToTarget.sqrMagnitude <= Mathf.Epsilon)
+        {
+            return currentForward;
+        }
+
+        // 目标角必须同步写回，否则攻击结束后其他状态会把角色收敛回起手前的旧朝向。
+        float targetAngle = UpdateTargetRotation(directionToTarget, false);
+
+        stateMachine.Player.Rigidbody.MoveRotation(Quaternion.Euler(0f, targetAngle, 0f));
+
+        return GetTargetRotationDirection(targetAngle);
     }
 
     private void HandleAttackFinished()

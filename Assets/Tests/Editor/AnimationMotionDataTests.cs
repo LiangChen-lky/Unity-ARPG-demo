@@ -112,6 +112,20 @@ public class AnimationMotionDataTests
     }
 
     [Test]
+    public void ExistingPlayerBakesSharedDodgeMotionCurve()
+    {
+        PlayerSO playerData = AssetDatabase.LoadAssetAtPath<PlayerSO>(
+            "Assets/ScriptableObjects/Characters/Player/Player.asset");
+        AnimationMotionData motionData = playerData.GroundedData.DodgeData.MotionData;
+
+        Assert.That(motionData, Is.Not.Null);
+        // 烘焙源必须已配置：八个方向共用这一条曲线，缺了它闪避就完全没有位移。
+        Assert.That(motionData.Clip, Is.Not.Null);
+        Assert.That(motionData.BakedDuration, Is.GreaterThan(0f), "闪避位移曲线尚未烘焙");
+        Assert.That(motionData.SpeedCurve.length, Is.GreaterThan(0), "闪避位移曲线尚未烘焙");
+    }
+
+    [Test]
     public void ExistingPlayerUsesJumpAndFallTransitions()
     {
         PlayerSO playerData = AssetDatabase.LoadAssetAtPath<PlayerSO>(

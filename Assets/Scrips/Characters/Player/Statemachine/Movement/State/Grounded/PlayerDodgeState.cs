@@ -5,17 +5,20 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// 锁定状态下的战斗闪避：按输入相对锁定目标的方向挑选八向动画。
-/// 本批不设后摇窗口，动画必须播完才能转状态，期间拦截闪避与跳跃输入。
+/// 位移由烘焙曲线经 MotionDriver 驱动，本批不设后摇窗口，
+/// 动画必须播完才能转状态，期间拦截闪避与跳跃输入。
 /// </summary>
 public class PlayerDodgeState : PlayerGroundedState
 {
     private readonly PlayerDodgeData dodgeData;
+    private readonly MotionDriver motionDriver;
 
     private AnimancerState dodgeAnimationState;
 
     public PlayerDodgeState(PlayerMovementStateMachine stateMachine) : base(stateMachine)
     {
         dodgeData = stateMachine.Player.Data.GroundedData.DodgeData;
+        motionDriver = new MotionDriver(stateMachine.Player.Rigidbody);
     }
 
     #region IState Methods
@@ -24,6 +27,7 @@ public class PlayerDodgeState : PlayerGroundedState
     {
         base.Enter();
 
+        // 这个值不再决定位移速度（位移交给 MotionDriver），只用来打开 base 的 Rotate 早退门。
         stateMachine.ReusableData.MovementSpeedModifier = dodgeData.SpeedModifier;
 
         // 闪避方向与八向动画共用同一个「相对目标」的角度，避免视觉方向与位移方向不一致。
@@ -34,14 +38,15 @@ public class PlayerDodgeState : PlayerGroundedState
 
         SetRotationData(dodgeData.RotationData);
 
-        // 直写速度，与 Dash 同口径。朝向交给 base 的 Rotate：SpeedModifier 非 0 且有输入时门开，
-        // UpdateFacingRotation 见 FacingTarget 非空即朝目标，因此这里不写目标角。
-        // 无输入的后闪两道门都关，线性阻尼为 0 所以速度不自衰减，朝向也保持不变。
-        stateMachine.Player.Rigidbody.linearVelocity = dodgeDirection * GetMovementSpeed();
+        // 八个方向共用同一条曲线，方向由这里锁定；曲线只提供速度大小。
+        // 朝向仍交给 base 的 Rotate：UpdateFacingRotation 见 FacingTarget 非空即朝目标。
+        motionDriver.Begin(dodgeData.MotionData, dodgeDirection);
     }
 
     public override void Exit()
     {
+        motionDriver.Stop();
+
         // Dodge 被其他状态提前打断时，旧动画不得在淡出结束后再次切换 HFSM。
         dodgeAnimationState.Events(this).OnEnd = null;
         dodgeAnimationState = null;
@@ -49,6 +54,21 @@ public class PlayerDodgeState : PlayerGroundedState
         base.Exit();
 
         SetBaseRotationData();
+    }
+
+    public override void Update()
+    {
+        base.Update();
+
+        motionDriver.SetNormalizedTime(dodgeAnimationState.NormalizedTime);
+    }
+
+    public override void PhysicsUpdate()
+    {
+        base.PhysicsUpdate();
+
+        // 放在 base 之后：base 的 Move 会按输入写一次水平速度，这里用曲线覆盖它。
+        motionDriver.PhysicsUpdate();
     }
 
     #endregion

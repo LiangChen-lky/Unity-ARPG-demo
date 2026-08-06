@@ -1048,9 +1048,22 @@ public class CombatArchitectureTests
         Assert.That(callbackEnd, Is.GreaterThan(callbackStart));
         string callbackSource = attackStateSource.Substring(callbackStart, callbackEnd - callbackStart);
 
-        // 冲刺不进入缓冲，仍在回调中即时切换状态。
-        Assert.That(callbackSource, Does.Contain("ChangeState(stateMachine.DashingState)"));
+        // 冲刺不进入缓冲，仍在回调中即时切换状态；具体切到闪避还是冲刺由共享分发方法决定。
+        Assert.That(callbackSource, Does.Contain("ChangeToDashOrDodgeState()"));
         Assert.That(callbackSource, Does.Not.Contain("actionBuffer"));
+
+        // 分发方法本身必须是即时 ChangeState，不得引入缓冲或延迟，否则上面的断言会被架空。
+        string groundedStateSource = File.ReadAllText(ProjectPath(
+            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Grounded/PlayerGroundedState.cs"));
+        int dispatchStart = groundedStateSource.IndexOf("protected void ChangeToDashOrDodgeState");
+        int dispatchEnd = groundedStateSource.IndexOf("protected virtual void OnJumpStarted");
+        Assert.That(dispatchStart, Is.GreaterThanOrEqualTo(0));
+        Assert.That(dispatchEnd, Is.GreaterThan(dispatchStart));
+        string dispatchSource = groundedStateSource.Substring(dispatchStart, dispatchEnd - dispatchStart);
+
+        Assert.That(dispatchSource, Does.Contain("ChangeState(stateMachine.DodgeState)"));
+        Assert.That(dispatchSource, Does.Contain("ChangeState(stateMachine.DashingState)"));
+        Assert.That(dispatchSource, Does.Not.Contain("actionBuffer"));
     }
 
     [Test]

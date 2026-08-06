@@ -255,7 +255,7 @@ public class PlayerAttackState : PlayerGroundedState
             return;
         }
 
-        stateMachine.ChangeState(stateMachine.DashingState);
+        ChangeToDashOrDodgeState();
     }
 
     protected override void OnJumpStarted(InputAction.CallbackContext context)

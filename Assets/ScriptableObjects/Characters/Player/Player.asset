@@ -139,6 +139,90 @@ MonoBehaviour:
       <DashLimitReachedCooldown>k__BackingField: 1.75
       <RotationData>k__BackingField:
         <TargetRotationReachTime>k__BackingField: {x: 0, y: 0.02, z: 0}
+    <DodgeData>k__BackingField:
+      <ForwardAnimation>k__BackingField:
+        _FadeDuration: 0.25
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: -3054987363531364738, guid: 819375f476f539a4ca53d23d4a350ffd,
+          type: 3}
+        _NormalizedStartTime: NaN
+      <ForwardRightAnimation>k__BackingField:
+        _FadeDuration: 0.25
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: -3978338765187391480, guid: 34fa7097b0d52d244b80e329c97334c1,
+          type: 3}
+        _NormalizedStartTime: NaN
+      <RightAnimation>k__BackingField:
+        _FadeDuration: 0.25
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: -3884052792241365460, guid: 72a729041883bb24cba21c0538ab2030,
+          type: 3}
+        _NormalizedStartTime: NaN
+      <BackwardRightAnimation>k__BackingField:
+        _FadeDuration: 0.25
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: 330940683435890871, guid: 41743b508d379c047a88855a173c2d1f,
+          type: 3}
+        _NormalizedStartTime: NaN
+      <BackwardAnimation>k__BackingField:
+        _FadeDuration: 0.25
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: -121865731807217390, guid: d8cc82e2864c5824eb3693e3bb247567,
+          type: 3}
+        _NormalizedStartTime: NaN
+      <BackwardLeftAnimation>k__BackingField:
+        _FadeDuration: 0.25
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: -2752459721962487469, guid: 01c717d0b6d4ba448b2fbb1c2dd27743,
+          type: 3}
+        _NormalizedStartTime: NaN
+      <LeftAnimation>k__BackingField:
+        _FadeDuration: 0.25
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: -8986666183815585494, guid: 88025ee2f862bd543a4e33c4112d51e0,
+          type: 3}
+        _NormalizedStartTime: NaN
+      <ForwardLeftAnimation>k__BackingField:
+        _FadeDuration: 0.25
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: -2750088773052842167, guid: 04d03cfc16a163f45a4b206c820350f3,
+          type: 3}
+        _NormalizedStartTime: NaN
+      <SpeedModifier>k__BackingField: 2
+      <RotationData>k__BackingField:
+        <TargetRotationReachTime>k__BackingField: {x: 0, y: 0.02, z: 0}
     <SprintData>k__BackingField:
       <SpeedModifier>k__BackingField: 1.7
       <SprintToRunTime>k__BackingField: 1

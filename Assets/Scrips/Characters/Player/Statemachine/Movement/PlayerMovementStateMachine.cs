@@ -9,7 +9,8 @@ public class PlayerMovementStateMachine : StateMachine
 
     public PlayerIdlingState IdlingState { get; }
     public PlayerDashingState DashingState { get; }
-    
+    public PlayerDodgeState DodgeState { get; }
+
     public PlayerWalkingState WalkingState { get; }
     public PlayerRunningState RunningState { get; }
     public PlayerSprintingState SprintingState { get; }
@@ -37,7 +38,8 @@ public class PlayerMovementStateMachine : StateMachine
 
         IdlingState = new PlayerIdlingState(this);
         DashingState = new PlayerDashingState(this);
-        
+        DodgeState = new PlayerDodgeState(this);
+
         WalkingState = new PlayerWalkingState(this);
         RunningState = new PlayerRunningState(this);
         SprintingState = new PlayerSprintingState(this);

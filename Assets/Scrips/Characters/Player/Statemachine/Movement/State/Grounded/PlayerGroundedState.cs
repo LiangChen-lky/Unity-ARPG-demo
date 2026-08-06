@@ -172,8 +172,25 @@ public class PlayerGroundedState : PlayerMovementState
 
     protected virtual void OnDashStarted(InputAction.CallbackContext context)
     {
+        ChangeToDashOrDodgeState();
+    }
+
+    /// <summary>
+    /// 冲刺键的唯一分发点：锁定时走闪避，未锁定时走冲刺。
+    /// 抽成方法是为了让攻击状态复用同一条判定，避免两处各写一遍锁定条件后走偏。
+    /// </summary>
+    protected void ChangeToDashOrDodgeState()
+    {
+        if (stateMachine.ReusableData.FacingTarget != null)
+        {
+            stateMachine.ChangeState(stateMachine.DodgeState);
+
+            return;
+        }
+
         stateMachine.ChangeState(stateMachine.DashingState);
     }
+
     
     protected virtual void OnJumpStarted(InputAction.CallbackContext context)
     {

@@ -75,24 +75,40 @@ public class AnimationMotionDataTests
     }
 
     [Test]
-    public void ExistingPlayerUsesIndependentDashTransitionsWithTheSameClip()
+    public void ExistingPlayerUsesSingleDashTransition()
     {
         PlayerSO playerData = AssetDatabase.LoadAssetAtPath<PlayerSO>(
             "Assets/ScriptableObjects/Characters/Player/Player.asset");
         PlayerDashData dashData = playerData.GroundedData.DashData;
 
-        Assert.That(dashData.ForwardAnimation, Is.Not.Null);
-        Assert.That(dashData.BackwardAnimation, Is.Not.Null);
-        Assert.That(dashData.LeftAnimation, Is.Not.Null);
-        Assert.That(dashData.RightAnimation, Is.Not.Null);
+        // 非锁定冲刺只保留一段动画：冲刺时角色会转向冲刺方向，单段前向 Clip 已足够，
+        // 方向化表现是锁定闪避的职责，不再由 Dash 承担。
+        Assert.That(dashData.Animation, Is.Not.Null);
+        Assert.That(dashData.Animation.Clip, Is.Not.Null);
+    }
 
-        // 当前美术设计让四个方向共用 Dash Clip，但 Transition 必须保持独立配置。
-        Assert.That(dashData.BackwardAnimation, Is.Not.SameAs(dashData.ForwardAnimation));
-        Assert.That(dashData.LeftAnimation, Is.Not.SameAs(dashData.ForwardAnimation));
-        Assert.That(dashData.RightAnimation, Is.Not.SameAs(dashData.ForwardAnimation));
-        Assert.That(dashData.BackwardAnimation.Clip, Is.SameAs(dashData.ForwardAnimation.Clip));
-        Assert.That(dashData.LeftAnimation.Clip, Is.SameAs(dashData.ForwardAnimation.Clip));
-        Assert.That(dashData.RightAnimation.Clip, Is.SameAs(dashData.ForwardAnimation.Clip));
+    [Test]
+    public void ExistingPlayerConfiguresAllDodgeDirections()
+    {
+        PlayerSO playerData = AssetDatabase.LoadAssetAtPath<PlayerSO>(
+            "Assets/ScriptableObjects/Characters/Player/Player.asset");
+        PlayerDodgeData dodgeData = playerData.GroundedData.DodgeData;
+
+        Assert.That(dodgeData, Is.Not.Null);
+
+        // 缺某个方向要闪到那个方向才会炸（Animancer 播空 Clip 时抛），
+        // 这里在 EditMode 一次性覆盖八个方向，不必进 PlayMode 逐个试。
+        ClipTransition[] transitions = new ClipTransition[PlayerDodgeData.DirectionCount];
+        for (int index = 0; index < PlayerDodgeData.DirectionCount; index++)
+        {
+            transitions[index] = dodgeData.GetAnimation(index);
+
+            Assert.That(transitions[index], Is.Not.Null, $"闪避方向 {index}");
+            Assert.That(transitions[index].Clip, Is.Not.Null, $"闪避方向 {index}");
+        }
+
+        // 八个方向必须是各自独立的 Transition，否则调整某一方向的淡入时长会波及其他方向。
+        Assert.That(transitions, Is.Unique);
     }
 
     [Test]

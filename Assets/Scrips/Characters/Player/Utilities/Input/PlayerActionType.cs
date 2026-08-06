@@ -4,5 +4,6 @@
 /// </summary>
 public enum PlayerActionType
 {
-    Attack
+    Attack,
+    Dodge
 }

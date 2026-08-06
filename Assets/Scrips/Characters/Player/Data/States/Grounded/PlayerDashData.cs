@@ -6,11 +6,9 @@ using UnityEngine;
 public class PlayerDashData
 {
     [field: Header("动画")]
-    // 四个方向暂时共用同一段 Dash Clip，但分别保留 Transition 以便后续独立调整。
-    [field: SerializeField] public ClipTransition ForwardAnimation { get; private set; }
-    [field: SerializeField] public ClipTransition BackwardAnimation { get; private set; }
-    [field: SerializeField] public ClipTransition LeftAnimation { get; private set; }
-    [field: SerializeField] public ClipTransition RightAnimation { get; private set; }
+    // 非锁定的位移冲刺只需要一段动画：冲刺方向由输入决定，角色也会转向该方向，
+    // 因此单段前向 Clip 对任意冲刺方向都成立。八向表现属于锁定闪避的职责。
+    [field: SerializeField] public ClipTransition Animation { get; private set; }
 
     [field: SerializeField]
     [field: Range(1f, 3f)]

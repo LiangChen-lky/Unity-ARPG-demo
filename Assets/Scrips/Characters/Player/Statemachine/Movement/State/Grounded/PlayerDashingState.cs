@@ -2,16 +2,12 @@ using Animancer;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+/// <summary>
+/// 非锁定状态下的位移冲刺：沿输入方向冲刺并转向该方向，只用一段动画。
+/// 锁定状态下的战斗闪避是另一套语义，由独立状态承担。
+/// </summary>
 public class PlayerDashingState : PlayerGroundedState
 {
-    private enum DashDirection
-    {
-        Forward,
-        Backward,
-        Left,
-        Right
-    }
-
     private float startTime;
     private int consecutiveDashes;
     private bool shouldKeepRotate;
@@ -33,8 +29,8 @@ public class PlayerDashingState : PlayerGroundedState
 
         Vector3 dashDirection = GetDashDirection();
 
-        PlayDashingAnimation(dashDirection);
-        
+        PlayDashingAnimation();
+
         SetRotationData(GroundedData.DashData.RotationData);
         
         Dash(dashDirection);
@@ -87,7 +83,7 @@ public class PlayerDashingState : PlayerGroundedState
         }
 
         // 与 base 的 Move 使用同一个方向表达式（输入叠加相机偏航），
-        // 否则挑选四向动画用的方向会和实际冲刺方向差一个相机偏航角。
+        // 否则冲刺方向会和 base 在后续物理帧写入的移动方向差一个相机偏航角。
         return GetMovementDirection();
     }
 
@@ -102,9 +98,9 @@ public class PlayerDashingState : PlayerGroundedState
         stateMachine.Player.Rigidbody.linearVelocity = dashDirection * GetMovementSpeed();
     }
 
-    private void PlayDashingAnimation(Vector3 dashDirection)
+    private void PlayDashingAnimation()
     {
-        ClipTransition transition = GetDashingAnimation(dashDirection);
+        ClipTransition transition = GroundedData.DashData.Animation;
 
         // Dash 是可重复触发的一次性动作，每次进入状态都必须从头播放。
         dashingAnimationState = stateMachine.Player.Animancer.Play(
@@ -112,18 +108,6 @@ public class PlayerDashingState : PlayerGroundedState
             transition.FadeDuration,
             FadeMode.FromStart);
         dashingAnimationState.Events(this).OnEnd = OnDashingAnimationEnded;
-    }
-
-    private ClipTransition GetDashingAnimation(Vector3 dashDirection)
-    {
-        DashDirection direction = GetDashDirectionRelativeToPlayer(dashDirection);
-        return direction switch
-        {
-            DashDirection.Backward => GroundedData.DashData.BackwardAnimation,
-            DashDirection.Left => GroundedData.DashData.LeftAnimation,
-            DashDirection.Right => GroundedData.DashData.RightAnimation,
-            _ => GroundedData.DashData.ForwardAnimation
-        };
     }
 
     private void OnDashingAnimationEnded()
@@ -135,37 +119,6 @@ public class PlayerDashingState : PlayerGroundedState
         }
 
         stateMachine.ChangeState(stateMachine.SprintingState);
-    }
-
-    private DashDirection GetDashDirectionRelativeToPlayer(Vector3 dashDirection)
-    {
-        // 闪避方向必须基于角色触发闪避时的朝向判断，而不是基于世界坐标判断。
-        Vector3 flatDashDirection = dashDirection;
-        flatDashDirection.y = 0f;
-        // 向量大小接近0
-        if (flatDashDirection.sqrMagnitude <= Mathf.Epsilon)
-        {
-            return DashDirection.Forward;
-        }
-
-        Vector3 flatForward = stateMachine.Player.transform.forward;
-        flatForward.y = 0f;
-
-        flatDashDirection.Normalize();
-        flatForward.Normalize();
-
-        // 点积分别表示闪避方向在角色前方轴和右方轴上的投影。
-        Vector3 flatRight = Vector3.Cross(Vector3.up, flatForward);
-        float forwardAlignment = Vector3.Dot(flatForward, flatDashDirection);
-        float rightAlignment = Vector3.Dot(flatRight, flatDashDirection);
-
-        // 比较两个投影的绝对值，将斜向输入归类到夹角更小的四方向动画。
-        if (Mathf.Abs(forwardAlignment) >= Mathf.Abs(rightAlignment))
-        {
-            return forwardAlignment >= 0f ? DashDirection.Forward : DashDirection.Backward;
-        }
-
-        return rightAlignment >= 0f ? DashDirection.Right : DashDirection.Left;
     }
 
     private void UpdateConsecutiveDashes()

@@ -109,7 +109,8 @@ MonoBehaviour:
           _NormalizedTimes: []
           _Callbacks: []
           _Names: []
-        _Clip: {fileID: 7400000, guid: 750d95aac0e53694386c52b305131193, type: 2}
+        _Clip: {fileID: 1827226128182048838, guid: 9f97afa2066ffae4ca74118360b0905c,
+          type: 3}
         _NormalizedStartTime: NaN
       <StrafeAnimation>k__BackingField:
         _FadeDuration: 0.25

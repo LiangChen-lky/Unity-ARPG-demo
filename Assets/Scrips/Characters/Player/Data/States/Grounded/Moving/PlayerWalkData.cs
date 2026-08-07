@@ -11,7 +11,4 @@ public class PlayerWalkData
 
     // 状态自身持有动画和淡入配置，避免继续依赖集中式状态名称。
     [field: SerializeField] public ClipTransition Animation { get; private set; }
-
-    // 锁定移动（PlayerAimMoveState）八向 Strafe 混合树：参数为本地移动方向，速度取本档。
-    [field: SerializeField] public MixerTransition2D StrafeAnimation { get; private set; }
 }

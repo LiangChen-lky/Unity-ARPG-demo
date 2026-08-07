@@ -17,11 +17,11 @@ public class PlayerAimMoveState : PlayerMovingState
     {
         base.Enter();
 
-        // 锁定移动固定取 Walk 档：速度与动画均来自 WalkData（八向 StrafeWalk）。
-        stateMachine.ReusableData.MovementSpeedModifier = GroundedData.WalkData.SpeedModifier;
+        // 锁定移动固定取 AimMoveData 档：速度与动画均来自 AimMoveData（八向 StrafeWalk），与未锁定 Walk 档解耦。
+        stateMachine.ReusableData.MovementSpeedModifier = GroundedData.AimMoveData.SpeedModifier;
         stateMachine.ReusableData.CurrentJumpForce = AirborneData.JumpData.WeakForce;
 
-        PlayStrafeAnimation(GroundedData.WalkData.StrafeAnimation);
+        PlayStrafeAnimation(GroundedData.AimMoveData.StrafeAnimation);
     }
 
     public override void Update()

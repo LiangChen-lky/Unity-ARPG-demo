@@ -111,6 +111,8 @@ MonoBehaviour:
           _Names: []
         _Clip: {fileID: 7400000, guid: 750d95aac0e53694386c52b305131193, type: 2}
         _NormalizedStartTime: NaN
+    <AimMoveData>k__BackingField:
+      <SpeedModifier>k__BackingField: 0.225
       <StrafeAnimation>k__BackingField:
         _FadeDuration: 0.25
         _Speed: 1

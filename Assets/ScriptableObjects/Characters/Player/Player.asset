@@ -139,7 +139,7 @@ MonoBehaviour:
         - {x: 0.71, y: 0.71}
         - {x: 1, y: 0}
         _DefaultParameter: {x: 0, y: 0}
-        _Type: 0
+        _Type: 1
         _ParameterNameX: {fileID: 0}
         _ParameterNameY: {fileID: 0}
     <RunData>k__BackingField:

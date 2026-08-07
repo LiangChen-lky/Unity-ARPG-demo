@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class PlayerRunningState : PlayerMovingState
+public class PlayerRunningState : PlayerLocomotionState
 {
     private float startTime;
 
@@ -19,8 +19,8 @@ public class PlayerRunningState : PlayerMovingState
         stateMachine.ReusableData.MovementSpeedModifier = GroundedData.RunData.SpeedModifier;
         stateMachine.ReusableData.CurrentJumpForce = AirborneData.JumpData.MediumForce;
 
-        stateMachine.Player.Animancer.Play(
-            GroundedData.RunData.Animation);
+        // 未锁定 Run 档播放前向动画（BBB Jog_Lfoot），转向由代码旋转驱动。
+        stateMachine.Player.Animancer.Play(GroundedData.RunData.Animation);
 
         startTime = Time.time;
     }

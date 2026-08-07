@@ -11,6 +11,8 @@ public class PlayerMovementStateMachine : StateMachine
     public PlayerDashingState DashingState { get; }
     public PlayerDodgeState DodgeState { get; }
 
+    public PlayerAimMoveState AimMoveState { get; }
+
     public PlayerWalkingState WalkingState { get; }
     public PlayerRunningState RunningState { get; }
     public PlayerSprintingState SprintingState { get; }
@@ -39,6 +41,8 @@ public class PlayerMovementStateMachine : StateMachine
         IdlingState = new PlayerIdlingState(this);
         DashingState = new PlayerDashingState(this);
         DodgeState = new PlayerDodgeState(this);
+
+        AimMoveState = new PlayerAimMoveState(this);
 
         WalkingState = new PlayerWalkingState(this);
         RunningState = new PlayerRunningState(this);

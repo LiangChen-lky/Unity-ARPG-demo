@@ -196,6 +196,23 @@ public class PlayerMovementState : IState, ITriggerHandler
         return GetTargetRotationDirection(movementYAngle);
     }
     
+    /// <summary>
+    /// 把世界移动方向转换到角色本地坐标系的二维分量：x 为左右、y 为前后。
+    /// 未锁定时角色朝向跟随移动方向，此值收敛为 (0, 1)；锁定时随相对位置持续变化。
+    /// 作为八向动画混合树（Vector2MixerState）的统一参数，一个变量同时覆盖锁定与未锁定两种情形。
+    /// </summary>
+    protected Vector2 GetLocalMovementDirection()
+    {
+        Vector3 worldDirection = GetMovementDirection();
+        if (worldDirection.sqrMagnitude < Mathf.Epsilon)
+        {
+            return Vector2.zero;
+        }
+
+        Vector3 local = stateMachine.Player.transform.InverseTransformDirection(worldDirection);
+        return new Vector2(local.x, local.z);
+    }
+
     protected Vector3 GetPlayerHorizontalVelocity()
     {
         Vector3 horizontalVelocity = stateMachine.Player.Rigidbody.linearVelocity;

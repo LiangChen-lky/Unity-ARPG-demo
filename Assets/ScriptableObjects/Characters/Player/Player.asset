@@ -111,6 +111,37 @@ MonoBehaviour:
           _Names: []
         _Clip: {fileID: 7400000, guid: 750d95aac0e53694386c52b305131193, type: 2}
         _NormalizedStartTime: NaN
+      <StrafeAnimation>k__BackingField:
+        _FadeDuration: 0.25
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Animations:
+        - {fileID: 2821294066042242215, guid: 12379f3c879077343b3abb399ef3d7cf, type: 3}
+        - {fileID: 3035356834667824861, guid: 2b0919b448cd7824898fde6fb76eb82a, type: 3}
+        - {fileID: 904551039516720066, guid: 0d252da0b59d22b47a36c86206032cbc, type: 3}
+        - {fileID: -8825764257284509520, guid: 97b024cbc263bd94ba075a8953c29e8e, type: 3}
+        - {fileID: -4043750481635379581, guid: e396d5b2c0ebea241996efbd2fc1dee0, type: 3}
+        - {fileID: 1116818929085324444, guid: fc31a44b3c7508f458b1c1fab94a6cd6, type: 3}
+        - {fileID: -3826477286391756377, guid: 4861a09f96bcd0c4f8939b4e44e9022e, type: 3}
+        - {fileID: 6785046472699525978, guid: 31111b1d1f271a5429de1d5f069e0c20, type: 3}
+        _Speeds: []
+        _SynchronizeChildren: 
+        _Thresholds:
+        - {x: 0, y: 1}
+        - {x: -1, y: 0}
+        - {x: -0.71, y: 0.71}
+        - {x: -0.71, y: -0.71}
+        - {x: 0, y: -1}
+        - {x: 0.71, y: -0.71}
+        - {x: 0.71, y: 0.71}
+        - {x: 1, y: 0}
+        _DefaultParameter: {x: 0, y: 0}
+        _Type: 0
+        _ParameterNameX: {fileID: 0}
+        _ParameterNameY: {fileID: 0}
     <RunData>k__BackingField:
       <SpeedModifier>k__BackingField: 1
       <Animation>k__BackingField:
@@ -120,7 +151,8 @@ MonoBehaviour:
           _NormalizedTimes: []
           _Callbacks: []
           _Names: []
-        _Clip: {fileID: 7400000, guid: 5003d298b2d872d45ab0c05df09e7b2a, type: 2}
+        _Clip: {fileID: -2762440992016655412, guid: 842d0d6d92c7f764f8dd34547a08dea7,
+          type: 3}
         _NormalizedStartTime: NaN
     <DashData>k__BackingField:
       <Animation>k__BackingField:
@@ -184,8 +216,7 @@ MonoBehaviour:
         _FadeDuration: 0.25
         _Speed: 1
         _Events:
-          _NormalizedTimes:
-          - 0.34999996
+          _NormalizedTimes: []
           _Callbacks: []
           _Names: []
         _Clip: {fileID: -121865731807217390, guid: d8cc82e2864c5824eb3693e3bb247567,

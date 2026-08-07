@@ -7,6 +7,6 @@ public class PlayerRunData
 {
     [field: SerializeField][field: Range(1f, 2f)] public float SpeedModifier { get; private set; } = 1f;
 
-    // 状态自身持有动画和淡入配置，避免继续依赖集中式状态名称。
+    // 未锁定 Run 档前向动画（BBB Locomotion Jog_Lfoot），转向由代码旋转驱动。
     [field: SerializeField] public ClipTransition Animation { get; private set; }
 }

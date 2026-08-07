@@ -1,6 +1,6 @@
 using UnityEngine.InputSystem;
 
-public class PlayerWalkingState : PlayerMovingState
+public class PlayerWalkingState : PlayerLocomotionState
 {
     public PlayerWalkingState(PlayerMovementStateMachine stateMachine) : base(stateMachine)
     {

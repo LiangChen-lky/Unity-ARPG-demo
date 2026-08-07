@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-public class PlayerSprintingState : PlayerMovingState
+public class PlayerSprintingState : PlayerLocomotionState
 {
     private float startTime;
     private bool keepSprint;

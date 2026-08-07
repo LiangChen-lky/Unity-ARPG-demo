@@ -39,7 +39,14 @@ namespace Animancer.Editor
             get
             {
                 if (_StandardThresholdWidth == 0)
+                {
+                    // UIElements Inspector 的绑定阶段不在 IMGUI 事件循环内，此时 EditorStyles.popup 尚未初始化（null）。
+                    // 返回 0 且不缓存，待首次绘制（GUI 就绪）时再计算。
+                    if (EditorStyles.popup == null)
+                        return 0;
+
                     _StandardThresholdWidth = AnimancerGUI.CalculateWidth(EditorStyles.popup, "Threshold");
+                }
                 return _StandardThresholdWidth;
             }
         }
@@ -138,7 +145,9 @@ namespace Animancer.Editor
 
             if (TwoLineMode && !isHeader)
             {
-                threshold = StealFromLeft(ref speed, ThresholdWidth, StandardSpacing);
+                // ThresholdWidth 是构造函数快照，绑定阶段可能因 EditorStyles 未初始化而退化为 0；
+                // 绘制时 GUI 必然就绪，取实时标准宽度兜底。
+                threshold = StealFromLeft(ref speed, Mathf.Max(ThresholdWidth, StandardThresholdWidth), StandardSpacing);
             }
             else
             {

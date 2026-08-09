@@ -34,4 +34,29 @@ public class PlayerIdlingState : PlayerGroundedState
     }
 
     #endregion
+
+    #region Reusable Methods
+
+    /// <summary>
+    /// Run 起步只允许从 Idle 进入；攻击、停止和落地等复用公共 OnMove 的状态仍沿用原有直接移动路径。
+    /// </summary>
+    protected override void OnMove()
+    {
+        if (stateMachine.ReusableData.FacingTarget != null)
+        {
+            stateMachine.ChangeState(stateMachine.AimMoveState);
+            return;
+        }
+
+        if (!stateMachine.ReusableData.ShouldSprint &&
+            !stateMachine.ReusableData.ShouldWalk)
+        {
+            stateMachine.ChangeState(stateMachine.RunningStartState);
+            return;
+        }
+
+        base.OnMove();
+    }
+
+    #endregion
 }

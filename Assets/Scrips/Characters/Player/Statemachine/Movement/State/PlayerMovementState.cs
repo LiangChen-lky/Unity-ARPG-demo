@@ -178,7 +178,15 @@ public class PlayerMovementState : IState, ITriggerHandler
 
     protected float GetMovementSpeed()
     {
-        return stateMachine.ReusableData.MovementSpeedModifier * GroundedData.BaseSpeed *
+        return GetMovementSpeed(stateMachine.ReusableData.MovementSpeedModifier);
+    }
+
+    /// <summary>
+    /// 按指定档位计算目标速度，让过渡状态无需改写 ReusableData 也能取得后续 Run 的速度。
+    /// </summary>
+    protected float GetMovementSpeed(float speedModifier)
+    {
+        return speedModifier * GroundedData.BaseSpeed *
                stateMachine.ReusableData.MovementOnSlopeSpeedModifier;
     }
 

@@ -14,6 +14,7 @@ public class PlayerMovementStateMachine : StateMachine
     public PlayerAimMoveState AimMoveState { get; }
 
     public PlayerWalkingState WalkingState { get; }
+    public PlayerRunningStartState RunningStartState { get; }
     public PlayerRunningState RunningState { get; }
     public PlayerSprintingState SprintingState { get; }
     
@@ -45,6 +46,7 @@ public class PlayerMovementStateMachine : StateMachine
         AimMoveState = new PlayerAimMoveState(this);
 
         WalkingState = new PlayerWalkingState(this);
+        RunningStartState = new PlayerRunningStartState(this);
         RunningState = new PlayerRunningState(this);
         SprintingState = new PlayerSprintingState(this);
         

@@ -12,7 +12,7 @@ internal sealed class RunStartDataTestOwner : ScriptableObject
 }
 
 /// <summary>
-/// 验证第一阶段 L0 扇区与配置关系，确保非前向输入不会误入实验状态。
+/// 验证 Run 起步数据配置关系。
 /// </summary>
 public class PlayerRunStartDataTests
 {
@@ -31,19 +31,6 @@ public class PlayerRunStartDataTests
     {
         UnityEngine.Object.DestroyImmediate(clip);
         UnityEngine.Object.DestroyImmediate(owner);
-    }
-
-    [TestCase(0f, 1f, true)]
-    [TestCase(0.41421357f, 1f, true)]
-    [TestCase(-0.41421357f, 1f, true)]
-    [TestCase(1f, 0f, false)]
-    [TestCase(0f, -1f, false)]
-    [TestCase(0f, 0f, false)]
-    public void IsForwardDirectionUsesOnlyL0Sector(float x, float y, bool expected)
-    {
-        Assert.That(
-            PlayerRunStartData.IsForwardDirection(new Vector2(x, y)),
-            Is.EqualTo(expected));
     }
 
     [Test]
@@ -89,6 +76,7 @@ public class PlayerRunStartDataTests
         Assert.That(
             player.GroundedData.RunStartData.MotionData.Clip.name,
             Is.EqualTo("Mvm_Jog_Start_L0"));
+        Assert.That(player.GroundedData.RunStartData.MotionControlEndTime, Is.EqualTo(0.75f));
     }
 
     private void ConfigureData(

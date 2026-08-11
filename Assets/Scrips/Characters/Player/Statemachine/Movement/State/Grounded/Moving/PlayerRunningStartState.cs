@@ -7,19 +7,18 @@ using UnityEngine.InputSystem;
 /// </summary>
 public class PlayerRunningStartState : PlayerLocomotionState
 {
-    private readonly MotionDriver motionDriver;
     private readonly PlayerRunStartData runStartData;
 
     private AnimancerState startAnimationState;
-    private Vector3 dampedVelocity;
+    private Vector3 curveDirection;
+    private Vector3 inputVelocity;
+    private Vector3 inputDampVelocity;
     private float animationTime;
     private float normalizedTime;
     private bool hasAnimationTime;
-    private bool isInputBlend;
 
     public PlayerRunningStartState(PlayerMovementStateMachine stateMachine) : base(stateMachine)
     {
-        motionDriver = new MotionDriver(stateMachine.Player.Rigidbody);
         runStartData = stateMachine.Player.Data.GroundedData.RunStartData;
     }
 
@@ -31,7 +30,7 @@ public class PlayerRunningStartState : PlayerLocomotionState
 
         runStartData.Validate();
 
-        // 基类 Move/Rotate 以 modifier=0 早退，水平速度只允许本状态的两个互斥阶段写入。
+        // 基类 Move/Rotate 以 modifier=0 早退，水平速度只由本状态的交叉混合结果写入。
         stateMachine.ReusableData.MovementSpeedModifier = 0f;
         stateMachine.ReusableData.CurrentJumpForce = AirborneData.JumpData.MediumForce;
 
@@ -82,16 +81,19 @@ public class PlayerRunningStartState : PlayerLocomotionState
     #region Main Methods
 
     /// <summary>
-    /// 初始化一次起步运动，曲线方向在进入时锁定，输入段再按物理帧读取最新目标方向。
+    /// 初始化曲线方向与独立输入候选速度，后续两者互不反馈，只在最终输出时混合。
     /// </summary>
     private void BeginHorizontalMotion()
     {
+        Rigidbody rigidbody = stateMachine.Player.Rigidbody;
+        Vector3 currentVelocity = rigidbody.linearVelocity;
+
         animationTime = 0f;
         normalizedTime = 0f;
-        dampedVelocity = Vector3.zero;
+        curveDirection = GetMovementDirection().normalized;
+        inputVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
+        inputDampVelocity = Vector3.zero;
         hasAnimationTime = false;
-        isInputBlend = false;
-        motionDriver.Begin(runStartData.MotionData, GetMovementDirection());
     }
 
     /// <summary>
@@ -99,16 +101,16 @@ public class PlayerRunningStartState : PlayerLocomotionState
     /// </summary>
     private void StopHorizontalMotion()
     {
-        motionDriver.Stop();
         animationTime = 0f;
         normalizedTime = 0f;
-        dampedVelocity = Vector3.zero;
+        curveDirection = Vector3.zero;
+        inputVelocity = Vector3.zero;
+        inputDampVelocity = Vector3.zero;
         hasAnimationTime = false;
-        isInputBlend = false;
     }
 
     /// <summary>
-    /// 曲线段与输入段在交接帧二选一，保证每个物理帧最多只有一个水平速度写入者。
+    /// 独立计算曲线速度与输入候选速度，再按动画时间平滑交叉混合并只写入一次 Rigidbody。
     /// </summary>
     private void UpdateHorizontalMotion(Vector3 targetHorizontalVelocity)
     {
@@ -117,50 +119,42 @@ public class PlayerRunningStartState : PlayerLocomotionState
             return;
         }
 
-        if (!isInputBlend && animationTime < runStartData.MotionControlEndTime)
-        {
-            motionDriver.SetNormalizedTime(normalizedTime);
-            motionDriver.PhysicsUpdate();
-            return;
-        }
-
-        if (!isInputBlend)
-        {
-            BeginInputBlend();
-        }
-
-        UpdateInputBlend(targetHorizontalVelocity);
-    }
-
-    /// <summary>
-    /// 先终止曲线写入再进入输入段，交接帧不会出现两个水平速度来源先后覆盖。
-    /// </summary>
-    private void BeginInputBlend()
-    {
-        motionDriver.Stop();
-        dampedVelocity = Vector3.zero;
-        isInputBlend = true;
-    }
-
-    /// <summary>
-    /// 从 Rigidbody 的真实水平速度平滑到最新 Run 目标，并完整保留当前竖直速度。
-    /// </summary>
-    private void UpdateInputBlend(Vector3 targetHorizontalVelocity)
-    {
         targetHorizontalVelocity.y = 0f;
-        Rigidbody rigidbody = stateMachine.Player.Rigidbody;
-        Vector3 currentVelocity = rigidbody.linearVelocity;
-        Vector3 currentHorizontalVelocity = new Vector3(currentVelocity.x, 0f, currentVelocity.z);
-        Vector3 blendedVelocity = Vector3.SmoothDamp(
-            currentHorizontalVelocity,
+        inputVelocity = Vector3.SmoothDamp(
+            inputVelocity,
             targetHorizontalVelocity,
-            ref dampedVelocity,
+            ref inputDampVelocity,
             runStartData.VelocityBlendDuration,
             Mathf.Infinity,
             Time.fixedDeltaTime);
 
-        blendedVelocity.y = currentVelocity.y;
+        float sampleTime = Mathf.Clamp01(normalizedTime) * runStartData.MotionData.BakedDuration;
+        float curveSpeed = runStartData.MotionData.SpeedCurve.Evaluate(sampleTime);
+        Vector3 curveVelocity = curveDirection * curveSpeed;
+        float inputWeight = GetInputBlendWeight(animationTime);
+        Vector3 blendedVelocity = Vector3.Lerp(curveVelocity, inputVelocity, inputWeight);
+
+        Rigidbody rigidbody = stateMachine.Player.Rigidbody;
+        blendedVelocity.y = rigidbody.linearVelocity.y;
         rigidbody.linearVelocity = blendedVelocity;
+    }
+
+    /// <summary>
+    /// 按当前动画时间将曲线速度的控制权平滑交给输入速度，前段压低输入影响，完成后保持输入全权控制。
+    /// </summary>
+    private float GetInputBlendWeight(float currentAnimationTime)
+    {
+        if (runStartData.MotionControlEndTime == 0f)
+        {
+            return 1f;
+        }
+
+        float progress = Mathf.Clamp01(
+            currentAnimationTime / runStartData.MotionControlEndTime);
+        float smoothWeight = Mathf.SmoothStep(0f, 1f, progress);
+
+        // 三次偏置保留 SmoothStep 两端斜率为零的特性，同时延后输入速度在起步前段的介入。
+        return smoothWeight * smoothWeight * smoothWeight;
     }
 
     private void OnStartAnimationEnded()

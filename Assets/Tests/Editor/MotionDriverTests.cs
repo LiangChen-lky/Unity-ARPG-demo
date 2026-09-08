@@ -137,6 +137,91 @@ public class MotionDriverTests
             Is.EqualTo(0f).Within(0.001f));
     }
 
+    [Test]
+    public void CurveModeAppliesRotationDeltaAndMovesAlongForward()
+    {
+        AnimationMotionData motionData = ConfigureMotionData(
+            AnimationCurve.Constant(0f, 1f, 1f),
+            1f,
+            AnimationCurve.Linear(0f, 0f, 1f, 90f));
+        rigidbody.rotation = Quaternion.identity;
+        rigidbody.linearVelocity = new Vector3(0f, 4f, 0f);
+
+        motionDriver.Begin(motionData);
+        motionDriver.SetNormalizedTime(1f);
+        motionDriver.PhysicsUpdate();
+
+        // 累计 yaw 0→90：转身 90°，速度沿转身后 forward（(0,0,1) 转 90° = (1,0,0)）。
+        Assert.That(rigidbody.rotation.eulerAngles.y, Is.EqualTo(90f).Within(0.001f));
+        Assert.That(rigidbody.linearVelocity.x, Is.EqualTo(1f).Within(0.001f));
+        Assert.That(rigidbody.linearVelocity.z, Is.EqualTo(0f).Within(0.001f));
+        Assert.That(rigidbody.linearVelocity.y, Is.EqualTo(4f).Within(0.001f));
+    }
+
+    [Test]
+    public void CurveModeFlatRotationKeepsOrientationAndMovesForward()
+    {
+        AnimationMotionData motionData = ConfigureMotionData(
+            AnimationCurve.Constant(0f, 1f, 2f),
+            1f,
+            AnimationCurve.Constant(0f, 1f, 0f));
+        rigidbody.rotation = Quaternion.Euler(0f, 35f, 0f);
+        rigidbody.linearVelocity = new Vector3(0f, 2f, 0f);
+
+        motionDriver.Begin(motionData);
+        motionDriver.SetNormalizedTime(0.5f);
+        motionDriver.PhysicsUpdate();
+
+        // 平曲线增量恒 0：不转身；速度沿初始 forward（35°）乘 2。
+        Assert.That(rigidbody.rotation.eulerAngles.y, Is.EqualTo(35f).Within(0.001f));
+        Assert.That(rigidbody.linearVelocity.x, Is.EqualTo(Mathf.Sin(35f * Mathf.Deg2Rad) * 2f).Within(0.001f));
+        Assert.That(rigidbody.linearVelocity.z, Is.EqualTo(Mathf.Cos(35f * Mathf.Deg2Rad) * 2f).Within(0.001f));
+        Assert.That(rigidbody.linearVelocity.y, Is.EqualTo(2f).Within(0.001f));
+    }
+
+    [Test]
+    public void CurveModeRepeatedBeginResetsYawBaseline()
+    {
+        AnimationMotionData motionData = ConfigureMotionData(
+            AnimationCurve.Constant(0f, 1f, 1f),
+            1f,
+            AnimationCurve.Linear(0f, 0f, 1f, 90f));
+        rigidbody.rotation = Quaternion.identity;
+
+        // 第一次吃到 90° 的一半（45°）后中断。
+        motionDriver.Begin(motionData);
+        motionDriver.SetNormalizedTime(0.5f);
+        motionDriver.PhysicsUpdate();
+        Assert.That(rigidbody.rotation.eulerAngles.y, Is.EqualTo(45f).Within(0.001f));
+
+        // 重新 Begin：基线清零，再次吃全量增量（+90°→135°），而非从 45° 续跳（+45°→90°）。
+        motionDriver.Begin(motionData);
+        motionDriver.SetNormalizedTime(1f);
+        motionDriver.PhysicsUpdate();
+        Assert.That(rigidbody.rotation.eulerAngles.y, Is.EqualTo(135f).Within(0.001f));
+    }
+
+    [Test]
+    public void CurveModeWaitsForFirstNormalizedTime()
+    {
+        AnimationMotionData motionData = ConfigureMotionData(
+            AnimationCurve.Constant(0f, 1f, 5f),
+            1f,
+            AnimationCurve.Linear(0f, 0f, 1f, 90f));
+        Vector3 originalVelocity = new Vector3(2f, 3f, 4f);
+        Quaternion originalRotation = Quaternion.Euler(0f, 20f, 0f);
+        rigidbody.linearVelocity = originalVelocity;
+        rigidbody.rotation = originalRotation;
+
+        motionDriver.Begin(motionData);
+        motionDriver.PhysicsUpdate();
+
+        Assert.That(rigidbody.linearVelocity, Is.EqualTo(originalVelocity));
+        Assert.That(
+            Quaternion.Angle(rigidbody.rotation, originalRotation),
+            Is.EqualTo(0f).Within(0.001f));
+    }
+
     /// <summary>
     /// 通过真实 SerializedProperty 填充内嵌数据，避免为运行时数据类增加仅供测试使用的 setter。
     /// </summary>

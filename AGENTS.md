@@ -71,9 +71,12 @@ runtime halves is the serialized `AnimationMotionData`.
   sampler → validator → writer, driven by `AnimationMotionBakerWindow`
   (menu: Tools → Animation → Animation Motion Baker). Settings persist to
   `ProjectSettings/AnimationMotionBakerSettings.asset`.
-- `Player/Utilities/Motion/MotionDriver.cs` replays a curve onto the
-  Rigidbody's horizontal velocity, preserving vertical velocity. `Stop()`
-  intentionally does not zero velocity.
+- `Player/Utilities/Motion/MotionDriver.cs` replays a baked curve onto the
+  Rigidbody in two modes: `Begin(data, direction)` locks one horizontal
+  direction (SpeedCurve only, vertical velocity preserved), while
+  `Begin(data)` follows the current forward each physics step and replays
+  `RotationCurve` as incremental yaw (rotation + velocity single write).
+  `Stop()` intentionally does not zero velocity.
 - Runtime code must not author `AnimationMotionData`, and bake code must not
   touch scene or runtime objects.
 

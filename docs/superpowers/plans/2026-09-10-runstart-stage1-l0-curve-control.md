@@ -324,6 +324,37 @@ git add docs/superpowers/plans/2026-09-10-runstart-stage1-l0-curve-control.md
 git commit -m "RunStart 曲线段改为完全曲线控制：RotationCurve 转身就位并交权后交还代码转向"
 ```
 
+### Task 6: MotionDriver 曲线模式重构（grill 对齐后新增，行为中性）
+
+**Files:**
+- Modify: `Assets/Scrips/Characters/Player/Utilities/Motion/MotionDriver.cs`（扩展：经典模式保留 + 新增曲线模式）
+- Modify: `Assets/Scrips/Characters/Player/Statemachine/Movement/State/Grounded/Moving/PlayerRunningStartState.cs`（曲线段委托驱动，删内联 `ApplyCurveRotation`/`lastCurveYaw`）
+- Modify: `Assets/Tests/Editor/MotionDriverTests.cs`（新增曲线模式测试，旧 6/6 不动）
+- Modify: `AGENTS.md`、`CLAUDE.md`（护栏措辞：curve replay（velocity + rotation）stays in MotionDriver）
+
+- [ ] **Step 1: 扩展 MotionDriver**
+  - 新增 `Mode { None, LockedDirection, CurveDriven }`；经典 `Begin(data, direction)` 契约与旧测试零改动；新增 `Begin(data)` 曲线模式（方向跟随 forward + RotationCurve 累计 yaw 增量转身，旋转/速度同帧单写）。
+  - `PhysicsUpdate` = 门控 + 采样换算 + 按模式分发到 `ApplyLockedDirectionVelocity` / `ApplyCurveDrivenVelocity`；`ApplyCurveRotation`（增量 + MoveRotation）与 `lastCurveYaw` 缓存（Begin/Stop 清零）进驱动。
+
+- [ ] **Step 2: 状态薄化**
+  - `PlayerRunningStartState`：Enter `motionDriver.Begin(data)`、Exit `motionDriver.Stop()`、Update `SetNormalizedTime`；曲线段缩为 `motionDriver.PhysicsUpdate()`；删 `ApplyCurveRotation`、`lastCurveYaw`、曲线段速度写（约 -30 行）；T 门控 / `ResetRotationForInputTransition` / 输入段平滑留状态。
+
+- [ ] **Step 3: 测试**
+  - MotionDriverTests 新增（合成曲线，ConfigureMotionData 既有模式）：非零 RotationCurve 增量转身 + 速度方向随 forward；平曲线不转且方向保持；保留 Y；Begin 重入清缓存防瞬回；等首个 SetNormalizedTime。
+
+- [ ] **Step 4: 护栏文字**
+  - AGENTS/CLAUDE：velocity writing stays in MotionDriver → curve replay (velocity and rotation writes) stays in MotionDriver；补两种 Begin 模式描述。
+
+- [ ] **Step 5: 编译 + EditMode 回归**：dotnet build 0 error；MotionDriverTests（新旧）+ PlayerRunStartDataTests + CombatArchitectureTests。
+
+- [ ] **Step 6: PlayMode A/B（用户）**：Task 4 清单复用，重点「重构后 L0 手感不变」。
+
+- [ ] **Step 7: 提交（用户授权）**：MotionDriver.cs、PlayerRunningStartState.cs、MotionDriverTests.cs、AGENTS.md、CLAUDE.md、本计划。
+
+- [ ] **Step 8: 状态侧清理（执行中用户确认追加，行为零变化）**
+  - 去冗余：`BeginHorizontalMotion`/`StopHorizontalMotion` 同体方法合并为 `ResetHorizontalMotionCaches`（Enter/Exit 共用）；删曲线段死代码 `inputBlendStarted = false`；目标速度移入输入相按需计算（PhysicsUpdate 不再每帧预计算）。
+  - 结构：`UpdateHorizontalMotion` 拆 T 分派 + `CurvePhasePhysics`/`InputPhasePhysics` 两相私有方法（与 MotionDriver 的 Apply*Velocity 分派风格对称）；Enter/Exit 统一「驱动→状态」顺序。去冗余后 201→190 行，两相拆分后 205 行（行为等价，结构更清晰）。
+
 ---
 
 ## 自检记录（执行前核对）

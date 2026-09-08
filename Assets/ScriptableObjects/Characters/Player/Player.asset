@@ -783,7 +783,7 @@ MonoBehaviour:
           _NormalizedTimes: []
           _Callbacks: []
           _Names: []
-        _Clip: {fileID: -2762440992016655412, guid: 842d0d6d92c7f764f8dd34547a08dea7,
+        _Clip: {fileID: 1356218273497202582, guid: 9b6502186508a054fb4e068f8db38363,
           type: 3}
         _NormalizedStartTime: NaN
     <DashData>k__BackingField:

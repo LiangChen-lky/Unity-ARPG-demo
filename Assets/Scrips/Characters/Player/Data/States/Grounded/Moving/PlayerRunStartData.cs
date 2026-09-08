@@ -6,7 +6,8 @@ public class PlayerRunStartData
 {
     // 第一阶段只验证正前 L0：动画、烘焙曲线和播放参数继续由同一份 MotionData 持有。
     [field: SerializeField] public AnimationMotionData MotionData { get; private set; } = new AnimationMotionData();
-    // 动画曲线与输入速度完成交叉混合的秒数；0 表示首个有效动画快照直接使用输入速度。
+    // 曲线运动交还输入控制的秒数：此前位移完全由烘焙 SpeedCurve 接管，到达后改为输入平滑接管。
+    // 0 表示首个有效动画快照直接由输入控制（等价官方 RunStartFwd 的 RotationFinishedTime=0）。
     [field: SerializeField, Min(0f)] public float MotionControlEndTime { get; private set; } = 0.75f;
     // 输入候选速度从进入状态时的真实 Rigidbody 速度收敛到 Run 目标速度所需时间。
     [field: SerializeField, Min(0f)] public float VelocityBlendDuration { get; private set; } = 0.15f;

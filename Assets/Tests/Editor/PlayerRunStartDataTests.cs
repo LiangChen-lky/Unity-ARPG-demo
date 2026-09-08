@@ -75,7 +75,7 @@ public class PlayerRunStartDataTests
         Assert.That(() => player.GroundedData.RunStartData.Validate(), Throws.Nothing);
         Assert.That(
             player.GroundedData.RunStartData.MotionData.Clip.name,
-            Is.EqualTo("Mvm_Jog_Start_L0"));
+            Does.Contain("Mvm_Jog_Start_L0"));
         Assert.That(player.GroundedData.RunStartData.MotionControlEndTime, Is.EqualTo(0.75f));
     }
 

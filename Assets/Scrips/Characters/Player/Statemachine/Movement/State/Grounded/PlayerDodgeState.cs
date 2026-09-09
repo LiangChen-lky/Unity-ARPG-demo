@@ -117,7 +117,9 @@ public class PlayerDodgeState : PlayerGroundedState
 
     private void PlayDodgeAnimation(Vector3 directionToTarget, Vector3 dodgeDirection)
     {
-        int directionIndex = GetDodgeDirectionIndex(directionToTarget, dodgeDirection);
+        // 参考轴取指向目标的方向而非角色当前前向：从 Idling 起手时角色可能尚未转向目标，
+        // 用当前前向当参考会挑到错误方向的动画。分桶公式在基类（与 RunStart 共用唯一副本）。
+        int directionIndex = GetDirectionIndex(directionToTarget, dodgeDirection);
         ClipTransition transition = dodgeData.GetAnimation(directionIndex);
 
         // Dodge 是可重复触发的一次性动作，每次进入状态都必须从头播放。
@@ -126,23 +128,6 @@ public class PlayerDodgeState : PlayerGroundedState
             transition.FadeDuration,
             FadeMode.FromStart);
         dodgeAnimationState.Events(this).OnEnd = OnDodgeAnimationEnded;
-    }
-
-    /// <summary>
-    /// 参考轴取指向目标的方向而非角色当前前向：从 Idling 起手时角色可能尚未转向目标，
-    /// 用当前前向当参考会挑到错误方向的动画。
-    /// </summary>
-    private int GetDodgeDirectionIndex(Vector3 directionToTarget, Vector3 dodgeDirection)
-    {
-        float angle = Vector3.SignedAngle(directionToTarget, dodgeDirection, Vector3.up);
-
-        if (angle < 0f)
-        {
-            angle += 360f;
-        }
-
-        // 45° 一个扇区；360° 会被四舍五入到 8，取模折回 Forward。
-        return Mathf.RoundToInt(angle / 45f) % PlayerDodgeData.DirectionCount;
     }
 
     private void OnDodgeAnimationEnded()

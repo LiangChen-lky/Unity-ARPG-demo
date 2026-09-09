@@ -136,6 +136,25 @@ public class PlayerGroundedState : PlayerMovementState
         stateMachine.ChangeState(stateMachine.FallingState);
     }
 
+    /// <summary>
+    /// 八向分桶：把 direction 相对 referenceDirection 的夹角量化到 8 个 45° 扇区
+    /// （顺时针为正，索引 0 = 沿参考轴）。Dodge（参考轴 = 指向目标方向）与 RunStart
+    /// （参考轴 = 角色当前前向）共用同一口径，公式唯一副本。
+    /// 扇区数 8 与各方向数据数组长度保持一致（PlayerDodgeData / PlayerRunStartData.DirectionCount）。
+    /// </summary>
+    protected int GetDirectionIndex(Vector3 referenceDirection, Vector3 direction)
+    {
+        float angle = Vector3.SignedAngle(referenceDirection, direction, Vector3.up);
+
+        if (angle < 0f)
+        {
+            angle += 360f;
+        }
+
+        // 45° 一个扇区；360° 会被四舍五入到 8，取模折回 Forward。
+        return Mathf.RoundToInt(angle / 45f) % 8;
+    }
+
     protected override void AddInputActionCallbacks()
     {
         base.AddInputActionCallbacks();

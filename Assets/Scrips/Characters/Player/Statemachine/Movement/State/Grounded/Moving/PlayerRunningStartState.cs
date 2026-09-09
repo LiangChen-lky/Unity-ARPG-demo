@@ -16,6 +16,9 @@ public class PlayerRunningStartState : PlayerLocomotionState
     private readonly MotionDriver motionDriver;
 
     private AnimancerState startAnimationState;
+    // Enter 快照的本方向起步数据与交权点：分桶只做一次，T 门控与交权衔接全程读这份快照。
+    private PlayerRunStartDirectionData directionData;
+    private float motionControlEndTime;
     private Vector3 inputVelocity;
     private Vector3 inputDampVelocity;
     private float animationTime;
@@ -38,15 +41,20 @@ public class PlayerRunningStartState : PlayerLocomotionState
 
         runStartData.Validate();
 
+        // 起步动画按「输入方向相对当前朝向」45° 扇区分桶，各方向独立持有曲线与交权点；
+        // 零输入兜底正前（对齐 BBB：DesiredLocalMoveAngle=0 → Fwd）。
+        directionData = runStartData.GetDirectionData(GetStartDirectionIndex());
+        motionControlEndTime = directionData.MotionControlEndTime;
+
         // 基类 Move/Rotate 以 modifier=0 早退，水平速度只由本状态按单时间点交权写入。
         stateMachine.ReusableData.MovementSpeedModifier = 0f;
         stateMachine.ReusableData.CurrentJumpForce = AirborneData.JumpData.MediumForce;
 
-        startAnimationState = stateMachine.Player.Animancer.Play(runStartData.MotionData.Animation);
+        startAnimationState = stateMachine.Player.Animancer.Play(directionData.MotionData.Animation);
         startAnimationState.Events(this).OnEnd = OnStartAnimationEnded;
 
         // 曲线段复放（速度+旋转）交 MotionDriver 曲线模式，旋转增量缓存清零随 Begin 进驱动。
-        motionDriver.Begin(runStartData.MotionData);
+        motionDriver.Begin(directionData.MotionData);
         ResetHorizontalMotionCaches();
     }
 
@@ -82,7 +90,7 @@ public class PlayerRunningStartState : PlayerLocomotionState
         UpdateHorizontalMotion();
 
         // 曲线段角色朝向完全由 MotionDriver 曲线旋转驱动，代码预测转向只在交权后接管。
-        if (hasAnimationTime && animationTime >= runStartData.MotionControlEndTime)
+        if (hasAnimationTime && animationTime >= motionControlEndTime)
         {
             UpdateTargetRotation(GetMovementInput());
             RotateTowardTargetRotation();
@@ -109,6 +117,22 @@ public class PlayerRunningStartState : PlayerLocomotionState
     }
 
     /// <summary>
+    /// 起步方向分桶：输入相对当前前向的夹角量化到 45° 扇区（公式在基类，唯一副本）。
+    /// 零输入兜底正前（对齐 BBB：DesiredLocalMoveAngle=0 → Fwd）。
+    /// </summary>
+    private int GetStartDirectionIndex()
+    {
+        Vector3 direction = GetMovementDirection();
+
+        if (direction.sqrMagnitude < 0.0001f)
+        {
+            return 0; // 无输入兜底正前（对齐 BBB：DesiredLocalMoveAngle=0 → Fwd）
+        }
+
+        return GetDirectionIndex(stateMachine.Player.transform.forward, direction);
+    }
+
+    /// <summary>
     /// 交权衔接（BBB AlignAndResetForInputTransition 同构）：代码转向以当前曲线朝向为起点，
     /// 清空平滑速度与计时，避免 SmoothDampAngle 残留导致交权瞬间突兀转动。
     /// </summary>
@@ -131,7 +155,7 @@ public class PlayerRunningStartState : PlayerLocomotionState
             return;
         }
 
-        if (animationTime < runStartData.MotionControlEndTime)
+        if (animationTime < motionControlEndTime)
         {
             CurvePhasePhysics();
             return;

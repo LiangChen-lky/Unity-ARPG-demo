@@ -154,7 +154,10 @@ public class Unity6MigrationBehaviorTests
             .ToArray();
         Assert.That(clothComponents, Is.Not.Empty);
 
-        for (int i = 0; i < 60 && clothComponents.Any(cloth => !cloth.IsValid()); i++)
+        // 编辑器失焦时播放循环会被节流，重布料（Dress 16 根骨骼、网格化连接）建布与注册 TeamId
+        // 可能远超 60 帧，故按墙上时间给足预算，避免测试因环境节流而假失败。
+        float clothReadyDeadline = Time.realtimeSinceStartup + 15f;
+        while (Time.realtimeSinceStartup < clothReadyDeadline && clothComponents.Any(cloth => !cloth.IsValid()))
         {
             yield return null;
         }
@@ -173,8 +176,13 @@ public class Unity6MigrationBehaviorTests
             cloth.enabled = true;
         }
 
-        yield return null;
-        yield return null;
+        // 与首次建布同理：re-enable 后布料仍需重新建布并注册 TeamId，
+        // 固定等 2 帧在编辑器失焦节流时同样会假失败，故按墙上时间轮询到全部就绪。
+        float clothReenableDeadline = Time.realtimeSinceStartup + 15f;
+        while (Time.realtimeSinceStartup < clothReenableDeadline && clothComponents.Any(cloth => !cloth.IsValid()))
+        {
+            yield return null;
+        }
 
         foreach (MagicaCloth cloth in clothComponents)
         {

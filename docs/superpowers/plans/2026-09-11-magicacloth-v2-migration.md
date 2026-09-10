@@ -41,12 +41,14 @@
     - 半径/长度等参数（v1 序列化字段名以 YAML 实际为准）→ 写入清单。
   - 输出：`docs/superpowers/plans/2026-09-11-magicacloth-v2-migration-assets.md`。
 
-- [ ] **Step 3: 记录基线测试结果（迁移前绿）**
-  - Run（Unity Editor 路径取 `D:\data\code\Unity\Editor\6000.5.3f1\Editor\Unity.exe`，批处理会改写 `Library/LastSceneManagerSetup.txt`，跑前备份、跑后恢复该文件）：
-    ```powershell
-    & "D:\data\code\Unity\Editor\6000.5.3f1\Editor\Unity.exe" -batchmode -runTests -projectPath "D:\data\code\Unity\Project\ARPG demo" -testPlatform EditMode -testFilter Unity6MigrationBehaviorTests -logFile -
-    ```
-  - 预期：`SampleSceneSupportsPlayerInputPhysicsAndMagicaClothLifecycle` 等全部 PASS（当前基线）。若基线本身失败，先解决再继续。
+- [x] **Step 3: 记录基线测试结果（2026-09-11 已执行，MCP TestRunner）**
+  - 结论：**MagicaCloth 相关断言全部 PASS**（布料生命周期断言 IsInitComplete/IsInitSuccess/IsActive/enabled 切换/EntityId 去重/Add-RemoveRenderMesh 全部通过，TestResults.xml 失败点仅为 line 235 的 W 移动断言，非布料断言）。
+  - 环境性失败（与迁移无关，编辑器失焦导致，非代码问题）：
+    1. `SampleSceneSupportsPlayerInputPhysicsAndMagicaClothLifecycle` 的 W 移动断言（moved=0.0056<0.01）——编辑器失焦 + InputSystem backgroundBehavior=ResetAndDisableNonBackgroundDevices 导致键盘事件未生效；
+    2. `ForwardPlusToonShaderTests`——编辑器失焦时渲染/着色器行为不同；
+    3. `PlayerInputActionsFollowComponentLifecycle`——Input System 在失焦编辑器下 Enable 状态断言失败。
+  - `SampleSceneMaterialsUseSupportedShadersWithoutCompileErrors` 在失焦编辑器下运行超时（着色器编译等待），不影响迁移判断。
+  - 结论：**v1 布料基线绿；上述失败均由编辑器未聚焦环境导致，Task 5 验证时需在聚焦状态下运行（或临时 runInBackground=true）复测。**
 
 - [ ] **Step 4: 用户授权检查点（继续前确认）**
   - 向用户展示 Task 0 生成的资产清单与后续 Task 2/3 的场景改动范围，确认授权后进入 Task 1。

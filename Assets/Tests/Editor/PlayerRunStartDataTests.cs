@@ -30,6 +30,21 @@ public class PlayerRunStartDataTests
         "Mvm_Jog_Start_L45",
     };
 
+    // 各方向起步动画结束时的着地脚（BBB MotionClipData.EndPhase 同构，true=右足）：
+    // 资产序 Fwd/Back/Left/Right/FwdLeft/FwdRight/BackLeft/BackRight = 1,1,1,0,1,0,1,0，
+    // 映射到本数组序（L0,R45,R90,R135,L180,L135,L90,L45）= 1,0,0,0,1,1,1,1。
+    private static readonly bool[] ExpectedEndsOnRightFoot =
+    {
+        true,   // L0
+        false,  // R45
+        false,  // R90
+        false,  // R135
+        true,   // L180
+        true,   // L135
+        true,   // L90
+        true,   // L45
+    };
+
     private RunStartDataTestOwner owner;
     private AnimationClip[] clips;
 
@@ -165,9 +180,21 @@ public class PlayerRunStartDataTests
                 direction.MotionControlEndTime,
                 Is.LessThan(direction.MotionData.BakedDuration),
                 $"方向索引 {i} 的交权点必须位于烘焙时长内");
+            Assert.That(
+                direction.EndsOnRightFoot,
+                Is.EqualTo(ExpectedEndsOnRightFoot[i]),
+                $"方向索引 {i} 的结束脚相应为 {(ExpectedEndsOnRightFoot[i] ? "右足" : "左足")}（钉死 BBB EndPhase 映射）");
         }
 
         Assert.That(runStartData.VelocityBlendDuration, Is.EqualTo(0.15f));
+
+        // 起步交权按结束脚相选左右足循环：RightFootAnimation 为右足，LeftFootAnimation 为左足，两者都已配。
+        Assert.That(player.GroundedData.RunData.RightFootAnimation, Is.Not.Null);
+        Assert.That(player.GroundedData.RunData.RightFootAnimation.Clip, Is.Not.Null);
+        Assert.That(player.GroundedData.RunData.RightFootAnimation.Clip.name, Does.Contain("Mvm_Jog_Rfoot"));
+        Assert.That(player.GroundedData.RunData.LeftFootAnimation, Is.Not.Null);
+        Assert.That(player.GroundedData.RunData.LeftFootAnimation.Clip, Is.Not.Null);
+        Assert.That(player.GroundedData.RunData.LeftFootAnimation.Clip.name, Does.Contain("Mvm_Jog_Lfoot"));
     }
 
     private void ConfigureData(

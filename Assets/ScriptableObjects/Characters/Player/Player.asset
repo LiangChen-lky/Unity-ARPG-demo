@@ -774,6 +774,7 @@ MonoBehaviour:
             m_RotationOrder: 4
           bakedDuration: 1.0666667
         <MotionControlEndTime>k__BackingField: 0.3
+        <EndsOnRightFoot>k__BackingField: 1
       - <MotionData>k__BackingField:
           animation:
             _FadeDuration: 0.25
@@ -1402,6 +1403,7 @@ MonoBehaviour:
             m_RotationOrder: 4
           bakedDuration: 1.0666667
         <MotionControlEndTime>k__BackingField: 0.3
+        <EndsOnRightFoot>k__BackingField: 0
       - <MotionData>k__BackingField:
           animation:
             _FadeDuration: 0.25
@@ -2030,6 +2032,7 @@ MonoBehaviour:
             m_RotationOrder: 4
           bakedDuration: 1.0666667
         <MotionControlEndTime>k__BackingField: 0.3
+        <EndsOnRightFoot>k__BackingField: 0
       - <MotionData>k__BackingField:
           animation:
             _FadeDuration: 0.25
@@ -2658,6 +2661,7 @@ MonoBehaviour:
             m_RotationOrder: 4
           bakedDuration: 1.0666667
         <MotionControlEndTime>k__BackingField: 0.3
+        <EndsOnRightFoot>k__BackingField: 0
       - <MotionData>k__BackingField:
           animation:
             _FadeDuration: 0.25
@@ -3286,6 +3290,7 @@ MonoBehaviour:
             m_RotationOrder: 4
           bakedDuration: 1.0666667
         <MotionControlEndTime>k__BackingField: 0.3
+        <EndsOnRightFoot>k__BackingField: 1
       - <MotionData>k__BackingField:
           animation:
             _FadeDuration: 0.25
@@ -3914,6 +3919,7 @@ MonoBehaviour:
             m_RotationOrder: 4
           bakedDuration: 1.0666667
         <MotionControlEndTime>k__BackingField: 0.3
+        <EndsOnRightFoot>k__BackingField: 1
       - <MotionData>k__BackingField:
           animation:
             _FadeDuration: 0.25
@@ -4542,6 +4548,7 @@ MonoBehaviour:
             m_RotationOrder: 4
           bakedDuration: 1.0666667
         <MotionControlEndTime>k__BackingField: 0.3
+        <EndsOnRightFoot>k__BackingField: 1
       - <MotionData>k__BackingField:
           animation:
             _FadeDuration: 0.25
@@ -5170,10 +5177,11 @@ MonoBehaviour:
             m_RotationOrder: 4
           bakedDuration: 1.0666667
         <MotionControlEndTime>k__BackingField: 0.3
+        <EndsOnRightFoot>k__BackingField: 1
       <VelocityBlendDuration>k__BackingField: 0.15
     <RunData>k__BackingField:
       <SpeedModifier>k__BackingField: 1
-      <Animation>k__BackingField:
+      <RightFootAnimation>k__BackingField:
         _FadeDuration: 0.1
         _Speed: 1
         _Events:
@@ -5181,6 +5189,16 @@ MonoBehaviour:
           _Callbacks: []
           _Names: []
         _Clip: {fileID: 1356218273497202582, guid: 9b6502186508a054fb4e068f8db38363,
+          type: 3}
+        _NormalizedStartTime: NaN
+      <LeftFootAnimation>k__BackingField:
+        _FadeDuration: 0.1
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: -2762440992016655412, guid: 842d0d6d92c7f764f8dd34547a08dea7,
           type: 3}
         _NormalizedStartTime: NaN
     <DashData>k__BackingField:

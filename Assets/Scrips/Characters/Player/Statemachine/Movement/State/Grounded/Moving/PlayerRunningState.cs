@@ -19,8 +19,12 @@ public class PlayerRunningState : PlayerLocomotionState
         stateMachine.ReusableData.MovementSpeedModifier = GroundedData.RunData.SpeedModifier;
         stateMachine.ReusableData.CurrentJumpForce = AirborneData.JumpData.MediumForce;
 
-        // 未锁定 Run 档播放前向动画（BBB Jog_Lfoot），转向由代码旋转驱动。
-        stateMachine.Player.Animancer.Play(GroundedData.RunData.Animation);
+        // 未锁定 Run 档播放前向循环动画：起步交权按结束脚相选左右足（BBB 同构，RightFootAnimation 为右足、
+        // LeftFootAnimation 为左足）；非起步入口（Walk/Sprint/Dodge 等）读到残留脚相，左右足循环无感知差异。
+        bool startsOnRightFoot = stateMachine.ReusableData.StartsOnRightFoot;
+        stateMachine.ReusableData.StartsOnRightFoot = false;
+        stateMachine.Player.Animancer.Play(
+            startsOnRightFoot ? GroundedData.RunData.RightFootAnimation : GroundedData.RunData.LeftFootAnimation);
 
         startTime = Time.time;
     }

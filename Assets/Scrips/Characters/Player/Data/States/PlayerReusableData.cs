@@ -15,6 +15,11 @@ public class PlayerReusableData
     
     public bool ShouldWalk { get; set; }
     public bool ShouldSprint { get; set; }
+
+    // 起步交权脚相（BBB ExpectedFootPhase 同构）：RunningStart Enter 按分桶方向写入，
+    // Running Enter 读取后立即清空（消费即失效）；非起步入口（Walk/Sprint/Dodge 等）读到残留值，
+    // 左右足循环无脚相配对诉求，无感知差异。
+    public bool StartsOnRightFoot { get; set; }
     
     private Vector3 currentTargetRotation;
     private Vector3 timeToReachTargetRotation;

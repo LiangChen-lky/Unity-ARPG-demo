@@ -14,6 +14,10 @@ public class PlayerRunStartDirectionData
     // 0 表示首个有效动画快照直接由输入控制（等价官方 RunStartFwd 的 RotationFinishedTime=0）。
     [field: SerializeField, Min(0f)] public float MotionControlEndTime { get; private set; } = 0.75f;
 
+    // 起步动画结束时着地脚是否为右足（对应 BBB MotionClipData.EndPhase，0=左足 1=右足）：
+    // RunningStart Enter 按分桶方向快照，Running Enter 据此选左右足循环，保证起步到循环腿相连续。
+    [field: SerializeField] public bool EndsOnRightFoot { get; private set; }
+
     /// <summary>
     /// 配置错误直接中止进入状态，避免用不完整曲线或无效交接时间掩盖资产问题。
     /// </summary>
@@ -51,8 +55,9 @@ public class PlayerRunStartData
     public const int DirectionCount = 8;
 
     // 八个方向各一份起步数据，声明顺序与运行时分桶索引一一对应（从前向起顺时针 45° 扇区）。
+    // 数组本身不对外暴露：外部必须经 GetDirectionData(index) 取数，把"未按 8 向配置/越界"收敛为带上下文的异常。
     [field: SerializeField]
-    public PlayerRunStartDirectionData[] DirectionData { get; private set; } = CreateEmptyDirectionData();
+    private PlayerRunStartDirectionData[] DirectionData { get; set; } = CreateEmptyDirectionData();
 
     // 输入候选速度从进入状态时的真实 Rigidbody 速度收敛到 Run 目标速度所需时间（各方向共享）。
     [field: SerializeField, Min(0f)] public float VelocityBlendDuration { get; private set; } = 0.15f;

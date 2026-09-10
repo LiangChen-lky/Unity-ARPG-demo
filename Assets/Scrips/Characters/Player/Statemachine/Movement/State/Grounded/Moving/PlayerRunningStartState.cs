@@ -45,6 +45,8 @@ public class PlayerRunningStartState : PlayerLocomotionState
         // 零输入兜底正前（对齐 BBB：DesiredLocalMoveAngle=0 → Fwd）。
         directionData = runStartData.GetDirectionData(GetStartDirectionIndex());
         motionControlEndTime = directionData.MotionControlEndTime;
+        // 起步结束脚相按分桶方向快照，交权时 Running 据此选左右足循环。
+        stateMachine.ReusableData.StartsOnRightFoot = directionData.EndsOnRightFoot;
 
         // 基类 Move/Rotate 以 modifier=0 早退，水平速度只由本状态按单时间点交权写入。
         stateMachine.ReusableData.MovementSpeedModifier = 0f;
@@ -61,6 +63,8 @@ public class PlayerRunningStartState : PlayerLocomotionState
     public override void Exit()
     {
         motionDriver.Stop();
+
+        // 交权脚相保留给 Running 消费（Running Enter 读即清）；非起步入口读到残留值——左右足循环无感知差异。
         ResetHorizontalMotionCaches();
         startAnimationState = null;
         base.Exit();

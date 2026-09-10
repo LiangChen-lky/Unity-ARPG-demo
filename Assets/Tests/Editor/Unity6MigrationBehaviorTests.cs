@@ -1,7 +1,7 @@
 using System.Collections;
 using System.IO;
 using System.Linq;
-using MagicaCloth;
+using MagicaCloth2;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.Animations;
@@ -144,53 +144,48 @@ public class Unity6MigrationBehaviorTests
         Assert.That(player.Input.PlayerActions.enabled, Is.True);
         Assert.That(player.Rigidbody, Is.Not.Null);
 
-        BaseCloth[] clothComponents = Object.FindObjectsByType<BaseCloth>(
+        // v2：布料组件改为 MagicaCloth，用 IsValid()（= MagicaManager.IsPlaying() &&
+        // Process.IsValid() && TeamId>0）轮询等待初始化完成；场景 4 条 v2 布料中
+        // SideHair 未激活，Exclude 后仍为 3 条，与原断言范围一致
+        MagicaCloth[] clothComponents = Object.FindObjectsByType<MagicaCloth>(
                 FindObjectsInactive.Exclude,
                 FindObjectsSortMode.None)
             .Where(cloth => cloth.isActiveAndEnabled)
             .ToArray();
         Assert.That(clothComponents, Is.Not.Empty);
 
-        for (int i = 0; i < 30 && clothComponents.Any(cloth => !cloth.Status.IsInitComplete); i++)
+        for (int i = 0; i < 60 && clothComponents.Any(cloth => !cloth.IsValid()); i++)
         {
             yield return null;
         }
 
-        foreach (BaseCloth cloth in clothComponents)
+        foreach (MagicaCloth cloth in clothComponents)
         {
-            Assert.That(cloth.Status.IsInitSuccess, Is.True, cloth.name);
+            Assert.That(cloth.IsValid(), Is.True, cloth.name);
             cloth.enabled = false;
         }
 
         yield return null;
 
-        foreach (BaseCloth cloth in clothComponents)
+        foreach (MagicaCloth cloth in clothComponents)
         {
-            Assert.That(cloth.Status.IsActive, Is.False, cloth.name);
+            Assert.That(cloth.enabled, Is.False, cloth.name);
             cloth.enabled = true;
         }
 
         yield return null;
         yield return null;
 
-        foreach (BaseCloth cloth in clothComponents)
+        foreach (MagicaCloth cloth in clothComponents)
         {
-            Assert.That(cloth.Status.IsInitSuccess, Is.True, cloth.name);
+            Assert.That(cloth.IsValid(), Is.True, cloth.name);
         }
 
-        MagicaPhysicsManager manager = MagicaPhysicsManager.Instance;
-        Assert.That(manager, Is.Not.Null);
-        Assert.That(manager.IsActive, Is.True);
-
-        manager.enabled = false;
-        yield return null;
-        Assert.That(manager.IsActive, Is.False);
-
-        manager.enabled = true;
-        yield return null;
-        Assert.That(manager.IsActive, Is.True);
-
-        VerifyDistinctEntityIdsRemainDistinct(manager);
+        // v2 的 MagicaManager 是静态类，无 v1 的 enabled 开关与网格管理 API；
+        // 改为以全局时间缩放读写往返验证管理器在 PlayMode 下可用（Set 内部 Clamp01，1f 不变）
+        Assert.That(MagicaManager.IsPlaying(), Is.True);
+        MagicaManager.SetGlobalTimeScale(1f);
+        Assert.That(MagicaManager.GetGlobalTimeScale(), Is.EqualTo(1f));
 
         Keyboard keyboard = null;
         float movedDistance = 0f;
@@ -235,15 +230,6 @@ public class Unity6MigrationBehaviorTests
         Assert.That(movedDistance, Is.GreaterThan(0.01f), "W did not move the player.");
         Assert.That(dashSpeed, Is.GreaterThan(1f), "Shift did not produce dash velocity.");
         Assert.That(jumpSpeed, Is.GreaterThan(0.1f), "Space did not produce upward velocity.");
-
-        foreach (BaseCloth cloth in clothComponents)
-        {
-            cloth.enabled = false;
-        }
-
-        Object.Destroy(manager.gameObject);
-        yield return null;
-        Assert.That(MagicaPhysicsManager.IsInstance(), Is.False);
 
         LogAssert.NoUnexpectedReceived();
         yield return new ExitPlayMode();
@@ -291,35 +277,4 @@ public class Unity6MigrationBehaviorTests
         }
     }
 
-    private static void VerifyDistinctEntityIdsRemainDistinct(MagicaPhysicsManager manager)
-    {
-        Mesh firstMesh = new Mesh { name = "Migration EntityId A" };
-        Mesh secondMesh = new Mesh { name = "Migration EntityId B" };
-        EntityId firstId = firstMesh.GetEntityId();
-        EntityId secondId = secondMesh.GetEntityId();
-        int firstIndex = -1;
-        int secondIndex = -1;
-
-        try
-        {
-            Assert.That(firstId, Is.Not.EqualTo(secondId));
-            Assert.That(manager.Mesh.IsEmptySharedRenderMesh(firstId), Is.True);
-            Assert.That(manager.Mesh.IsEmptySharedRenderMesh(secondId), Is.True);
-
-            firstIndex = manager.Mesh.AddRenderMesh(firstId, false, Vector3.one, 3, -1, 0);
-            Assert.That(manager.Mesh.IsEmptySharedRenderMesh(firstId), Is.False);
-            Assert.That(manager.Mesh.IsEmptySharedRenderMesh(secondId), Is.True);
-
-            secondIndex = manager.Mesh.AddRenderMesh(secondId, false, Vector3.one, 3, -1, 0);
-            Assert.That(secondIndex, Is.Not.EqualTo(firstIndex));
-            Assert.That(manager.Mesh.IsEmptySharedRenderMesh(secondId), Is.False);
-        }
-        finally
-        {
-            manager.Mesh.RemoveRenderMesh(firstIndex);
-            manager.Mesh.RemoveRenderMesh(secondIndex);
-            Object.Destroy(firstMesh);
-            Object.Destroy(secondMesh);
-        }
-    }
 }

@@ -27,14 +27,6 @@ public class Unity6MigrationBehaviorTests
         "Dodge Right"
     };
 
-    private static readonly string[] DirectionalDodgeClipPaths =
-    {
-        "Assets/Animations/Characters/Player/Clip/Movement/Grounded/Dodge Forward.anim",
-        "Assets/Animations/Characters/Player/Clip/Movement/Grounded/Dodge Backward.anim",
-        "Assets/Animations/Characters/Player/Clip/Movement/Grounded/Dodge Left.anim",
-        "Assets/Animations/Characters/Player/Clip/Movement/Grounded/Dodge Right.anim"
-    };
-
     [UnityTearDown]
     public IEnumerator ExitPlayModeAfterTest()
     {
@@ -95,7 +87,7 @@ public class Unity6MigrationBehaviorTests
 
     [Test]
     [Category("Unity6Migration")]
-    public void DirectionalDodgeAnimationsHaveStatesAndTransitionEvents()
+    public void DirectionalDodgeAnimationsHaveStates()
     {
         AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(
             PlayerAnimatorControllerPath);
@@ -111,16 +103,6 @@ public class Unity6MigrationBehaviorTests
             .ToArray();
         CollectionAssert.IsSubsetOf(DirectionalDodgeStateNames, stateNames);
 
-        foreach (string clipPath in DirectionalDodgeClipPaths)
-        {
-            AnimationClip clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(clipPath);
-            Assert.That(clip, Is.Not.Null, clipPath);
-            Assert.That(
-                clip.events.Any(animationEvent => animationEvent.functionName ==
-                    nameof(PlayerAnimationEventTrigger.TriggerOnMovementStateAnimationTransitionEvent)),
-                Is.True,
-                $"{clipPath} must contain the movement transition event.");
-        }
     }
 
     [UnityTest]

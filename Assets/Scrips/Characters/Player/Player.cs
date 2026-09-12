@@ -110,18 +110,4 @@ public class Player : MonoBehaviour
         movementStateMachine.OnTriggerExit(collider);
     }
 
-    public void OnMovementStateAnimationEnterEvent()
-    {
-        movementStateMachine.OnAnimationEnterEvent();
-    }
-    
-    public void OnMovementStateAnimationExitEvent()
-    {
-        movementStateMachine.OnAnimationExitEvent();
-    }
-    
-    public void OnMovementStateAnimationTransitionEvent()
-    {
-        movementStateMachine.OnAnimationTransitionEvent();
-    }
 }

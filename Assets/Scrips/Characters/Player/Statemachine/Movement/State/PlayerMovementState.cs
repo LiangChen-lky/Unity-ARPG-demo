@@ -53,21 +53,6 @@ public class PlayerMovementState : IState, ITriggerHandler
         Move();
     }
 
-    public virtual void OnAnimationEnterEvent()
-    {
-        
-    }
-
-    public virtual void OnAnimationExitEvent()
-    {
-        
-    }
-
-    public virtual void OnAnimationTransitionEvent()
-    {
-        
-    }
-
     #endregion
 
     #region ITrigger Methods

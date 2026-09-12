@@ -274,27 +274,6 @@ public class CombatArchitectureTests
     }
 
     [Test]
-    public void TransitionAndExitAnimationEventsDoNotCarryUnusedEventObjects()
-    {
-        MethodInfo stateTransitionMethod = typeof(IState).GetMethod(
-            nameof(IState.OnAnimationTransitionEvent));
-        MethodInfo triggerTransitionMethod = typeof(PlayerAnimationEventTrigger).GetMethod(
-            nameof(PlayerAnimationEventTrigger.TriggerOnMovementStateAnimationTransitionEvent));
-        MethodInfo stateExitMethod = typeof(IState).GetMethod(nameof(IState.OnAnimationExitEvent));
-        MethodInfo triggerExitMethod = typeof(PlayerAnimationEventTrigger).GetMethod(
-            nameof(PlayerAnimationEventTrigger.TriggerOnMovementStateAnimationExitEvent));
-
-        Assert.That(stateTransitionMethod, Is.Not.Null);
-        Assert.That(triggerTransitionMethod, Is.Not.Null);
-        Assert.That(stateExitMethod, Is.Not.Null);
-        Assert.That(triggerExitMethod, Is.Not.Null);
-        Assert.That(stateTransitionMethod.GetParameters(), Is.Empty);
-        Assert.That(triggerTransitionMethod.GetParameters(), Is.Empty);
-        Assert.That(stateExitMethod.GetParameters(), Is.Empty);
-        Assert.That(triggerExitMethod.GetParameters(), Is.Empty);
-    }
-
-    [Test]
     public void SampleSceneHasOnePlayerInputOwnerAndNoLegacyCombatData()
     {
         string scene = File.ReadAllText(ProjectPath("Assets/Scenes/SampleScene.unity"));
@@ -809,8 +788,9 @@ public class CombatArchitectureTests
         string stateMachineSource = File.ReadAllText(ProjectPath(
             "Assets/Scrips/Characters/Player/Statemachine/Movement/PlayerMovementStateMachine.cs"));
 
-        Assert.That(attackStateSource, Does.Not.Contain("OnAnimationTransitionEvent"));
-        Assert.That(attackStateSource, Does.Not.Contain("OnAnimationExitEvent"));
+        // 原先另有两行"攻击状态不得引用 OnAnimationTransitionEvent / OnAnimationExitEvent"的断言，
+        // 已随整条动画事件链的删除一并去除：那两个符号全仓已不存在，断言恒真、不再守护任何东西。
+        // 真正还有效的是 clip 资产侧的绊线，见 AttackClipsNoLongerContainCombatTimingEvents。
         Assert.That(attackStateSource, Does.Not.Contain("AttackRecoveryState"));
         Assert.That(stateMachineSource, Does.Not.Contain("AttackRecoveryState"));
         Assert.That(File.Exists(ProjectPath(

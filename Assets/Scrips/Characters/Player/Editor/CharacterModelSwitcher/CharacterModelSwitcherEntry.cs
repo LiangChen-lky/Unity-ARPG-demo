@@ -22,6 +22,12 @@ internal sealed class CharacterModelSwitcherEntry
     // 切换时实例化到 Player 根下的角色预制件。
     public GameObject CharacterPrefab;
 
+    // 该角色使用的 PlayerSO（角色配置 SO）。**必填**：多个条目填同一份即表示共用同一套动画配置；
+    // 留空会让"从有 SO 的角色切过来"时无法确定 Player.Data 该回落到哪，所以按硬失败处理。
+    // 曲线按各自模型的身高烘焙（humanoid root motion 按 humanScale 等比缩放），
+    // 因此换到身高不同的角色时，这一份 SO 就是消除脚步打滑的落点。
+    public PlayerSO Data;
+
     // 列表显示名；留空时回退到预制件名。
     public string DisplayName;
 

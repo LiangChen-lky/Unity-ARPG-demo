@@ -30,6 +30,7 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
 
         EditorGUILayout.LabelField("角色模型更换", EditorStyles.boldLabel);
         EditorGUILayout.LabelField("当前角色", DescribeCurrentCharacter(settings));
+        EditorGUILayout.LabelField("当前 PlayerSO", DescribeCurrentPlayerData());
 
         if (Application.isPlaying)
         {
@@ -72,8 +73,9 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
 
         EditorGUILayout.Space();
         EditorGUILayout.HelpBox(
-            "切换只做四件事：替换 Player 根下的角色预制作实例、重指 Animancer 的 _Animator 与武器的攻击挂点、" +
-            "写入胶囊/相机注视高度/地面检测盒三组数值，最后登记成一个撤销组。\n" +
+            "切换做四件事：替换 Player 根下的角色预制件实例、重指 Animancer 的 _Animator 与武器的攻击挂点、" +
+            "换上该角色的 PlayerSO（曲线按各自身高烘焙）、写入胶囊/相机注视高度/地面检测盒三组数值，" +
+            "最后登记成一个撤销组。\n" +
             "角色预制件内部的一切（布料 rootBones、碰撞体、BoneRenderer、材质槽）随整块替换，不需要重指。",
             MessageType.Info);
     }
@@ -111,6 +113,10 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
         entry.DisplayName = EditorGUILayout.TextField("显示名", entry.DisplayName);
         entry.CharacterPrefab = (GameObject)EditorGUILayout.ObjectField(
             "角色预制件", entry.CharacterPrefab, typeof(GameObject), false);
+        // 必填：留空会让"切回该角色"时无法确定 Player.Data 该指向哪一份，校验器会按硬失败拒绝。
+        // 多个条目填同一份即表示共用一套动画配置（曲线按各自模型身高烘焙）。
+        entry.Data = (PlayerSO)EditorGUILayout.ObjectField(
+            "角色配置 SO", entry.Data, typeof(PlayerSO), false);
 
         entry.CapsuleHeight = EditorGUILayout.FloatField("胶囊高度", entry.CapsuleHeight);
         entry.CapsuleYCenter = EditorGUILayout.FloatField("胶囊中心高度", entry.CapsuleYCenter);
@@ -194,14 +200,9 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
     /// </summary>
     private void SwitchTo(CharacterModelSwitcherSettings settings, CharacterModelSwitcherEntry entry)
     {
-        if (entry.CharacterPrefab == null)
-        {
-            EditorUtility.DisplayDialog("无法切换", "该条目没有指定角色预制件。", "知道了");
-            return;
-        }
-
+        // 条目缺角色预制件或缺 PlayerSO 都属于硬失败，统一由校验器列出，窗口不再单独预判一遍。
         CharacterModelSwitcherValidator.Report report =
-            CharacterModelSwitcherValidator.Validate(entry.CharacterPrefab);
+            CharacterModelSwitcherValidator.Validate(entry);
 
         if (report.HasHardFailure)
         {
@@ -288,5 +289,24 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
         }
 
         return $"未识别（{characterPath}），它不在下面的列表里";
+    }
+
+    /// <summary>
+    /// 显示 Player 组件当下挂着的 PlayerSO。切换会连它一起换，单独列出来是为了让人一眼确认
+    /// "模型换了、配置也换了"，而不必去场景里点开 Player 组件看。
+    /// 直接读 Player.Data（公开只读属性），不经过序列化路径——它在编辑期与 PlayMode 下都可用。
+    /// </summary>
+    private static string DescribeCurrentPlayerData()
+    {
+        Player player = UnityEngine.Object.FindAnyObjectByType<Player>();
+
+        if (player == null)
+        {
+            return "场景里找不到 Player";
+        }
+
+        PlayerSO data = player.Data;
+
+        return data == null ? "<空>" : $"{data.name}（{AssetDatabase.GetAssetPath(data)}）";
     }
 }

@@ -3,8 +3,8 @@ using UnityEditor;
 using UnityEngine;
 
 /// <summary>
-/// 角色预制件契约校验器的 EditMode 测试，分两层：
-/// 组装层在真实模型实例上增删组件（覆盖 Animator / Avatar / 挂点三条硬失败），
+/// 角色条目契约校验器的 EditMode 测试，分两层：
+/// 组装层在真实模型实例上增删组件（覆盖 Animator / Avatar / 挂点三条硬失败，外加条目自身的两条），
 /// 纯函数层用合成网格与材质数组直接打校验分支（不触碰模型资产）。
 /// </summary>
 public class CharacterModelSwitcherValidatorTests
@@ -12,6 +12,10 @@ public class CharacterModelSwitcherValidatorTests
     // 夹具直接取项目里在用的玩家模型，避免依赖尚未产出的角色预制件（计划 Task 0）。
     private const string PlayerModelPath =
         "Assets/Model/Characters/Player/七实 芒星之迹/七实_无装甲.fbx";
+
+    // 条目必填的 PlayerSO：直接用项目里在用的那一份。
+    private const string PlayerSoPath =
+        "Assets/ScriptableObjects/Characters/Player/Player.asset";
 
     // 纯函数层需要"一个非空材质"，直接借项目里已有的材质资产，避免 Shader.Find 在不同渲染管线下取不到。
     private const string SampleMaterialPath = "Assets/Model/Characters/Player/七实 芒星之迹/Mat/肌2.mat";
@@ -31,10 +35,10 @@ public class CharacterModelSwitcherValidatorTests
     // ---- 组装层：真实模型实例 ----
 
     [Test]
-    public void ValidatorAcceptsCharacterModelWithWeaponAnchor()
+    public void ValidatorAcceptsCharacterModelWithWeaponAnchorAndPlayerSo()
     {
         CharacterModelSwitcherValidator.Report report =
-            CharacterModelSwitcherValidator.Validate(CreateCharacterInstance());
+            CharacterModelSwitcherValidator.Validate(CreateEntry());
 
         Assert.That(report.HardFailures, Is.Empty, string.Join("\n", report.HardFailures));
     }
@@ -46,7 +50,7 @@ public class CharacterModelSwitcherValidatorTests
         Object.DestroyImmediate(character.GetComponentInChildren<Animator>(true));
 
         CharacterModelSwitcherValidator.Report report =
-            CharacterModelSwitcherValidator.Validate(character);
+            CharacterModelSwitcherValidator.Validate(CreateEntry(character));
 
         Assert.That(report.HardFailures, Has.Some.Contains("没有 Animator"));
     }
@@ -58,7 +62,7 @@ public class CharacterModelSwitcherValidatorTests
         character.GetComponentInChildren<Animator>(true).avatar = null;
 
         CharacterModelSwitcherValidator.Report report =
-            CharacterModelSwitcherValidator.Validate(character);
+            CharacterModelSwitcherValidator.Validate(CreateEntry(character));
 
         Assert.That(report.HardFailures, Has.Some.Contains("Avatar 缺失或不是有效的 Humanoid"));
     }
@@ -69,7 +73,7 @@ public class CharacterModelSwitcherValidatorTests
         GameObject character = CreateCharacterInstance(withWeaponAnchor: false);
 
         CharacterModelSwitcherValidator.Report report =
-            CharacterModelSwitcherValidator.Validate(character);
+            CharacterModelSwitcherValidator.Validate(CreateEntry(character));
 
         Assert.That(
             report.HardFailures,
@@ -77,7 +81,31 @@ public class CharacterModelSwitcherValidatorTests
     }
 
     [Test]
-    public void ValidatorThrowsOnNullPrefab()
+    public void ValidatorRejectsEntryWithoutPlayerSo()
+    {
+        CharacterModelSwitcherEntry entry = CreateEntry();
+        entry.Data = null;
+
+        CharacterModelSwitcherValidator.Report report =
+            CharacterModelSwitcherValidator.Validate(entry);
+
+        Assert.That(report.HardFailures, Has.Some.Contains("没有指定 PlayerSO"));
+    }
+
+    [Test]
+    public void ValidatorRejectsEntryWithoutCharacterPrefab()
+    {
+        CharacterModelSwitcherEntry entry = CreateEntry();
+        entry.CharacterPrefab = null;
+
+        CharacterModelSwitcherValidator.Report report =
+            CharacterModelSwitcherValidator.Validate(entry);
+
+        Assert.That(report.HardFailures, Has.Some.Contains("没有指定角色预制件"));
+    }
+
+    [Test]
+    public void ValidatorThrowsOnNullEntry()
     {
         Assert.That(
             () => CharacterModelSwitcherValidator.Validate(null),
@@ -146,6 +174,22 @@ public class CharacterModelSwitcherValidatorTests
     }
 
     // ---- 夹具 ----
+
+    /// <summary>
+    /// 构造一个条目：默认在真实的七实模型实例与真实的 Player.asset 基础上组装，
+    /// 个别用例再破坏其中一项来命中对应的硬失败。传入 characterPrefab 时复用调用方已建好的实例。
+    /// </summary>
+    private CharacterModelSwitcherEntry CreateEntry(GameObject characterPrefab = null)
+    {
+        PlayerSO playerSo = AssetDatabase.LoadAssetAtPath<PlayerSO>(PlayerSoPath);
+        Assert.That(playerSo, Is.Not.Null, $"测试夹具缺失：{PlayerSoPath}");
+
+        return new CharacterModelSwitcherEntry
+        {
+            CharacterPrefab = characterPrefab != null ? characterPrefab : CreateCharacterInstance(),
+            Data = playerSo
+        };
+    }
 
     /// <summary>
     /// 用 Object.Instantiate 而不是 PrefabUtility.InstantiatePrefab：测试要就地破坏组件，

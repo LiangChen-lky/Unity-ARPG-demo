@@ -6,7 +6,7 @@ using UnityEngine;
 
 /// <summary>
 /// 换角色的场景写入侧：整个工具里**唯一**会改动场景的类。
-/// 触碰面刻意收得很窄——只动 Player 根下那一坨模型子树、重指 2 条跨边界引用、写 4 组身体尺寸数值；
+/// 触碰面刻意收得很窄——只动 Player 根下那一坨模型子树、重指 3 条跨边界引用（Animator / 武器攻击挂点 / PlayerSO）、写 4 组身体尺寸数值；
 /// 不碰任何运行时脚本、不动布料/碰撞体/挂点这些预制件内部绑定（它们随整块替换）。
 ///
 /// 所有位点定位都按"既有名字 + 既有序列化引用"，**找不到就抛**，不做兜底：
@@ -28,6 +28,9 @@ internal static class CharacterModelSwitcherApplier
     // 武器控制器的攻击挂点字段是 auto-property，序列化名带尖括号（实测确认）。
     private const string WeaponAttackingPositionPath = "<WeaponAttackingPosition>k__BackingField";
 
+    // 角色配置 SO 的字段同样是 auto-property（实测取自场景 YAML）。
+    private const string PlayerDataPath = "<Data>k__BackingField";
+
     /// <summary>按条目把场景里的玩家角色整体换成目标角色预制件。</summary>
     public static void Apply(CharacterModelSwitcherEntry entry)
     {
@@ -39,6 +42,13 @@ internal static class CharacterModelSwitcherApplier
         if (entry.CharacterPrefab == null)
         {
             throw new InvalidOperationException("条目没有指定角色预制件，无法切换。");
+        }
+
+        // PlayerSO 是第二道闸：校验器已把它列为硬失败，这里再挡一次，
+        // 避免将来有人绕过校验直接调用时把场景写成"新模型配旧角色的曲线"。
+        if (entry.Data == null)
+        {
+            throw new InvalidOperationException("条目没有指定 PlayerSO，无法确定该角色用哪套动画配置。");
         }
 
         // PlayMode 下两条理由都不能接受：一是 PrefabUtility 的实例状态查询在该状态下全部返回 NotAPrefab（实测），
@@ -67,6 +77,7 @@ internal static class CharacterModelSwitcherApplier
             InstantiateCharacterPrefab(entry.CharacterPrefab, playerRoot, oldCharacter);
 
         RebindAnimator(player, newCharacter);
+        RebindPlayerData(player, entry);
         RebindWeaponAttackingAnchor(player, newCharacter);
         WriteBodySize(entry, player, cameraLookAt, groundCheckCollider);
 
@@ -230,6 +241,17 @@ internal static class CharacterModelSwitcherApplier
         }
 
         WriteObjectReference(animancer, "_Animator", animator);
+    }
+
+    /// <summary>
+    /// 角色配置 SO 必须跟着换：速度曲线是按各自模型的身高烘焙的绝对值
+    /// （humanoid root motion 按 humanScale 等比缩放，实测两模型位移比为 1.13806），
+    /// 沿用旧角色的曲线会让身高不同的角色脚步打滑。
+    /// 条目之间允许指向同一份 SO（即共用一套配置），所以这里不做"是否与当前相同"的判断，一律写入。
+    /// </summary>
+    private static void RebindPlayerData(Player player, CharacterModelSwitcherEntry entry)
+    {
+        WriteObjectReference(player, PlayerDataPath, entry.Data);
     }
 
     /// <summary>

@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 角色预制件的契约校验：只读预制件资产、不访问场景，因此可以脱离场景在 EditMode 里独立测试。
+/// 角色条目的契约校验（角色预制件 + PlayerSO）：只读资产、不访问场景，因此可以脱离场景在 EditMode 里独立测试。
 /// 结果分两级——硬失败会让角色不能正常运行（必须中止切换），警告只影响表现（可以继续）。
 /// 这里只负责"判定并列出问题"，不做任何兜底修复；中止与提示由调用方（工具窗口）负责。
 /// </summary>
@@ -24,19 +24,36 @@ internal static class CharacterModelSwitcherValidator
         internal bool HasHardFailure => HardFailures.Count > 0;
     }
 
-    /// <summary>对角色预制件跑完整校验。prefab 为空属于调用方配置错误，直接抛而不是返回空报告。</summary>
-    internal static Report Validate(GameObject characterPrefab)
+    /// <summary>
+    /// 对条目跑完整校验。entry 本身为空属于调用方错误，直接抛；
+    /// 而"没填角色预制件 / 没填 PlayerSO"是可以被作者修好的数据问题，归入硬失败一并列出而不是抛异常——
+    /// 这样窗口能把所有问题一次报全。
+    /// </summary>
+    internal static Report Validate(CharacterModelSwitcherEntry entry)
     {
-        if (characterPrefab == null)
+        if (entry == null)
         {
-            throw new ArgumentNullException(nameof(characterPrefab));
+            throw new ArgumentNullException(nameof(entry));
         }
 
         Report report = new Report();
 
-        ValidateAnimator(characterPrefab, report);
-        ValidateRenderers(characterPrefab, report);
-        ValidateWeaponAnchor(characterPrefab, report);
+        // PlayerSO 决定该角色用哪套动画配置（速度曲线按各自模型身高烘焙），缺了它切换没有意义。
+        if (entry.Data == null)
+        {
+            report.HardFailures.Add(
+                $"{entry.ResolvedDisplayName}: 没有指定 PlayerSO，无法确定该角色用哪套动画配置。");
+        }
+
+        if (entry.CharacterPrefab == null)
+        {
+            report.HardFailures.Add("该条目没有指定角色预制件，预制件相关的检查无从进行。");
+            return report;
+        }
+
+        ValidateAnimator(entry.CharacterPrefab, report);
+        ValidateRenderers(entry.CharacterPrefab, report);
+        ValidateWeaponAnchor(entry.CharacterPrefab, report);
 
         return report;
     }

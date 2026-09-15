@@ -1,5 +1,7 @@
 /// <summary>
 /// 机娘跨状态复用数据：由状态机持有，状态切换时不重置。
+/// 本轮起它还承载「本帧意图」——意图虽然每帧重读，但同样是「同一帧内多个状态都要读」的数据，
+/// 放在这里与 ARPG 把 MovementInput 放在 PlayerReusableData 上同款。
 /// 阻尼用的三个量必须活在这里而不是状态的实例字段上——状态一换就丢的话，
 /// 转向会在每次切换时重新起步，看起来就是顿一下。
 /// 与 ARPG 的 PlayerReusableData 同款容器；那套 Vector3 + 逐轴 ref 访问器是为逐轴复用的方法服务的，
@@ -7,6 +9,9 @@
 /// </summary>
 public class MechaReusableData
 {
+    // 本帧意图：映射层在 HandleInput 阶段写入，同一帧的 Update 与 PhysicsUpdate 都吃这一份。
+    public MechaIntent Intent { get; set; }
+
     // 目标朝向角（度，0..360），口径与 Rigidbody.rotation.eulerAngles.y 一致。
     public float TargetRotationAngle { get; set; }
 

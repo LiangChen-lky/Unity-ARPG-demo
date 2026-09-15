@@ -7,6 +7,10 @@ public class PlayerInput : MonoBehaviour
     public PlayerInputAction InputAction { get; private set; }
     public PlayerInputAction.PlayerActions PlayerActions { get; private set; }
 
+    // 机娘的输入映射层要取 Mecha map。这里只增一个访问器，不碰 PlayerActions 与既有绑定，
+    // 也不新建第二个 InputActionAsset 实例——「单一输入所有者」的边界靠这一点守住。
+    public PlayerInputAction.MechaActions MechaActions { get; private set; }
+
     private void Awake()
     {
         EnsureInitialized();
@@ -35,6 +39,7 @@ public class PlayerInput : MonoBehaviour
 
         InputAction = new PlayerInputAction();
         PlayerActions = InputAction.Player;
+        MechaActions = InputAction.Mecha;
     }
 
     public void DisableActionFor(InputAction action, float seconds)

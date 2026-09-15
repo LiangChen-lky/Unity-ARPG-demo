@@ -1,5 +1,6 @@
 /// <summary>
-/// 待机：不施加水平力，机娘只受重力。有移动输入即转入移动。
+/// 待机：不施加水平力；垂直方向也不归它管（唯一写入者是 Task 5 的推力器）。
+/// 有水平输入即转入移动。
 /// </summary>
 public class MechaIdlingState : MechaMovementState
 {
@@ -11,7 +12,7 @@ public class MechaIdlingState : MechaMovementState
 
         if (HasMovementInput())
         {
-            stateMachine.ChangeState(stateMachine.MovingState);
+            stateMachine.ChangeState(stateMachine.LocomotionState);
         }
     }
 }

@@ -145,6 +145,13 @@ combat, input, motion, or scene structure.
 ## Conventions
 
 - Data classes follow the `Player[Feature]Data` naming convention.
+  - State/config containers held long-term take the `...Data` suffix, whether
+    serialized (`PlayerRotationData`) or a plain runtime container
+    (`PlayerReusableData`).
+  - Immutable values passed across a layer boundary (one-shot, read-only, never
+    serialized) are named after their content, without the suffix. The existing
+    precedent is `HitContext` (`Characters/Combat/HitContract.cs`); `MechaIntent`
+    follows that tier rather than `...Data`.
 - ScriptableObjects use the existing `ScriptableObject/` menu paths.
 - Keep state `Enter`/`Exit` subscriptions paired.
 - Preserve serialized field names and script `.meta` files when moving

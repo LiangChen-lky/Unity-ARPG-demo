@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 /// <summary>
@@ -25,7 +26,7 @@ public class MechaMovementState : IState
 
     public virtual void HandleInput()
     {
-        ReadMovementInput();
+        ReadIntent();
     }
 
     public virtual void Update() { }
@@ -40,9 +41,11 @@ public class MechaMovementState : IState
 
     #region Main Methods
 
-    private void ReadMovementInput()
+    // 状态侧唯一的输入入口：交给映射层翻译，状态只拿结果，不碰 MechaActions。
+    // 意图落在 ReusableData 上，同一帧的 Update 与 PhysicsUpdate 读到的是同一份快照。
+    private void ReadIntent()
     {
-        stateMachine.MovementInput = stateMachine.Player.Input.PlayerActions.Movement.ReadValue<Vector2>();
+        stateMachine.ReusableData.Intent = stateMachine.IntentReader.Read();
     }
 
     // 只负责水平位移：垂直分量不参与，下落与上升不受移动输入影响。
@@ -127,13 +130,13 @@ public class MechaMovementState : IState
 
     protected bool HasMovementInput()
     {
-        return stateMachine.MovementInput != Vector2.zero;
+        return stateMachine.ReusableData.Intent.Move != Vector2.zero;
     }
 
     // 输入是相机相对的：按相机偏航把二维输入转成世界方向，镜头转动后操控意图不变。
     protected Vector3 GetMovementDirection()
     {
-        Vector2 input = stateMachine.MovementInput;
+        Vector2 input = stateMachine.ReusableData.Intent.Move;
         Vector3 forward = stateMachine.Player.MainCameraTransform.forward;
         Vector3 right = stateMachine.Player.MainCameraTransform.right;
 
@@ -158,11 +161,24 @@ public class MechaMovementState : IState
         return directionAngle;
     }
 
+    // 档位 → 速度的映射只此一处：档位是意图，速度是参数（设计 §3.2）。
+    // 走 / 跑的判定已经由映射层做完，这里不再比阈值，否则定义会散成两处。
     protected float GetMovementSpeed()
     {
-        return stateMachine.MovementInput.magnitude < stateMachine.Player.MovementData.WalkInputThreshold
-            ? stateMachine.Player.MovementData.WalkSpeed
-            : stateMachine.Player.MovementData.RunSpeed;
+        switch (stateMachine.ReusableData.Intent.Tier)
+        {
+            case SpeedTier.Walk:
+                return stateMachine.Player.MovementData.WalkSpeed;
+
+            case SpeedTier.Run:
+                return stateMachine.Player.MovementData.RunSpeed;
+
+            default:
+                // Idle 档走不到这里（Move() 已按无水平输入早退），Boost 的速度参数属 M2 的推力器。
+                // 两种情况都说明档位判定不该产出这个值，静默给个速度只会把它掩盖掉。
+                throw new InvalidOperationException(
+                    nameof(MechaMovementState) + " 没有 " + stateMachine.ReusableData.Intent.Tier + " 档的速度映射。");
+        }
     }
 
     // 单独取水平速度，避免把垂直速度算进加减速而被抵消掉。

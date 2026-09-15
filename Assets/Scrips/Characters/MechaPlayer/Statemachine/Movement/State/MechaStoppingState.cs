@@ -15,7 +15,7 @@ public class MechaStoppingState : MechaMovementState
         // 收油过程中重新给输入就直接回到移动，不必先停稳。
         if (HasMovementInput())
         {
-            stateMachine.ChangeState(stateMachine.MovingState);
+            stateMachine.ChangeState(stateMachine.LocomotionState);
             return;
         }
 

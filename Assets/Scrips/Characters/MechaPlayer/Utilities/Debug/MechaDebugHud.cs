@@ -62,7 +62,7 @@ public class MechaDebugHud : MonoBehaviour
             + "垂直意图 : " + DescribeVerticalIntent(intent.Vertical) + "\n"
             + "机体高度 : " + player.Rigidbody.position.y.ToString("0.000") + "\n"
             + "状态     : " + player.MovementStateMachine.CurrentStateName + "\n"
-            + "贴地     : 未接入（Task 5 接管垂直方向后补）";
+            + "贴地     : 未接入（Task 5b 接管垂直方向后补）";
     }
 
     // 档位现在是映射层判定好的意图，HUD 只负责翻译成文字，不再自己比阈值。
@@ -84,7 +84,7 @@ public class MechaDebugHud : MonoBehaviour
         }
     }
 
-    // 垂直意图与油门本阶段都还没有物理消费者（推力器是 Task 5 的事），
+    // 垂直意图与油门本阶段都还没有物理消费者（推力器是 Task 5b 的事），
     // 这两行是它们目前唯一能被观察到的地方：按 Space / 左 Ctrl / Shift 能看到翻转。
     private static string DescribeVerticalIntent(VerticalIntent vertical)
     {

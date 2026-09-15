@@ -19,7 +19,7 @@ public class MechaStoppingState : MechaMovementState
             return;
         }
 
-        float stopSpeed = stateMachine.Player.MovementData.StopSpeedThreshold;
+        float stopSpeed = stateMachine.Player.Data.HorizontalData.StopSpeedThreshold;
         if (GetHorizontalVelocity().sqrMagnitude <= stopSpeed * stopSpeed)
         {
             stateMachine.ChangeState(stateMachine.IdlingState);
@@ -34,7 +34,7 @@ public class MechaStoppingState : MechaMovementState
         // 比例衰减：乘 fixedDeltaTime 让减速速度与物理步长无关。
         Vector3 horizontalVelocity = GetHorizontalVelocity();
         stateMachine.Player.Rigidbody.AddForce(
-            -horizontalVelocity * stateMachine.Player.MovementData.Deceleration * Time.fixedDeltaTime,
+            -horizontalVelocity * stateMachine.Player.Data.HorizontalData.Deceleration * Time.fixedDeltaTime,
             ForceMode.VelocityChange);
     }
 }

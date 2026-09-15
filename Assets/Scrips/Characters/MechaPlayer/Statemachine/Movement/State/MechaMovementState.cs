@@ -6,7 +6,7 @@ using UnityEngine;
 /// 与 ARPG 的 PlayerMovementState 的关键差别是没有「无输入就整体早退」的公共门：
 /// 水平推动由输入决定，垂直方向完全不归它管，两者互不牵连，
 /// 否则收油门时机娘会连同重力一起被冻在空中。
-/// 注意：垂直方向的唯一写入者将来是推力器（Task 5）；当前阶段组合根关掉了 useGravity、机体不落体，
+/// 注意：垂直方向的唯一写入者将来是推力器（Task 5b）；当前阶段组合根关掉了 useGravity、机体不落体，
 /// 所以这里既不该、也没有写任何垂直分量。
 /// </summary>
 public class MechaMovementState : IState
@@ -109,8 +109,8 @@ public class MechaMovementState : IState
             return;
         }
 
-        float smoothTime = stateMachine.Player.MovementData.TargetRotationReachTime
-                           - stateMachine.ReusableData.DampedTargetRotationPassedTime;
+        float smoothTime = stateMachine.Player.Data.HorizontalData.TargetRotationReachTime
+            - stateMachine.ReusableData.DampedTargetRotationPassedTime;
 
         float smoothingYAngle = Mathf.SmoothDampAngle(
             currentYAngle,
@@ -168,10 +168,10 @@ public class MechaMovementState : IState
         switch (stateMachine.ReusableData.Intent.Tier)
         {
             case SpeedTier.Walk:
-                return stateMachine.Player.MovementData.WalkSpeed;
+                return stateMachine.Player.Data.HorizontalData.WalkSpeed;
 
             case SpeedTier.Run:
-                return stateMachine.Player.MovementData.RunSpeed;
+                return stateMachine.Player.Data.HorizontalData.RunSpeed;
 
             default:
                 // Idle 档走不到这里（Move() 已按无水平输入早退），Boost 的速度参数属 M2 的推力器。

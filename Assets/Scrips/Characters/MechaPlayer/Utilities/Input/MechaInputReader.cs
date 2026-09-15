@@ -11,17 +11,17 @@ using UnityEngine;
 public class MechaInputReader
 {
     private readonly PlayerInputAction.MechaActions mechaActions;
-    private readonly MechaMovementData movementData;
+    private readonly MechaHorizontalData horizontalData;
 
     // 走行意图开关（键鼠专用）。「按一下翻一次」是边沿语义，只有设备侧知道它翻没翻，
     // 所以翻转与翻转之后的状态都留在这一层，运动层只看到「1 档 / 2 档」这个结果。
     // 它表达的是「玩家要慢走」这个意图而不是设备状态，因此切到手柄后继续有效，不需要按设备清理。
     private bool shouldWalk;
 
-    public MechaInputReader(PlayerInputAction.MechaActions mechaActions, MechaMovementData movementData)
+    public MechaInputReader(PlayerInputAction.MechaActions mechaActions, MechaHorizontalData horizontalData)
     {
         this.mechaActions = mechaActions;
-        this.movementData = movementData;
+        this.horizontalData = horizontalData;
     }
 
     /// <summary>采样本帧意图。每帧读一次，同一帧内的所有物理步都吃这一份。</summary>
@@ -53,7 +53,7 @@ public class MechaInputReader
             return SpeedTier.Idle;
         }
 
-        return move.magnitude < movementData.WalkInputThreshold || shouldWalk
+        return move.magnitude < horizontalData.WalkInputThreshold || shouldWalk
             ? SpeedTier.Walk
             : SpeedTier.Run;
     }

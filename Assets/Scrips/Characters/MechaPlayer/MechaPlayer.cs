@@ -8,8 +8,8 @@ using UnityEngine;
 [RequireComponent(typeof(PlayerInput))]
 public class MechaPlayer : MonoBehaviour
 {
-    [field: Header("Movement")]
-    [field: SerializeField] public MechaMovementData MovementData { get; private set; } = new MechaMovementData();
+    [field: Header("Data")]
+    [field: SerializeField] public MechaSO Data { get; private set; }
 
     // 状态机唯一使用的刚体入口，状态不直接接触 Transform。
     public Rigidbody Rigidbody { get; private set; }
@@ -22,10 +22,17 @@ public class MechaPlayer : MonoBehaviour
 
     private void Awake()
     {
+        // 参数资产是硬前置：状态机连速度都要从它取，缺了只会在运行期变成一句看不懂的空引用。
+        // 与其让「忘了在 Inspector 里赋值」退化成一个 NRE，不如在这里明确失败。
+        if (Data == null)
+        {
+            throw new MissingReferenceException(nameof(MechaPlayer) + " 没有指定 MechaSO，参数无处可读。");
+        }
+
         Rigidbody = GetComponent<Rigidbody>();
         // 设计 D0 把重力定义为推力器的一个参数，将来由推力器自己积分；M0 先用最粗的方式抵消它：
         // 关掉 PhysX 施加的重力，机体便停在场景摆放的高度上（脚底正好落地），
-        // 不会一路沉到胶囊底贴地、把腿埋进地面。精细的浮空力补偿并入 Task 5 的推力器。
+        // 不会一路沉到胶囊底贴地、把腿埋进地面。精细的浮空力补偿并入 Task 5b 的推力器。
         Rigidbody.useGravity = false;
 
         Input = GetComponent<PlayerInput>();

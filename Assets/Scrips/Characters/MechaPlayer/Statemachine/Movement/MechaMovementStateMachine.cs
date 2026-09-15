@@ -24,7 +24,7 @@ public class MechaMovementStateMachine : StateMachine
         Player = player;
         ReusableData = new MechaReusableData();
         // 组合根在构造状态机之前已经 EnsureInitialized，这里取到的是可用的 MechaActions。
-        IntentReader = new MechaInputReader(player.Input.MechaActions, player.MovementData);
+        IntentReader = new MechaInputReader(player.Input.MechaActions, player.Data.HorizontalData);
 
         IdlingState = new MechaIdlingState(this);
         LocomotionState = new MechaLocomotionState(this);

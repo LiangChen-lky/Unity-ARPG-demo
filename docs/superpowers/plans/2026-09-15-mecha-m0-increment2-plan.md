@@ -2,7 +2,7 @@
 
 > 承接 `2026-09-15-mecha-m0-increment1-plan-v2.md`（Task 1 已实现，用户 Play 验收通过，提交 `8f10c13`）。
 > 设计基准 = `2026-09-14-mecha-movement-design.md`。本文件只负责把「设计基准 + 已拍板决策」翻译成**可被用户在 Play 里逐个验收的 Task**。
-> **状态：待审批。** 未批准前不动代码。
+> **状态：已批准，执行中。** Task 2（`4a603d7`）、Task 3（`a18e38a`）、Task 4（`375c0d4` + `dd95d61`）均已由用户在 Play 里验收通过并提交；Task 5 已按用户裁决拆为 **5a（参数 SO 化）/ 5b（推力器 + 贴地）** 两个独立验收台阶。
 
 ## 0. 相对增量 1 改了什么
 
@@ -114,34 +114,59 @@
 
 ---
 
-### Task 5：推力器 + 参数 SO（含贴地分支 = 浮空补偿）
+### Task 5a：参数 SO 化（行为不变）
 
-**目的**：把移动参数从组件内联提升为可实时拖拽的 SO；把垂直速度收归**唯一所有者**，并补上让机体贴地站着的那套机制。
+**目的**：把移动参数从组件内联提升为可实时拖拽的 SO。本台阶**只搬参数、不改行为**，便于单独回退与单独验收。
+
+**形状（照 `PlayerSO` 实测，不是推测）**
+- `PlayerSO` 的菜单是 `[CreateAssetMenu(fileName = "Player", menuName = "Custom/Character/Player")]`（**不是** `ScriptableObject/` 前缀）；`MechaSO` 对称取 `Custom/Character/Mecha`。
+- 字段形态是 `[field: SerializeField] public XXData XXData { get; private set; }`：一个 SO 资产 + 若干 `[Serializable]` 顶层嵌套组。
+- 类名与资产名取对称的 `MechaSO` / `Mecha.asset`。
+
+**改哪些文件**
+1. 新增 `MechaPlayer/Data/ScriptableObject/MechaSO.cs`：顶层嵌套字段 `MechaHorizontalData horizontalData` + `MechaGroundingData groundingData`（后者本台阶**只建档、不使用**，5b 才消费）。
+2. 新增 `MechaPlayer/Data/MechaHorizontalData.cs`：把现在内联的 7 个字段原样搬进来 —— walkInputThreshold / walkSpeed / runSpeed / acceleration / deceleration / **targetRotationReachTime** / stopSpeedThreshold。
+   - 字段名以代码为准：Task 3 已把 `turnRate` 换成 `targetRotationReachTime`，本计划此前写的 `turnRate` 是旧值。
+   - `acceleration` 至今**无消费者**（`MechaMovementState.Move()` 用 `AddForce(target − current, VelocityChange)` 一帧拍到位）。本台阶**只搬不接**，验收项里也不含它；设计 §3.2 的水平加速斜坡并入 M1（M1 的验收语本就是「全程可调、没有切换感」）。
+3. 新增 `MechaPlayer/Data/MechaGroundingData.cs`：`GroundFloatHeight` 默认 1.009、`GroundReachForce` 默认 25、`GroundRayDistance` 默认 2、`GroundTolerance`、`LayerMask groundLayer` 默认 `Environment`。
+   - **`groundLayer` 的出处（此前缺失）**：`PlayerGroundedState.Float()` 里的 `GroundLayer` 来自内联 `[Serializable] PlayerLayerData`（`Data/Layers/PlayerLayerData.cs`），`MechaSandbox` 里这份数据已随 `Player` 组件一起消失（场景内 `LayerData` 命中 0 次）。故机娘自带一个 `LayerMask` 字段，值取工程实际使用的 `Environment`（layer 6 / mask 64，`SampleScene.unity:1854-1857`，`Ground` 对象就在该层）；**不新建** `MechaLayerData`。
+   - **不预造 `MechaVerticalData`**（上升/缓降/巡航高度是 M2 的事）。
+4. 改 5 个文件，把 `Player.MovementData.X` 换成 SO 上的水平组：`MechaPlayer.cs`（字段类型 `MechaMovementData` → `MechaSO`）、`Statemachine/Movement/MechaMovementStateMachine.cs`（`IntentReader` 构造参数）、`Utilities/Input/MechaInputReader.cs`（`walkInputThreshold`）、`Statemachine/Movement/State/MechaMovementState.cs`（`TargetRotationReachTime` / `WalkSpeed` / `RunSpeed`）、`Statemachine/Movement/State/MechaStoppingState.cs`（`StopSpeedThreshold` / `Deceleration`）。
+5. 新增资产 `Assets/ScriptableObjects/Characters/Mecha/Mecha.asset`（与 `Player.asset` 对称），并在 `MechaSandbox.unity` 的 `MechaPlayer` 上赋好引用。
+6. 删除 `MechaPlayer/Data/MechaMovementData.cs`（连 `.meta`），并清掉 `MechaIntent.cs` 注释里那处 `MechaMovementData` 提法。
+
+**取值**：SO 资产写 `walkSpeed 2 / runSpeed 5`（用户已调的值）。旧的内联块随字段替换一起消失，场景里那份 `walkSpeed: 3 / runSpeed: 8` 不再生效 —— 本次 SO 化正好让调过的值落地。
+
+**Play 验收**：
+- 转向阻尼、停止手感与现在一致。
+- 速度表现为 walk 2 / run 5。
+- Inspector 里拖 `WalkSpeed` / `RunSpeed`，机体行为**立刻**变化（SO 的实时可调性是设计 §1 判据 1 的硬要求）。
+
+**回退**：恢复内联 `MechaMovementData`；删 `Mecha` 资产 + `MechaHorizontalData` / `MechaGroundingData`；场景里的引用重新指回内联数据。
+
+---
+
+### Task 5b：推力器 + 贴地（含浮空补偿）
+
+**目的**：把垂直速度收归**唯一所有者**，并补上让机体贴地站着的那套机制。
 
 **为什么浮空补偿在这里而不是单独一个 Task**：设计 D0 说「单一连续模型：重力/推力/阻力都是参数」，§3.3 说「推进器关闭 + 贴地 → 贴地吸附生效，重力被抵消（沿用现有浮空力补偿思路）」，§8 把「三维推力积分与悬浮」列为要新建的东西。ARPG 的 `Float()` 本质就是「抵消重力 + 把胶囊中心比例控制到目标高度」的**垂直速度写入者**，与推力积分同源。单独做一遍，等推力器上来还要按「重力是参数、垂直速度归推力器独占」重写，等于白做。
 
 **改哪些文件**
-1. 新增 `MechaPlayer/Data/ScriptableObject/MechaSO.cs`：`CreateAssetMenu`，菜单路径沿用项目既有的 `ScriptableObject/` 前缀。**形状与 ARPG 的 `PlayerSO` 完全同款**——一个 SO 资产 + 若干 `[Serializable]` 顶层嵌套组（`PlayerSO` 是 Animation / Grounded / Airborne / Attack / LockOn 共 5 组），类名与资产名都取对称的 `MechaSO` / `Mecha.asset`。顶层嵌套字段：
-   - `MechaHorizontalData horizontalData`（把现在内联的 7 个字段原样搬进来：walkInputThreshold / walkSpeed / runSpeed / acceleration / deceleration / turnRate / stopSpeedThreshold）
-   - `MechaGroundingData groundingData`（新增：`GroundFloatHeight` 默认 1.009、`GroundReachForce` 默认 25、`GroundRayDistance` 默认 2、`GroundTolerance`）
-   - **不预造 `MechaVerticalData`**（上升/缓降/巡航高度是 M2 的事，D-e 的细化见 §7）
-2. 新增 `MechaPlayer/Data/MechaHorizontalData.cs`、`MechaPlayer/Data/MechaGroundingData.cs`：`[Serializable]`，字段形状与 `Player[Feature]Data` 对齐。
-3. 新增 `MechaPlayer/Utilities/Physics/MechaGrounding.cs`：贴地探测 + 浮空力。
-   - `Probe()`：从胶囊**世界包围盒中心**向下 `Physics.Raycast`（GroundLayer，`QueryTriggerInteraction.Ignore`），存下 `hit.distance` / `hit.normal`。
+1. 新增 `MechaPlayer/Utilities/Physics/MechaGrounding.cs`：贴地探测 + 浮空力。
+   - `Probe()`：从胶囊**世界包围盒中心**向下 `Physics.Raycast`（`groundingData.groundLayer`，`QueryTriggerInteraction.Ignore`），存下 `hit.distance` / `hit.normal`。
    - `IsGrounded`：`hit.distance <= GroundFloatHeight + GroundTolerance`。
    - `ApplyFloatForce()`：`distanceToFloatPoint = GroundFloatHeight − hit.distance`；`AddForce(Vector3.up × GroundReachForce × distanceToFloatPoint − currentVerticalVelocity, VelocityChange)`。
    - **公式与 ARPG 的 `Float()` 同源，但归属不同**：ARPG 放在 `PlayerGroundedState` 里，机娘放在接地工具里由状态机统一调用 —— 因为设计 §4.1 **明确否决了 `Grounded`/`Airborne` 状态二分**，贴地必须是可查询的依赖，不能是状态。
-4. 新增 `MechaPlayer/Utilities/Physics/MechaThruster.cs`：**垂直速度的唯一所有者**。M0 阶段只有贴地分支：贴地 → 调 `MechaGrounding.ApplyFloatForce()`；不贴地 → 本阶段无行为（M2 交回真实重力 + 升力/缓降）。
-5. 改 `MechaPlayer.cs`：持有 `MechaSO`（序列化引用替换掉内联的 `MechaMovementData`）与 `MechaThruster`；`FixedUpdate` 里**先** `Thruster.PhysicsUpdate()` 再 `StateMachine.PhysicsUpdate()`。
-6. 新增资产 `Assets/ScriptableObjects/Characters/Mecha/Mecha.asset`（与 `Player.asset` 对称），并在 `MechaSandbox.unity` 的 `MechaPlayer` 上赋好引用。
-7. 删除 `MechaPlayer/Data/MechaMovementData.cs`。
+2. 新增 `MechaPlayer/Utilities/Physics/MechaThruster.cs`：**垂直速度的唯一所有者**。M0 阶段只有贴地分支：贴地 → 调 `MechaGrounding.ApplyFloatForce()`；不贴地 → 本阶段无行为（M2 交回真实重力 + 升力/缓降）。
+3. 改 `MechaPlayer.cs`：持有 `MechaThruster`；`FixedUpdate` 里**先** `Thruster.PhysicsUpdate()` 再 `StateMachine.PhysicsUpdate()`；`useGravity = false` 保留到 M2（非贴地分支本阶段没有行为，注释里说明这一点）。
 
 **Play 验收**：
-- Inspector 里拖 `WalkSpeed` / `RunSpeed` / `Acceleration`，机体行为**立刻**变化（SO 的实时可调性是设计 §1 判据 1 的硬要求）。
+- 机体稳定悬在 y≈0，不再靠关重力硬撑。
 - 拖 `GroundFloatHeight`，机体平滑升降到新高度并停住。
 - 把 `GroundReachForce` 从 25 调到 3，贴地变「软」；调到 50 变「硬」。
 
-**回退**：恢复内联 `MechaMovementData`；删 SO 资产、两个 Data、两个 Utility；场景里的引用重新指回内联数据。
+**回退**：删两个 Utility 与 `MechaPlayer` 里的推力器接线，回到 `useGravity = false` 兜底。
 
 ## 4. Task 6 及 M1–M3（只给验收级，不出文件草案）
 
@@ -161,7 +186,8 @@
 | 2 | 删 `Debug/` 与 `.meta`；去掉 `useGravity = false` 那一行 |
 | 3 | `Rotate()` 换回 `Quaternion.RotateTowards`；删 `MechaRotationData` / `MechaReusableData` |
 | 4 | `.inputactions` 与 `PlayerInput.cs` 走 `git checkout`；删 `Input/` 两个新文件；状态改回直接读 `PlayerActions` |
-| 5 | 恢复内联 `MechaMovementData`；删 SO 资产 + 两个 Data + 两个 Utility |
+| 5a | 恢复内联 `MechaMovementData`；删 `Mecha` 资产 + `MechaHorizontalData` / `MechaGroundingData` |
+| 5b | 删两个 Utility 与推力器接线，回到 `useGravity = false` 兜底 |
 | 全局 | 回到已验证的 `8f10c13`（Task 1 的 Play 验收成果） |
 
 ## 6. 后置：本增量明确不做
@@ -175,11 +201,14 @@
 
 ## 7. 状态与待拍板
 
-**状态**：待审批。批准后按 Task 2 → 3 → 4 → 5 依次做，每个 Task 做完停下来等你在 Play 里验收。
+**状态**：已批准并执行中。Task 2（`4a603d7`）、Task 3（`a18e38a`）、Task 4（`375c0d4` + `dd95d61`）均已由用户在 Play 里验收通过；Task 5 按 **5a → 5b** 两个独立台阶做，每个台阶做完停下来等用户在 Play 里验收。
 
-**待拍板（3 项，都是本计划里唯一需要你点头的细节）**
-1. `PlayerInput.cs` 只增一个 `MechaActions` 属性 —— 这是唯一需要动 ARPG 玩家文件的地方。替代方案是在 MechaPlayer 侧自己 new 一个 `PlayerInputAction`，但那会引入**第二个输入所有者**，与设计 §8 冲突。**倾向：只增属性。**
-2. HUD 用 `OnGUI`（项目无运行时 HUD 先例，不引入 Canvas 资产）。**倾向：OnGUI。**
-3. SO **内部**建两组嵌套数据（`MechaHorizontalData` + `MechaGroundingData`），`MechaVerticalData` 留到 M2 —— 这是对已拍板 D-e「先只建 Horizontal 一组」的细化，因为 Task 5 的贴地分支本身就属于垂直轴。**注意：这是「一个 SO 资产 + 两个 `[Serializable]` 嵌套组」，与 `PlayerSO` 同款，不是两个 SO。**
+**已拍板（原三项 + 本轮新增）**
+1. `PlayerInput.cs` 只增一个 `MechaActions` 属性 —— 保留单一输入所有者，不在 `MechaPlayer` 侧另 new 一个。**已按此实现（Task 4）。**
+2. HUD 用 `OnGUI`（项目无运行时 HUD 先例，不引入 Canvas 资产）。**已按此实现（Task 2）。**
+3. SO 内部建两组嵌套数据（`MechaHorizontalData` + `MechaGroundingData`），`MechaVerticalData` 留到 M2；形态是「一个 SO 资产 + 多个 `[Serializable]` 嵌套组」，与 `PlayerSO` 同款。**已按此落入 5a。**
+4. **Task 5 拆两个台阶**（5a 参数 SO 化 / 5b 推力器 + 贴地），各自单独验收、单独可回退。
+5. **`acceleration` 本阶段不接消费者**：5a 只搬字段，加速斜坡并入 M1；`MechaHorizontalData` 里保留该字段并加注释说明「暂无消费者（M1 接线）」。
+6. **`groundLayer` 由机娘自带**：作为 `MechaGroundingData.groundLayer` 一个 `LayerMask` 字段（默认 `Environment`），不新建 `MechaLayerData`。
 
 **不需要拍板的（照 ARPG 现状即可）**：SO 的组织方式本身 = 一个资产 + 若干嵌套组；这条与 ARPG 一致，直接照做。

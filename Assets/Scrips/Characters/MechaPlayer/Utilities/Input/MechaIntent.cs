@@ -5,7 +5,7 @@ using UnityEngine;
 
 /// <summary>
 /// 水平速度轴的档位（设计 §3.2 的 0-3 档）。
-/// 档位是「玩家意图」的量化，不是速度值——每一档跑多快属于 MechaMovementData 的参数。
+/// 档位是「玩家意图」的量化，不是速度值——每一档跑多快属于 MechaHorizontalData 的参数。
 /// 3 档（Boost）由油门键这条独立通道决定，属 M2 的推力器，本轮映射层不会产出它。
 /// </summary>
 public enum SpeedTier

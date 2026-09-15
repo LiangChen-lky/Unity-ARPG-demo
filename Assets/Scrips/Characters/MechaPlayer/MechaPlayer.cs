@@ -17,11 +17,17 @@ public class MechaPlayer : MonoBehaviour
     // 移动方向按相机偏航解算，机头朝向不参与输入解算。
     public Transform MainCameraTransform { get; private set; }
 
-    private MechaMovementStateMachine movementStateMachine;
+    // 暴露给调试 HUD 与后续表现层读取当前状态名；移动规则的唯一入口仍是状态机自身。
+    public MechaMovementStateMachine MovementStateMachine { get; private set; }
 
     private void Awake()
     {
         Rigidbody = GetComponent<Rigidbody>();
+        // 设计 D0 把重力定义为推力器的一个参数，将来由推力器自己积分；M0 先用最粗的方式抵消它：
+        // 关掉 PhysX 施加的重力，机体便停在场景摆放的高度上（脚底正好落地），
+        // 不会一路沉到胶囊底贴地、把腿埋进地面。精细的浮空力补偿并入 Task 5 的推力器。
+        Rigidbody.useGravity = false;
+
         Input = GetComponent<PlayerInput>();
         // PlayerActions 是结构体，未初始化时内部 wrapper 为空；
         // 订阅方可能早于 PlayerInput 自身的 Awake，这里先手动初始化保证可用。
@@ -37,22 +43,22 @@ public class MechaPlayer : MonoBehaviour
 
         MainCameraTransform = mainCamera.transform;
 
-        movementStateMachine = new MechaMovementStateMachine(this);
+        MovementStateMachine = new MechaMovementStateMachine(this);
     }
 
     private void Start()
     {
-        movementStateMachine.ChangeState(movementStateMachine.IdlingState);
+        MovementStateMachine.ChangeState(MovementStateMachine.IdlingState);
     }
 
     private void Update()
     {
-        movementStateMachine.HandleInput();
-        movementStateMachine.Update();
+        MovementStateMachine.HandleInput();
+        MovementStateMachine.Update();
     }
 
     private void FixedUpdate()
     {
-        movementStateMachine.PhysicsUpdate();
+        MovementStateMachine.PhysicsUpdate();
     }
 }

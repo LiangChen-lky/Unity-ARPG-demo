@@ -11,6 +11,9 @@ public class MechaMovementStateMachine : StateMachine
     // 本帧移动输入，由状态基类在 HandleInput 阶段写入，供同一帧的 Update/PhysicsUpdate 使用。
     public Vector2 MovementInput { get; set; }
 
+    // 调试 HUD 用：IState 没有名字，取实现类型名即可，不为此给接口加成员。
+    public string CurrentStateName => currentState == null ? "-" : currentState.GetType().Name;
+
     public MechaIdlingState IdlingState { get; }
     public MechaMovingState MovingState { get; }
     public MechaStoppingState StoppingState { get; }

@@ -3,8 +3,10 @@ using UnityEngine;
 /// <summary>
 /// 机娘移动状态基类：读输入、解算方向、转向与水平速度。
 /// 与 ARPG 的 PlayerMovementState 的关键差别是没有「无输入就整体早退」的公共门：
-/// 水平推动由输入决定，垂直方向完全交给 Rigidbody 的重力，两者互不牵连，
+/// 水平推动由输入决定，垂直方向完全不归它管，两者互不牵连，
 /// 否则收油门时机娘会连同重力一起被冻在空中。
+/// 注意：垂直方向的唯一写入者将来是推力器（Task 5）；当前阶段组合根关掉了 useGravity、机体不落体，
+/// 所以这里既不该、也没有写任何垂直分量。
 /// </summary>
 public class MechaMovementState : IState
 {

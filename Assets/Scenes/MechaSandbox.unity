@@ -503,7 +503,7 @@ Transform:
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
   m_LocalRotation: {x: 2.980121e-10, y: 0.000000029802326, z: -8.881453e-18, w: 1}
-  m_LocalPosition: {x: 0.7324972, y: 1.2102354, z: -3}
+  m_LocalPosition: {x: 0.7390768, y: 1.2102354, z: -3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1799,6 +1799,7 @@ GameObject:
   - component: {fileID: 727762874}
   - component: {fileID: 727762877}
   - component: {fileID: 727762878}
+  - component: {fileID: 727762879}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -1922,6 +1923,19 @@ MonoBehaviour:
     deceleration: 12
     turnRate: 360
     stopSpeedThreshold: 0.2
+--- !u!114 &727762879
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 727762870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83b317b5134c6f7418ac4c5e813d7390, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MechaDebugHud
+  <ShowHud>k__BackingField: 1
 --- !u!43 &783641587
 Mesh:
   m_ObjectHideFlags: 0
@@ -5023,7 +5037,7 @@ Transform:
   m_GameObject: {fileID: 1957819533}
   serializedVersion: 2
   m_LocalRotation: {x: 2.980121e-10, y: 0.000000029802326, z: -1.2766743e-17, w: 1}
-  m_LocalPosition: {x: 0.7324972, y: 1.2102354, z: -3}
+  m_LocalPosition: {x: 0.7390768, y: 1.2102354, z: -3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

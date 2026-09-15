@@ -23,8 +23,8 @@ public class MechaMovementData
     [SerializeField] private float deceleration = 12f;
 
     [Header("转向")]
-    [Tooltip("每秒最大转向角度。")]
-    [SerializeField] private float turnRate = 360f;
+    [Tooltip("转向到位所需时间，越小越跟手。阻尼按该时长收敛，不再是恒速转。")]
+    [SerializeField] private float targetRotationReachTime = 0.14f;
 
     [Header("判定")]
     [Tooltip("水平速度低于该值即认为停稳，切回待机。")]
@@ -35,6 +35,6 @@ public class MechaMovementData
     public float RunSpeed => runSpeed;
     public float Acceleration => acceleration;
     public float Deceleration => deceleration;
-    public float TurnRate => turnRate;
+    public float TargetRotationReachTime => targetRotationReachTime;
     public float StopSpeedThreshold => stopSpeedThreshold;
 }

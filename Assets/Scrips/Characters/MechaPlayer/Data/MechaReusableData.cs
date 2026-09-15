@@ -1,0 +1,21 @@
+/// <summary>
+/// 机娘跨状态复用数据：由状态机持有，状态切换时不重置。
+/// 阻尼用的三个量必须活在这里而不是状态的实例字段上——状态一换就丢的话，
+/// 转向会在每次切换时重新起步，看起来就是顿一下。
+/// 与 ARPG 的 PlayerReusableData 同款容器；那套 Vector3 + 逐轴 ref 访问器是为逐轴复用的方法服务的，
+/// 机娘只转偏航一个轴，用 float 就够。
+/// </summary>
+public class MechaReusableData
+{
+    // 目标朝向角（度，0..360），口径与 Rigidbody.rotation.eulerAngles.y 一致。
+    public float TargetRotationAngle { get; set; }
+
+    // 本轮转向已经用掉的时间；smoothTime 靠它逐帧缩短，保证在到位时长内收敛。
+    public float DampedTargetRotationPassedTime { get; set; }
+
+    // Mathf.SmoothDampAngle 的当前角速度，由它自己读写。
+    // 它必须以 ref 传出，而自动属性不是变量，所以这里只能落到字段 + ref 返回属性。
+    private float dampedTargetRotationVelocity;
+
+    public ref float DampedTargetRotationVelocity => ref dampedTargetRotationVelocity;
+}

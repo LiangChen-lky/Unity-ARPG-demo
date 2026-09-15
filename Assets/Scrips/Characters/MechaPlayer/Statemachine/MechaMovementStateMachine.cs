@@ -11,6 +11,10 @@ public class MechaMovementStateMachine : StateMachine
     // 本帧移动输入，由状态基类在 HandleInput 阶段写入，供同一帧的 Update/PhysicsUpdate 使用。
     public Vector2 MovementInput { get; set; }
 
+    // 跨状态复用数据：状态切换不重置，阻尼状态靠它活下来。
+    // 本轮先把 MovementInput 留在状态机上，Task 4 引入结构化意图时会一并搬进来。
+    public MechaReusableData ReusableData { get; }
+
     // 调试 HUD 用：IState 没有名字，取实现类型名即可，不为此给接口加成员。
     public string CurrentStateName => currentState == null ? "-" : currentState.GetType().Name;
 
@@ -21,6 +25,7 @@ public class MechaMovementStateMachine : StateMachine
     public MechaMovementStateMachine(MechaPlayer player)
     {
         Player = player;
+        ReusableData = new MechaReusableData();
 
         IdlingState = new MechaIdlingState(this);
         MovingState = new MechaMovingState(this);

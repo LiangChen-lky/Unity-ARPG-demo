@@ -62,28 +62,63 @@ public class MechaMovementState : IState
             ForceMode.VelocityChange);
     }
 
-    // 只负责朝向；与 Move 共用同一个输入判断，避免无输入时原地打转。
+    // 朝向分两步：有输入时刷新目标角，之后无条件推进阻尼。
+    // 推进不能跟在输入判断后面——阻尼让「还没转到位」变成可以跨状态的状态，
+    // 松开摇杆后若不再推进，机头会僵在半路（旧的恒速转向一帧就到，看不出这个问题）。
     private void Rotate()
     {
-        if (!HasMovementInput())
+        if (HasMovementInput())
+        {
+            Vector3 movementDirection = GetMovementDirection();
+            if (movementDirection.sqrMagnitude > Mathf.Epsilon)
+            {
+                UpdateTargetRotation(movementDirection);
+            }
+        }
+
+        RotateTowardTargetRotation();
+    }
+
+    // 输入方向变了才重设目标角并把进度清零；方向不变时保留旧目标与进度，
+    // 阻尼才能持续收敛到同一个目标，而不是每帧重启。
+    private void UpdateTargetRotation(Vector3 direction)
+    {
+        float directionAngle = GetDirectionAngle(direction);
+
+        if (Mathf.Approximately(directionAngle, stateMachine.ReusableData.TargetRotationAngle))
         {
             return;
         }
 
-        Vector3 movementDirection = GetMovementDirection();
-        if (movementDirection.sqrMagnitude <= Mathf.Epsilon)
-        {
-            return;
-        }
+        stateMachine.ReusableData.TargetRotationAngle = directionAngle;
+        stateMachine.ReusableData.DampedTargetRotationPassedTime = 0f;
+    }
 
+    // 指数阻尼逼近目标角：smoothTime 取「到位时长 - 已用进度」并逐帧缩短，
+    // 保证在 TargetRotationReachTime 内转到位，而不是无限逼近下去。
+    private void RotateTowardTargetRotation()
+    {
         // 读刚体朝向而不是 transform.forward：MoveRotation 只保证刚体位姿当帧更新，Transform 会滞后。
-        Quaternion targetRotation = Quaternion.LookRotation(movementDirection, Vector3.up);
-        Quaternion rotation = Quaternion.RotateTowards(
-            stateMachine.Player.Rigidbody.rotation,
-            targetRotation,
-            stateMachine.Player.MovementData.TurnRate * Time.fixedDeltaTime);
+        float currentYAngle = stateMachine.Player.Rigidbody.rotation.eulerAngles.y;
 
-        stateMachine.Player.Rigidbody.MoveRotation(rotation);
+        if (Mathf.Approximately(currentYAngle, stateMachine.ReusableData.TargetRotationAngle))
+        {
+            return;
+        }
+
+        float smoothTime = stateMachine.Player.MovementData.TargetRotationReachTime
+                           - stateMachine.ReusableData.DampedTargetRotationPassedTime;
+
+        float smoothingYAngle = Mathf.SmoothDampAngle(
+            currentYAngle,
+            stateMachine.ReusableData.TargetRotationAngle,
+            ref stateMachine.ReusableData.DampedTargetRotationVelocity,
+            smoothTime,
+            Mathf.Infinity,
+            Time.fixedDeltaTime);
+        stateMachine.ReusableData.DampedTargetRotationPassedTime += Time.fixedDeltaTime;
+
+        stateMachine.Player.Rigidbody.MoveRotation(Quaternion.Euler(0f, smoothingYAngle, 0f));
     }
 
     #endregion
@@ -108,6 +143,19 @@ public class MechaMovementState : IState
         right.Normalize();
 
         return forward * input.y + right * input.x;
+    }
+
+    // 世界方向取偏航角（度，0..360）。必须与 Rigidbody.rotation.eulerAngles.y 同口径，
+    // 否则到位判断里的 Approximately 永远不成立，每帧都会重设目标、阻尼被反复重启。
+    private static float GetDirectionAngle(Vector3 direction)
+    {
+        float directionAngle = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+        if (directionAngle < 0f)
+        {
+            directionAngle += 360f;
+        }
+
+        return directionAngle;
     }
 
     protected float GetMovementSpeed()

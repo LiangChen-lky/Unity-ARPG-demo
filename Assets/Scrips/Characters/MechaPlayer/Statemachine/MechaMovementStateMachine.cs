@@ -1,0 +1,26 @@
+using UnityEngine;
+
+/// <summary>
+/// 机娘移动状态机：只持有状态与跨状态复用数据，不含任何移动规则。
+/// 复用共享 StateMachine 基类的流转，不再另写一套切换逻辑。
+/// </summary>
+public class MechaMovementStateMachine : StateMachine
+{
+    public MechaPlayer Player { get; }
+
+    // 本帧移动输入，由状态基类在 HandleInput 阶段写入，供同一帧的 Update/PhysicsUpdate 使用。
+    public Vector2 MovementInput { get; set; }
+
+    public MechaIdlingState IdlingState { get; }
+    public MechaMovingState MovingState { get; }
+    public MechaStoppingState StoppingState { get; }
+
+    public MechaMovementStateMachine(MechaPlayer player)
+    {
+        Player = player;
+
+        IdlingState = new MechaIdlingState(this);
+        MovingState = new MechaMovingState(this);
+        StoppingState = new MechaStoppingState(this);
+    }
+}

@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// 机娘输入映射层：把设备输入翻译成结构化意图（设计 §3.5）。
-/// 它是**唯一接触 MechaActions 的地方**，也是唯一知道「玩家在用什么设备」的地方：
+/// 它是唯一接触 MechaActions 的地方，也是唯一知道玩家在用什么设备的层：
 /// 键鼠没有摇杆幅度，走行靠 WalkToggle 开关表达；手柄半推摇杆本身就落在走行区间。
 /// 两条通道在这里合成一个与设备无关的判据，运动层于是只对枚举做 switch，不会长出按设备分支的 if。
 /// 它不是 MonoBehaviour——没有自己的生命周期，由状态机持有、在 HandleInput 阶段每帧轮询一次；
@@ -34,6 +34,8 @@ public class MechaInputReader
 
         Vector2 move = mechaActions.Movement.ReadValue<Vector2>();
 
+        // 幅度只交给 ResolveTier 判档这一次；Move 传归一化结果，否则运动层的「方向 × 速度」
+        // 会再乘一次幅度——手柄半推会得到半速，档位与速度两个通道就互相污染了。
         return new MechaIntent(
             move.normalized,
             ResolveTier(move),
@@ -41,7 +43,7 @@ public class MechaInputReader
             ResolveVertical());
     }
 
-    // 走行判据与设备无关：幅度落在走行区间（手柄半推）**或**键鼠开关开着，都是 1 档。
+    // 走行判据与设备无关：幅度落在走行区间（手柄半推）或键鼠开关开着，都是 1 档。
     // 键鼠 WASD 恒为 ±1，幅度分支永不触发；手柄满推越过阈值直接进 2 档。
     // 档位只在这里判定，运动层不再自己比阈值——否则「走 / 跑」的定义会散成两处。
     private SpeedTier ResolveTier(Vector2 move)

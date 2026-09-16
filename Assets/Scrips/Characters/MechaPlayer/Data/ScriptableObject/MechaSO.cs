@@ -11,6 +11,14 @@ public class MechaSO : ScriptableObject
 {
     [field: SerializeField] public MechaHorizontalData HorizontalData { get; private set; } = new MechaHorizontalData();
 
-    // 贴地/浮空参数：由推力器（经 MechaGrounding）消费。
+    // 贴地/浮空参数：由推力器（经 MechaGrounding）消费；默认尺寸与 StepHeight 也在这里调。
     [field: SerializeField] public MechaGroundingData GroundingData { get; private set; } = new MechaGroundingData();
+
+#if UNITY_EDITOR
+    // 尺寸字段在本 SO 上改，不会触发 MechaPlayer.OnValidate——必须在这里把场景里引用本资产的胶囊重算掉。
+    private void OnValidate()
+    {
+        MechaCapsuleSizing.ApplyToPlayersUsing(this);
+    }
+#endif
 }

@@ -25,5 +25,8 @@ MonoBehaviour:
       serializedVersion: 2
       m_Bits: 64
     groundRayDistance: 2
-    groundFloatHeight: 1.009
+    defaultHeight: 1.6
+    defaultYCenter: 0.8
+    defaultRadius: 0.2
+    stepHeightPercentage: 0.25
     groundReachForce: 25

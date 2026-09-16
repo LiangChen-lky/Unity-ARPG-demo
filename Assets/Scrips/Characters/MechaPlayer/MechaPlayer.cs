@@ -6,6 +6,7 @@ using UnityEngine;
 /// </summary>
 [RequireComponent(typeof(Rigidbody))]
 [RequireComponent(typeof(PlayerInput))]
+[RequireComponent(typeof(CapsuleCollider))]
 public class MechaPlayer : MonoBehaviour
 {
     [field: Header("Data")]
@@ -33,8 +34,9 @@ public class MechaPlayer : MonoBehaviour
         // 不贴地的分支留给 M2 的真实重力 + 升力/缓降，本阶段先不接管。
         Rigidbody.useGravity = false;
 
-        // 贴地探测以胶囊包围盒中心为高度基准。
+        // 先按 StepHeightPercentage 写回胶囊，再交给贴地工具——目标高度读的就是算完后的 center.y。
         CapsuleCollider capsule = GetComponent<CapsuleCollider>();
+        MechaCapsuleSizing.Apply(capsule, Data.GroundingData);
         Thruster = new MechaThruster(new MechaGrounding(capsule, Rigidbody, Data.GroundingData));
 
         MovementStateMachine = new MechaMovementStateMachine(this);
@@ -60,6 +62,14 @@ public class MechaPlayer : MonoBehaviour
         if (Data == null)
         {
             Debug.LogError(nameof(MechaPlayer) + " 没有指定 MechaSO，参数无处可读。", this);
+            return;
+        }
+
+        // 与 Player.OnValidate 一样：改 percent / 默认尺寸时立刻重算场景胶囊，编辑器里看得见。
+        CapsuleCollider capsule = GetComponent<CapsuleCollider>();
+        if (capsule != null)
+        {
+            MechaCapsuleSizing.Apply(capsule, Data.GroundingData);
         }
     }
 

@@ -8,8 +8,8 @@ using UnityEngine;
 /// </summary>
 public class MechaGrounding
 {
-    // 探针从胶囊的世界包围盒中心向下打：这个中心既是探测原点，也是浮空高度的量取基准，
-    // 所以参数里的「目标高度」= 该中心离地面多远，而不是脚底离地面多远。
+    // 探针从胶囊的世界包围盒中心向下打：这个中心既是探测原点，也是浮空高度的量取基准
+    // （与 ARPG Float 读 ColliderCenterInLocalSpace.y 同构；目标高度不再单独序列化）。
     private readonly CapsuleCollider capsule;
     private readonly Rigidbody body;
     private readonly MechaGroundingData data;
@@ -27,10 +27,11 @@ public class MechaGrounding
             throw new MissingComponentException(nameof(MechaGrounding) + " 需要 CapsuleCollider 作为浮空高度的量取基准。");
         }
 
-        // 目标高度必须落在探针射程内：超出后射线打不到地面，浮空力会在机体还带着速度时放手，机体直接飞走。
-        if (data.GroundFloatHeight >= data.GroundRayDistance)
+        // 目标高度（胶囊局部中心 Y × 缩放）必须落在探针射程内，否则射线打空后浮空力会放手。
+        float floatHeight = capsule.center.y * capsule.transform.lossyScale.y;
+        if (floatHeight >= data.GroundRayDistance)
         {
-            throw new InvalidOperationException(nameof(MechaGrounding) + " 的 GroundFloatHeight(" + data.GroundFloatHeight +
+            throw new InvalidOperationException(nameof(MechaGrounding) + " 的胶囊中心高度(" + floatHeight +
                 ") 必须小于 GroundRayDistance(" + data.GroundRayDistance + ")，否则探针够不着地面。");
         }
 
@@ -54,12 +55,14 @@ public class MechaGrounding
 
     // 把胶囊中心压到目标高度：竖直速度由这里直接写入（不是叠一个推力），
     // 所以贴地时别处写的竖直分量必然被本帧覆盖——这正是「垂直速度的唯一所有者」的含义。
-    // 公式与 ARPG 的 PlayerGroundedState.Float() 同源：速度 = 刚度 × 高度误差。
+    // 公式与 ARPG 的 PlayerGroundedState.Float() 同源：速度 = 刚度 × 高度误差；
+    // 目标高度取重算后的 capsule.center.y（× lossyScale.y），与 StepHeightPercentage 联动。
     // 前置条件：本步 Probe() 判为贴地；否则读到的 groundHit 是上一物理步的陈旧命中。
     // 贴地与否不在两个方法里各判一次——Probe 是唯一判定者，这里只消费它的结果。
     public void ApplyFloatForce()
     {
-        float distanceToFloatPoint = data.GroundFloatHeight - groundHit.distance;
+        float floatHeight = capsule.center.y * capsule.transform.lossyScale.y;
+        float distanceToFloatPoint = floatHeight - groundHit.distance;
         Vector3 currentVerticalVelocity = new Vector3(0f, body.linearVelocity.y, 0f);
         Vector3 floatForce = new Vector3(0f, data.GroundReachForce * distanceToFloatPoint, 0f);
 

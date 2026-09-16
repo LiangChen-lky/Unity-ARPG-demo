@@ -30,3 +30,57 @@ MonoBehaviour:
     defaultRadius: 0.2
     stepHeightPercentage: 0.25
     groundReachForce: 25
+  <LocomotionAnimData>k__BackingField:
+    <IdleAnimation>k__BackingField:
+      _FadeDuration: 0.2
+      _Speed: 1
+      _Events:
+        _NormalizedTimes: []
+        _Callbacks: []
+        _Names: []
+      _Clip: {fileID: 4253738223032120959, guid: 09695cb283eb9034a889da818172ab96,
+        type: 3}
+      _NormalizedStartTime: NaN
+    <WalkAnimation>k__BackingField:
+      _FadeDuration: 0.2
+      _Speed: 1
+      _Events:
+        _NormalizedTimes: []
+        _Callbacks: []
+        _Names: []
+      _Clip: {fileID: 1827226128182048838, guid: 51eec3443477784469dcfa343586a3ca,
+        type: 3}
+      _NormalizedStartTime: NaN
+    <RunAnimation>k__BackingField:
+      _FadeDuration: 0.2
+      _Speed: 1
+      _Events:
+        _NormalizedTimes: []
+        _Callbacks: []
+        _Names: []
+      _Clip: {fileID: 1356218273497202582, guid: 9b6502186508a054fb4e068f8db38363,
+        type: 3}
+      _NormalizedStartTime: NaN
+    <WalkStopAnimation>k__BackingField:
+      _FadeDuration: 0.2
+      _Speed: 1
+      _Events:
+        _NormalizedTimes: []
+        _Callbacks: []
+        _Names: []
+      _Clip: {fileID: 1827226128182048838, guid: 396e27949fec4fa4ca3cb222f8bbc116,
+        type: 3}
+      _NormalizedStartTime: NaN
+    <RunStopAnimation>k__BackingField:
+      _FadeDuration: 0.2
+      _Speed: 1
+      _Events:
+        _NormalizedTimes: []
+        _Callbacks: []
+        _Names: []
+      _Clip: {fileID: -8226320144873719499, guid: 37255483729903a42a7dc179a92810a5,
+        type: 3}
+      _NormalizedStartTime: NaN
+  references:
+    version: 2
+    RefIds: []

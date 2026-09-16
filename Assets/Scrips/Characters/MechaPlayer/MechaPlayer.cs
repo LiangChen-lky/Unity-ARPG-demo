@@ -1,3 +1,4 @@
+using Animancer;
 using UnityEngine;
 
 /// <summary>
@@ -7,6 +8,7 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody))]
 [RequireComponent(typeof(PlayerInput))]
 [RequireComponent(typeof(CapsuleCollider))]
+[RequireComponent(typeof(AnimancerComponent))]
 public class MechaPlayer : MonoBehaviour
 {
     [field: Header("Data")]
@@ -17,6 +19,9 @@ public class MechaPlayer : MonoBehaviour
     public PlayerInput Input { get; private set; }
     // 移动方向按相机偏航解算，机头朝向不参与输入解算。
     public Transform MainCameraTransform { get; private set; }
+
+    // 状态各自 Animancer.Play；组合根只暴露组件。
+    public AnimancerComponent Animancer { get; private set; }
 
     // 暴露给调试 HUD 与后续表现层读取当前状态名；移动规则的唯一入口仍是状态机自身。
     public MechaMovementStateMachine MovementStateMachine { get; private set; }
@@ -45,6 +50,7 @@ public class MechaPlayer : MonoBehaviour
     private void ResolveDependencies()
     {
         Rigidbody = GetComponent<Rigidbody>();
+        Animancer = GetComponent<AnimancerComponent>();
 
         Input = GetComponent<PlayerInput>();
         // PlayerActions 是结构体，未初始化时内部 wrapper 为空；

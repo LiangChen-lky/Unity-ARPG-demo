@@ -1,12 +1,20 @@
+using Animancer;
 using UnityEngine;
 
 /// <summary>
 /// 收油门：按当前水平速度成比例施加反向力把速度收掉，停稳后回待机。
 /// 同样只作用于水平方向，下落中的机娘不会被这个状态刹住。
+/// Enter 时按速度选 Walk/Run 停步片离散 Play（无 MotionDriver，位移仍归刚体减速）。
 /// </summary>
 public class MechaStoppingState : MechaMovementState
 {
     public MechaStoppingState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
+
+    public override void Enter()
+    {
+        base.Enter();
+        PlayAnimation(GetStopAnimationForCurrentSpeed());
+    }
 
     public override void Update()
     {
@@ -36,5 +44,18 @@ public class MechaStoppingState : MechaMovementState
         stateMachine.Player.Rigidbody.AddForce(
             -horizontalVelocity * stateMachine.Player.Data.HorizontalData.Deceleration * Time.fixedDeltaTime,
             ForceMode.VelocityChange);
+    }
+
+    // 停步片只在本状态消费：超过走/跑中点用跑停，否则走停。
+    private ClipTransition GetStopAnimationForCurrentSpeed()
+    {
+        float speed = GetHorizontalVelocity().magnitude;
+        float walk = stateMachine.Player.Data.HorizontalData.WalkSpeed;
+        float run = stateMachine.Player.Data.HorizontalData.RunSpeed;
+        float midpoint = (walk + run) * 0.5f;
+
+        return speed >= midpoint
+            ? LocomotionAnimData.RunStopAnimation
+            : LocomotionAnimData.WalkStopAnimation;
     }
 }

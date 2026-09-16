@@ -6,6 +6,12 @@ public class MechaIdlingState : MechaMovementState
 {
     public MechaIdlingState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
+    public override void Enter()
+    {
+        base.Enter();
+        PlayAnimation(LocomotionAnimData.IdleAnimation);
+    }
+
     public override void Update()
     {
         base.Update();

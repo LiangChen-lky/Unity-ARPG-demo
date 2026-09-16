@@ -1,4 +1,5 @@
 using System;
+using Animancer;
 using UnityEngine;
 
 /// <summary>
@@ -12,6 +13,8 @@ using UnityEngine;
 public class MechaMovementState : IState
 {
     protected readonly MechaMovementStateMachine stateMachine;
+
+    protected MechaLocomotionAnimData LocomotionAnimData => stateMachine.Player.Data.LocomotionAnimData;
 
     public MechaMovementState(MechaMovementStateMachine stateMachine)
     {
@@ -188,6 +191,18 @@ public class MechaMovementState : IState
         velocity.y = 0f;
 
         return velocity;
+    }
+
+    // 位移归刚体；状态各自 Play 循环或停步片，不再走 LinearMixer。
+    protected void PlayAnimation(ClipTransition transition)
+    {
+        if (transition == null || transition.Clip == null)
+        {
+            throw new InvalidOperationException(
+                nameof(MechaMovementState) + " 要播的 " + nameof(ClipTransition) + " 未指定 Clip。");
+        }
+
+        stateMachine.Player.Animancer.Play(transition);
     }
 
     #endregion

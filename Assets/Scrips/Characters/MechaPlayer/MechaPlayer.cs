@@ -47,20 +47,6 @@ public class MechaPlayer : MonoBehaviour
         MovementStateMachine = new MechaMovementStateMachine(this);
     }
 
-    private void ResolveDependencies()
-    {
-        Rigidbody = GetComponent<Rigidbody>();
-        Animancer = GetComponent<AnimancerComponent>();
-
-        Input = GetComponent<PlayerInput>();
-        // PlayerActions 是结构体，未初始化时内部 wrapper 为空；
-        // 订阅方可能早于 PlayerInput 自身的 Awake，这里先手动初始化保证可用。
-        Input.EnsureInitialized();
-
-        // 没有主相机就没有移动方向，不存在可降级的路径；Camera.main 为空时这一行自己就会炸，不必另加守卫。
-        MainCameraTransform = Camera.main.transform;
-    }
-
     private void OnValidate()
     {
         // 缺参数资产在运行期只会变成一句空引用（Awake 里第一次读 Data.GroundingData），
@@ -96,5 +82,19 @@ public class MechaPlayer : MonoBehaviour
         // 固定这个顺序只是为了让「本帧谁碰了垂直速度」一目了然。
         Thruster.PhysicsUpdate();
         MovementStateMachine.PhysicsUpdate();
+    }
+
+    private void ResolveDependencies()
+    {
+        Rigidbody = GetComponent<Rigidbody>();
+        Animancer = GetComponent<AnimancerComponent>();
+
+        Input = GetComponent<PlayerInput>();
+        // PlayerActions 是结构体，未初始化时内部 wrapper 为空；
+        // 订阅方可能早于 PlayerInput 自身的 Awake，这里先手动初始化保证可用。
+        Input.EnsureInitialized();
+
+        // 没有主相机就没有移动方向，不存在可降级的路径；Camera.main 为空时这一行自己就会炸，不必另加守卫。
+        MainCameraTransform = Camera.main.transform;
     }
 }

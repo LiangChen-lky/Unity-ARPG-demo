@@ -14,12 +14,13 @@ public class MechaMovementState : IState
 {
     protected readonly MechaMovementStateMachine stateMachine;
 
-    protected MechaLocomotionAnimData LocomotionAnimData => stateMachine.Player.Data.LocomotionAnimData;
-
     public MechaMovementState(MechaMovementStateMachine stateMachine)
     {
         this.stateMachine = stateMachine;
     }
+
+    // 动画资产捷径，避免子状态反复钻 Player.Data。
+    protected MechaLocomotionAnimData LocomotionAnimData => stateMachine.Player.Data.LocomotionAnimData;
 
     #region IState Methods
 

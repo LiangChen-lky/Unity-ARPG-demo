@@ -12,12 +12,12 @@ public class MechaMovementStateMachine : StateMachine
     // 跨状态复用数据：状态切换不重置，阻尼状态与「本帧意图」都活在这里。
     public MechaReusableData ReusableData { get; }
 
-    // 调试 HUD 用：IState 没有名字，取实现类型名即可，不为此给接口加成员。
-    public string CurrentStateName => currentState == null ? "-" : currentState.GetType().Name;
-
     public MechaIdlingState IdlingState { get; }
     public MechaLocomotionState LocomotionState { get; }
     public MechaStoppingState StoppingState { get; }
+
+    // 调试 HUD 用：IState 没有名字，取实现类型名即可，不为此给接口加成员。
+    public string CurrentStateName => currentState == null ? "-" : currentState.GetType().Name;
 
     public MechaMovementStateMachine(MechaPlayer player)
     {

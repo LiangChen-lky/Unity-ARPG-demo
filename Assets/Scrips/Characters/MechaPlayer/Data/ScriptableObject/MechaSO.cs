@@ -11,6 +11,6 @@ public class MechaSO : ScriptableObject
 {
     [field: SerializeField] public MechaHorizontalData HorizontalData { get; private set; } = new MechaHorizontalData();
 
-    // 贴地/浮空参数：Task 5a 只建档，Task 5b 的推力器接手后才被消费。
+    // 贴地/浮空参数：由推力器（经 MechaGrounding）消费。
     [field: SerializeField] public MechaGroundingData GroundingData { get; private set; } = new MechaGroundingData();
 }

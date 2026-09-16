@@ -20,37 +20,47 @@ public class MechaPlayer : MonoBehaviour
     // 暴露给调试 HUD 与后续表现层读取当前状态名；移动规则的唯一入口仍是状态机自身。
     public MechaMovementStateMachine MovementStateMachine { get; private set; }
 
+    // 垂直速度的唯一所有者：贴地吸附由它写入，状态机只管水平分量（顺序见 FixedUpdate）。
+    public MechaThruster Thruster { get; private set; }
+
     private void Awake()
     {
-        // 参数资产是硬前置：状态机连速度都要从它取，缺了只会在运行期变成一句看不懂的空引用。
-        // 与其让「忘了在 Inspector 里赋值」退化成一个 NRE，不如在这里明确失败。
-        if (Data == null)
-        {
-            throw new MissingReferenceException(nameof(MechaPlayer) + " 没有指定 MechaSO，参数无处可读。");
-        }
+        // 依赖：状态机的构造函数要读 Input.MechaActions，竖直轴要读 Data 与刚体。
+        ResolveDependencies();
 
-        Rigidbody = GetComponent<Rigidbody>();
-        // 设计 D0 把重力定义为推力器的一个参数，将来由推力器自己积分；M0 先用最粗的方式抵消它：
-        // 关掉 PhysX 施加的重力，机体便停在场景摆放的高度上（脚底正好落地），
-        // 不会一路沉到胶囊底贴地、把腿埋进地面。精细的浮空力补偿并入 Task 5b 的推力器。
+        // 设计 D0 把重力算作推力器的参数，M0 先用最粗的方式抵消 PhysX 重力：
+        // 关掉它，机体停在场景摆放的高度上（脚底正好落地），竖直方向交给贴地吸附；
+        // 不贴地的分支留给 M2 的真实重力 + 升力/缓降，本阶段先不接管。
         Rigidbody.useGravity = false;
+
+        // 贴地探测以胶囊包围盒中心为高度基准。
+        CapsuleCollider capsule = GetComponent<CapsuleCollider>();
+        Thruster = new MechaThruster(new MechaGrounding(capsule, Rigidbody, Data.GroundingData));
+
+        MovementStateMachine = new MechaMovementStateMachine(this);
+    }
+
+    private void ResolveDependencies()
+    {
+        Rigidbody = GetComponent<Rigidbody>();
 
         Input = GetComponent<PlayerInput>();
         // PlayerActions 是结构体，未初始化时内部 wrapper 为空；
         // 订阅方可能早于 PlayerInput 自身的 Awake，这里先手动初始化保证可用。
         Input.EnsureInitialized();
 
-        Camera mainCamera = Camera.main;
-        // 缺主相机时移动方向没有定义，直接失败而不是静默退化成世界方向。
-        if (mainCamera == null)
+        // 没有主相机就没有移动方向，不存在可降级的路径；Camera.main 为空时这一行自己就会炸，不必另加守卫。
+        MainCameraTransform = Camera.main.transform;
+    }
+
+    private void OnValidate()
+    {
+        // 缺参数资产在运行期只会变成一句空引用（Awake 里第一次读 Data.GroundingData），
+        // 在 Inspector 期当场报错才是可修的位置；与 Player.OnValidate 对武器引用的处理同款。
+        if (Data == null)
         {
-            throw new MissingReferenceException(
-                nameof(MechaPlayer) + " needs a camera tagged MainCamera to resolve the movement direction.");
+            Debug.LogError(nameof(MechaPlayer) + " 没有指定 MechaSO，参数无处可读。", this);
         }
-
-        MainCameraTransform = mainCamera.transform;
-
-        MovementStateMachine = new MechaMovementStateMachine(this);
     }
 
     private void Start()
@@ -66,6 +76,9 @@ public class MechaPlayer : MonoBehaviour
 
     private void FixedUpdate()
     {
+        // 先推力器后状态机：竖直分量归推力器独占、水平分量归状态机，两者互不覆盖；
+        // 固定这个顺序只是为了让「本帧谁碰了垂直速度」一目了然。
+        Thruster.PhysicsUpdate();
         MovementStateMachine.PhysicsUpdate();
     }
 }

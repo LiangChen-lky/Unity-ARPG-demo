@@ -26,5 +26,4 @@ MonoBehaviour:
       m_Bits: 64
     groundRayDistance: 2
     groundFloatHeight: 1.009
-    groundTolerance: 0.05
     groundReachForce: 25

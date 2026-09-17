@@ -13,7 +13,7 @@ public class MechaDebugHud : MonoBehaviour
     [field: SerializeField] public bool ShowHud { get; private set; } = true;
 
     // 面板位置与尺寸固定，避免 OnGUI 每帧重新构造。
-    private static readonly Rect PanelRect = new Rect(12f, 12f, 460f, 220f);
+    private static readonly Rect PanelRect = new Rect(12f, 12f, 460f, 250f);
 
     private MechaPlayer player;
 
@@ -60,6 +60,7 @@ public class MechaDebugHud : MonoBehaviour
             + "档位     : " + DescribeSpeedTier(intent.Tier) + "\n"
             + "油门     : " + (intent.ThrottleHeld ? "按住" : "松开") + "\n"
             + "垂直意图 : " + DescribeVerticalIntent(intent.Vertical) + "\n"
+            + "垂直政策 : " + player.MovementStateMachine.ReusableData.VerticalPolicy + "\n"
             + "机体高度 : " + player.Rigidbody.position.y.ToString("0.000") + "\n"
             + "贴地     : " + (player.Thruster.IsGrounded ? "是" : "否") + "\n"
             + "状态     : " + player.MovementStateMachine.CurrentStateName;
@@ -84,8 +85,6 @@ public class MechaDebugHud : MonoBehaviour
         }
     }
 
-    // 垂直意图与油门本阶段仍没有物理消费者（升力 / 缓降是 M2 的事），
-    // 这两行是它们目前唯一能被观察到的地方：按 Space / 左 Ctrl / Shift 能看到翻转。
     private static string DescribeVerticalIntent(VerticalIntent vertical)
     {
         switch (vertical)

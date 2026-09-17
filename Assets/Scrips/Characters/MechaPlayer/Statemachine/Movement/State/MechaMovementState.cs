@@ -5,10 +5,8 @@ using UnityEngine;
 /// <summary>
 /// 机娘移动状态基类：读输入、解算方向、转向与水平速度。
 /// 与 ARPG 的 PlayerMovementState 的关键差别是没有「无输入就整体早退」的公共门：
-/// 水平推动由输入决定，垂直方向完全不归它管，两者互不牵连，
-/// 否则收油门时机娘会连同重力一起被冻在空中。
-/// 注意：速度的唯一写入者是推力器（垂直 M0=贴地吸附；水平由本基类提交连续候选）。
-/// 不贴地的垂直分支留给 M2；组合根仍关 useGravity。
+/// 水平推动由输入决定；垂直由各状态设置 VerticalPolicy，基类不写 Y。
+/// 速度的唯一写入者是推力器（垂直按政策；水平由本基类提交连续候选）。
 /// </summary>
 public class MechaMovementState : IState
 {
@@ -175,8 +173,7 @@ public class MechaMovementState : IState
                 return stateMachine.Player.Data.HorizontalData.RunSpeed;
 
             default:
-                // Idle 档走不到这里（Move() 已按无水平输入早退），Boost 的速度参数属 M2 的推力器。
-                // 两种情况都说明档位判定不该产出这个值，静默给个速度只会把它掩盖掉。
+                // Idle 档走不到这里（Move() 已按无水平输入早退）；Boost 属 P1 Sprint，不经本映射。
                 throw new InvalidOperationException(
                     nameof(MechaMovementState) + " 没有 " + stateMachine.ReusableData.Intent.Tier + " 档的速度映射。");
         }

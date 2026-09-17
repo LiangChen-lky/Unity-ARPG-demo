@@ -5,7 +5,7 @@ using UnityEngine;
 /// 收油门：播停步片并用烘焙曲线驱动水平位移（经 MechaMotionCurve → Thruster）。
 /// 结束只听 Animancer OnEnd；进 Idle 时由 Thruster 清水平速，不再用速度阈值提前离场。
 /// </summary>
-public class MechaStoppingState : MechaMovementState
+public class MechaStoppingState : MechaGroundedState
 {
     private AnimancerState stoppingAnimationState;
 
@@ -47,10 +47,8 @@ public class MechaStoppingState : MechaMovementState
         base.Exit();
     }
 
-    public override void Update()
+    protected override void OnGroundedUpdate()
     {
-        base.Update();
-
         if (HasMovementInput())
         {
             stateMachine.ChangeState(stateMachine.LocomotionState);

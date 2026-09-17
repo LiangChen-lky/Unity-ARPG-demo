@@ -15,6 +15,8 @@ public class MechaMovementStateMachine : StateMachine
     public MechaIdlingState IdlingState { get; }
     public MechaLocomotionState LocomotionState { get; }
     public MechaStoppingState StoppingState { get; }
+    public MechaFlightState FlightState { get; }
+    public MechaFallingState FallingState { get; }
 
     // 调试 HUD 用：IState 没有名字，取实现类型名即可，不为此给接口加成员。
     public string CurrentStateName => currentState == null ? "-" : currentState.GetType().Name;
@@ -29,5 +31,7 @@ public class MechaMovementStateMachine : StateMachine
         IdlingState = new MechaIdlingState(this);
         LocomotionState = new MechaLocomotionState(this);
         StoppingState = new MechaStoppingState(this);
+        FlightState = new MechaFlightState(this);
+        FallingState = new MechaFallingState(this);
     }
 }

@@ -12,6 +12,9 @@ public class MechaReusableData
     // 本帧意图：映射层在 HandleInput 阶段写入，同一帧的 Update 与 PhysicsUpdate 都吃这一份。
     public MechaIntent Intent { get; set; }
 
+    // 垂直物理政策：各状态 Enter（必要时 Update）设置，Thruster 每物理步消费。
+    public MechaVerticalPolicy VerticalPolicy { get; set; } = MechaVerticalPolicy.GroundFloat;
+
     // 目标朝向角（度，0..360），口径与 Rigidbody.rotation.eulerAngles.y 一致。
     public float TargetRotationAngle { get; set; }
 

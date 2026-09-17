@@ -1,14 +1,16 @@
+using System;
 using UnityEngine;
 
 /// <summary>
-/// 推力器：速度的唯一写入者（设计 B）。
-/// 垂直：M0 只有贴地吸附；不贴地分支留给 M2。
+/// 推力器：速度的唯一写入者。
+/// 垂直：按 MechaVerticalPolicy 分支（贴地吸附 / 飞行控制 / 弹道缓降；DashGate 属 P1）。
 /// 水平：连续候选或绑定的 MechaMotionCurve 采样；曲线优先。
 /// </summary>
 public class MechaThruster
 {
     private readonly Rigidbody body;
     private readonly MechaGrounding grounding;
+    private readonly MechaVerticalData verticalData;
 
     private bool hasContinuousHorizontal;
     private Vector3 continuousHorizontalVelocity;
@@ -16,10 +18,11 @@ public class MechaThruster
 
     public bool IsGrounded => grounding.IsGrounded;
 
-    public MechaThruster(Rigidbody body, MechaGrounding grounding)
+    public MechaThruster(Rigidbody body, MechaGrounding grounding, MechaVerticalData verticalData)
     {
         this.body = body;
         this.grounding = grounding;
+        this.verticalData = verticalData ?? throw new ArgumentNullException(nameof(verticalData));
     }
 
     // --- 连续水平：状态只提议，本帧 PhysicsUpdate 再落笔 ---
@@ -38,6 +41,14 @@ public class MechaThruster
         hasContinuousHorizontal = false;
     }
 
+    // Flight 从贴地切入：保证最小向上速度，尽快离开地面效应射程。
+    public void SetVerticalVelocity(float y)
+    {
+        Vector3 velocity = body.linearVelocity;
+        velocity.y = y;
+        body.linearVelocity = velocity;
+    }
+
     // --- 曲线：Stopping / Dash / Land Enter 绑定；Exit 或打断时解绑 ---
 
     public void BindCurve(MechaMotionCurve curve)
@@ -50,16 +61,14 @@ public class MechaThruster
         boundCurve = null;
     }
 
-    // --- 每物理步：先垂直，再水平（曲线优先于连续候选）---
+    // --- 每物理步：先 Probe，再按政策写 Y，再水平（曲线优先于连续候选）---
 
-    public void PhysicsUpdate()
+    public void PhysicsUpdate(MechaVerticalPolicy policy, VerticalIntent vertical)
     {
-        if (grounding.Probe())
-        {
-            grounding.ApplyFloatForce();
-        }
+        // 无论哪条政策都探测一次，供 Fall 软着陆与 HUD 读 IsGrounded。
+        bool grounded = grounding.Probe();
+        ApplyVertical(policy, vertical, grounded);
 
-        // 一次性动作期间走跑输入已被状态挡住或打断。
         if (boundCurve != null && boundCurve.TrySample(body.rotation, out MechaHorizontalSample sample))
         {
             if (!Mathf.Approximately(sample.DeltaYaw, 0f))
@@ -81,8 +90,78 @@ public class MechaThruster
         hasContinuousHorizontal = false;
     }
 
+    private void ApplyVertical(MechaVerticalPolicy policy, VerticalIntent vertical, bool grounded)
+    {
+        switch (policy)
+        {
+            case MechaVerticalPolicy.GroundFloat:
+                if (grounded)
+                {
+                    grounding.ApplyFloatForce();
+                }
+
+                break;
+
+            case MechaVerticalPolicy.FlightControl:
+                ApplyFlightControl(vertical);
+                break;
+
+            case MechaVerticalPolicy.Ballistic:
+                ApplyBallistic();
+                break;
+
+            case MechaVerticalPolicy.DashGate:
+                throw new InvalidOperationException(
+                    nameof(MechaThruster) + " 的 " + nameof(MechaVerticalPolicy.DashGate) + " 属 P1，P0 不应设置。");
+
+            default:
+                throw new InvalidOperationException(
+                    nameof(MechaThruster) + " 未处理政策 " + policy + "。");
+        }
+    }
+
+    // 重力每步积分；Ascend/Descend 把 vy 推向终端速度。
+    private void ApplyFlightControl(VerticalIntent vertical)
+    {
+        float dt = Time.fixedDeltaTime;
+        Vector3 velocity = body.linearVelocity;
+        velocity.y += verticalData.Gravity * dt;
+
+        if (vertical == VerticalIntent.Ascend)
+        {
+            velocity.y = Mathf.MoveTowards(
+                velocity.y,
+                verticalData.AscendSpeed,
+                verticalData.VerticalAcceleration * dt);
+        }
+        else if (vertical == VerticalIntent.Descend)
+        {
+            velocity.y = Mathf.MoveTowards(
+                velocity.y,
+                -verticalData.DescendSpeed,
+                verticalData.VerticalAcceleration * dt);
+        }
+
+        body.linearVelocity = velocity;
+    }
+
+    // 只受重力与缓降钳；升力由状态切回 Flight 处理，不在 Ballistic 里偷加。
+    private void ApplyBallistic()
+    {
+        float dt = Time.fixedDeltaTime;
+        Vector3 velocity = body.linearVelocity;
+        velocity.y += verticalData.Gravity * dt;
+
+        float minVy = -verticalData.GlideSpeed;
+        if (velocity.y < minVy)
+        {
+            velocity.y = minVy;
+        }
+
+        body.linearVelocity = velocity;
+    }
+
     // 真正写入刚体水平速度：只改 XZ，保留竖直（贴地/重力由垂直分支写）。
-    // 与 SetContinuous… 对称：Set = 提议候选，Apply = 落笔。
     private void ApplyHorizontalVelocity(Vector3 velocityXZ)
     {
         Vector3 velocity = body.linearVelocity;

@@ -2,11 +2,9 @@ using System;
 using Animancer;
 
 /// <summary>
-/// 移动（设计 §4 的 Locomotion）：推进与转向由基类 PhysicsUpdate 完成；水平输入归零即转入收油门。
-/// 名字对齐设计表——它承载的是「有输入时的持续运动」，与方向、档位、介质都无关。
-/// Walk / Run 循环按意图档离散 Play，切档时重播。
+/// 地面移动：仅 Walk/Run；水平归零 → Stopping。
 /// </summary>
-public class MechaLocomotionState : MechaMovementState
+public class MechaLocomotionState : MechaGroundedState
 {
     private SpeedTier playingTier;
 
@@ -18,10 +16,8 @@ public class MechaLocomotionState : MechaMovementState
         PlayLocomotionLoopForCurrentTier();
     }
 
-    public override void Update()
+    protected override void OnGroundedUpdate()
     {
-        base.Update();
-
         if (!HasMovementInput())
         {
             stateMachine.ChangeState(stateMachine.StoppingState);

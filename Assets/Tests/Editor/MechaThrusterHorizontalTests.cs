@@ -10,6 +10,7 @@ public class MechaThrusterHorizontalTests
     private Rigidbody body;
     private CapsuleCollider capsule;
     private MechaGroundingData groundingData;
+    private MechaVerticalData verticalData;
     private MechaThruster thruster;
 
     [SetUp]
@@ -23,8 +24,9 @@ public class MechaThrusterHorizontalTests
         capsule.radius = 0.2f;
 
         groundingData = new MechaGroundingData();
+        verticalData = new MechaVerticalData();
         // 无地面层时 Probe 打空，跳过浮空力，便于只测水平写入。
-        thruster = new MechaThruster(body, new MechaGrounding(capsule, body, groundingData));
+        thruster = new MechaThruster(body, new MechaGrounding(capsule, body, groundingData), verticalData);
     }
 
     [TearDown]
@@ -38,7 +40,7 @@ public class MechaThrusterHorizontalTests
     {
         body.linearVelocity = new Vector3(9f, 4f, 8f);
         thruster.SetContinuousHorizontalVelocity(new Vector3(2f, 99f, 3f));
-        thruster.PhysicsUpdate();
+        thruster.PhysicsUpdate(MechaVerticalPolicy.GroundFloat, VerticalIntent.None);
 
         Assert.That(body.linearVelocity.x, Is.EqualTo(2f).Within(0.001f));
         Assert.That(body.linearVelocity.z, Is.EqualTo(3f).Within(0.001f));
@@ -49,7 +51,7 @@ public class MechaThrusterHorizontalTests
     public void WithoutCandidateLeavesHorizontalUntouched()
     {
         body.linearVelocity = new Vector3(1f, 2f, 3f);
-        thruster.PhysicsUpdate();
+        thruster.PhysicsUpdate(MechaVerticalPolicy.GroundFloat, VerticalIntent.None);
         Assert.That(body.linearVelocity, Is.EqualTo(new Vector3(1f, 2f, 3f)));
     }
 
@@ -85,7 +87,7 @@ public class MechaThrusterHorizontalTests
             thruster.BindCurve(curve);
             thruster.SetContinuousHorizontalVelocity(new Vector3(9f, 0f, 9f));
             body.linearVelocity = new Vector3(0f, 2f, 0f);
-            thruster.PhysicsUpdate();
+            thruster.PhysicsUpdate(MechaVerticalPolicy.GroundFloat, VerticalIntent.None);
 
             Assert.That(body.linearVelocity.z, Is.EqualTo(5f).Within(0.001f));
             Assert.That(body.linearVelocity.x, Is.EqualTo(0f).Within(0.001f));

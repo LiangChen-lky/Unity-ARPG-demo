@@ -1,8 +1,7 @@
 /// <summary>
-/// 待机：水平速度清零；垂直仍归推力器。
-/// 有水平输入即转入移动。
+/// 待机：水平速度清零；有水平输入 → Locomotion。
 /// </summary>
-public class MechaIdlingState : MechaMovementState
+public class MechaIdlingState : MechaGroundedState
 {
     public MechaIdlingState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
@@ -14,10 +13,8 @@ public class MechaIdlingState : MechaMovementState
         PlayAnimation(LocomotionAnimData.IdleAnimation);
     }
 
-    public override void Update()
+    protected override void OnGroundedUpdate()
     {
-        base.Update();
-
         if (HasMovementInput())
         {
             stateMachine.ChangeState(stateMachine.LocomotionState);

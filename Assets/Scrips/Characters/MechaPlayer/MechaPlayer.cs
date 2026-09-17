@@ -26,7 +26,7 @@ public class MechaPlayer : MonoBehaviour
     // 暴露给调试 HUD 与后续表现层读取当前状态名；移动规则的唯一入口仍是状态机自身。
     public MechaMovementStateMachine MovementStateMachine { get; private set; }
 
-    // 速度的唯一所有者：垂直（贴地）与水平（连续候选 / 曲线）都由它写入。
+    // 速度的唯一所有者：垂直（按 VerticalPolicy）与水平（连续候选 / 曲线）都由它写入。
     public MechaThruster Thruster { get; private set; }
 
     // 一次性动作曲线采样器：Stop / 未来 Dash·Land 共用；不写刚体。
@@ -37,15 +37,16 @@ public class MechaPlayer : MonoBehaviour
         // 依赖：状态机的构造函数要读 Input.MechaActions，竖直轴要读 Data 与刚体。
         ResolveDependencies();
 
-        // 设计 D0 把重力算作推力器的参数，M0 先用最粗的方式抵消 PhysX 重力：
-        // 关掉它，机体停在场景摆放的高度上（脚底正好落地），竖直方向交给贴地吸附；
-        // 不贴地的分支留给 M2 的真实重力 + 升力/缓降，本阶段先不接管。
+        // 设计 D0 把重力算作推力器的参数：关掉 PhysX 重力，垂直一律由 Thruster 按 VerticalPolicy 写。
         Rigidbody.useGravity = false;
 
         // 先按 StepHeightPercentage 写回胶囊，再交给贴地工具——目标高度读的就是算完后的 center.y。
         CapsuleCollider capsule = GetComponent<CapsuleCollider>();
         MechaCapsuleSizing.Apply(capsule, Data.GroundingData);
-        Thruster = new MechaThruster(Rigidbody, new MechaGrounding(capsule, Rigidbody, Data.GroundingData));
+        Thruster = new MechaThruster(
+            Rigidbody,
+            new MechaGrounding(capsule, Rigidbody, Data.GroundingData),
+            Data.VerticalData);
         MotionCurve = new MechaMotionCurve();
 
         MovementStateMachine = new MechaMovementStateMachine(this);
@@ -82,9 +83,11 @@ public class MechaPlayer : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // 先状态机提交水平候选（与转向），再推力器合成写入——唯一写入者必须在最后落笔。
+        // 先状态机提交水平候选（与转向），再推力器按政策写垂直并合成水平——唯一写入者必须在最后落笔。
         MovementStateMachine.PhysicsUpdate();
-        Thruster.PhysicsUpdate();
+        Thruster.PhysicsUpdate(
+            MovementStateMachine.ReusableData.VerticalPolicy,
+            MovementStateMachine.ReusableData.Intent.Vertical);
     }
 
     private void ResolveDependencies()

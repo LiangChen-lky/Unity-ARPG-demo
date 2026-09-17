@@ -27,6 +27,13 @@ MonoBehaviour:
     defaultRadius: 0.2
     stepHeightPercentage: 0.25
     groundReachForce: 25
+  <VerticalData>k__BackingField:
+    <Gravity>k__BackingField: -9.81
+    <GlideSpeed>k__BackingField: 4
+    <AscendSpeed>k__BackingField: 8
+    <DescendSpeed>k__BackingField: 10
+    <VerticalAcceleration>k__BackingField: 40
+    <TakeoffVerticalSpeed>k__BackingField: 5
   <LocomotionAnimData>k__BackingField:
     <IdleAnimation>k__BackingField:
       _FadeDuration: 0.2

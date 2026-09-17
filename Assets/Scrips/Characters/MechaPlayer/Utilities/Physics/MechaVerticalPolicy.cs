@@ -1,0 +1,18 @@
+/// <summary>
+/// 垂直物理政策：状态只切换政策，Thruster 每物理步按政策写 Y（grill 2026-09-17）。
+/// 放在 Physics 下：它是运行时模式契约，不是 SO 可调数据。
+/// </summary>
+public enum MechaVerticalPolicy
+{
+    // 贴地吸附（Idle / Locomotion / Stopping）。
+    GroundFloat = 0,
+
+    // 空中可控：重力 + Ascend/Descend 推力（Flight）。
+    FlightControl = 1,
+
+    // 自由落体 + 缓降钳速（Fall）。
+    Ballistic = 2,
+
+    // Dash 门控：重力项关闭，仅 Ascend 时给升力（P1；P0 若误用则抛异常）。
+    DashGate = 3,
+}

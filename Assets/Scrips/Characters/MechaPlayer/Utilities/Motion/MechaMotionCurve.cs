@@ -63,10 +63,8 @@ public sealed class MechaMotionCurve
         lastCurveYaw = 0f;
     }
 
-    /// <summary>
-    /// 按归一化进度采样。bodyRotation 仅 CurveDriven 用来算转身后的 forward。
-    /// 未 Begin 或尚未收到进度时返回 false（调用方不得当零速吞掉）。
-    /// </summary>
+    // 按归一化进度采样。bodyRotation 仅 CurveDriven 用来算转身后的 forward。
+    // 未 Begin 或尚未收到进度时返回 false（调用方不得当零速吞掉）。
     public bool TrySample(Quaternion bodyRotation, out MechaHorizontalSample sample)
     {
         sample = default;

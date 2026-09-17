@@ -22,6 +22,8 @@ public class MechaThruster
         this.grounding = grounding;
     }
 
+    // --- 连续水平：状态只提议，本帧 PhysicsUpdate 再落笔 ---
+
     public void SetContinuousHorizontalVelocity(Vector3 velocityXZ)
     {
         velocityXZ.y = 0f;
@@ -29,7 +31,15 @@ public class MechaThruster
         hasContinuousHorizontal = true;
     }
 
-    // Stopping / Dash / Land Enter 时绑定；Exit 或打断时 Unbind。
+    // Idle 进场：水平立刻归零（保留竖直），避免 Stop 保险/曲线尾速留下微滑。
+    public void ClearHorizontalVelocity()
+    {
+        ApplyHorizontalVelocity(Vector3.zero);
+        hasContinuousHorizontal = false;
+    }
+
+    // --- 曲线：Stopping / Dash / Land Enter 绑定；Exit 或打断时解绑 ---
+
     public void BindCurve(MechaMotionCurve curve)
     {
         boundCurve = curve;
@@ -40,12 +50,7 @@ public class MechaThruster
         boundCurve = null;
     }
 
-    // Idle 进场：水平立刻归零（保留竖直），避免 Stop 保险/曲线尾速留下微滑。
-    public void ClearHorizontalVelocity()
-    {
-        WriteHorizontalVelocity(Vector3.zero);
-        hasContinuousHorizontal = false;
-    }
+    // --- 每物理步：先垂直，再水平（曲线优先于连续候选）---
 
     public void PhysicsUpdate()
     {
@@ -54,7 +59,7 @@ public class MechaThruster
             grounding.ApplyFloatForce();
         }
 
-        // 曲线优先于连续候选：一次性动作期间走跑输入已被状态挡住或打断。
+        // 一次性动作期间走跑输入已被状态挡住或打断。
         if (boundCurve != null && boundCurve.TrySample(body.rotation, out MechaHorizontalSample sample))
         {
             if (!Mathf.Approximately(sample.DeltaYaw, 0f))
@@ -62,7 +67,7 @@ public class MechaThruster
                 body.MoveRotation(body.rotation * Quaternion.Euler(0f, sample.DeltaYaw, 0f));
             }
 
-            WriteHorizontalVelocity(sample.VelocityXZ);
+            ApplyHorizontalVelocity(sample.VelocityXZ);
             hasContinuousHorizontal = false;
             return;
         }
@@ -72,12 +77,13 @@ public class MechaThruster
             return;
         }
 
-        WriteHorizontalVelocity(continuousHorizontalVelocity);
+        ApplyHorizontalVelocity(continuousHorizontalVelocity);
         hasContinuousHorizontal = false;
     }
 
-    // 只改 XZ，保留竖直分量（贴地吸附 / 重力由垂直分支写）。
-    private void WriteHorizontalVelocity(Vector3 velocityXZ)
+    // 真正写入刚体水平速度：只改 XZ，保留竖直（贴地/重力由垂直分支写）。
+    // 与 SetContinuous… 对称：Set = 提议候选，Apply = 落笔。
+    private void ApplyHorizontalVelocity(Vector3 velocityXZ)
     {
         Vector3 velocity = body.linearVelocity;
         velocity.x = velocityXZ.x;

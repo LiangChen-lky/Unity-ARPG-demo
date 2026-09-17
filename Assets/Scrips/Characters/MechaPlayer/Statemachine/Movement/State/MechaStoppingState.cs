@@ -63,12 +63,6 @@ public class MechaStoppingState : MechaMovementState
         }
     }
 
-    public override void PhysicsUpdate()
-    {
-        // 无输入时基类 Move 不提交连续候选；水平由绑定曲线经 Thruster 写入。
-        base.PhysicsUpdate();
-    }
-
     private void OnStoppingAnimationEnded()
     {
         stateMachine.ChangeState(stateMachine.IdlingState);

@@ -120,12 +120,12 @@ public class MechaThruster
         }
     }
 
-    // 重力每步积分；Ascend/Descend 把 vy 推向终端速度。
+    // Ascend/Descend 只推向目标 vy，不叠重力（与 Fall 的 Gravity 解耦，避免加大下落拖垮升力）。
+    // None 兜底仍积分重力，正常应由 Flight→Fall 切走。
     private void ApplyFlightControl(VerticalIntent vertical)
     {
         float dt = Time.fixedDeltaTime;
         Vector3 velocity = body.linearVelocity;
-        velocity.y += verticalData.Gravity * dt;
 
         if (vertical == VerticalIntent.Ascend)
         {
@@ -140,6 +140,10 @@ public class MechaThruster
                 velocity.y,
                 -verticalData.DescendSpeed,
                 verticalData.VerticalAcceleration * dt);
+        }
+        else
+        {
+            velocity.y += verticalData.Gravity * dt;
         }
 
         body.linearVelocity = velocity;

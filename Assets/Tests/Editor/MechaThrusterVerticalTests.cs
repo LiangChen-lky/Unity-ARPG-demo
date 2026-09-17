@@ -43,9 +43,24 @@ public class MechaThrusterVerticalTests
         body.linearVelocity = Vector3.zero;
         thruster.PhysicsUpdate(MechaVerticalPolicy.FlightControl, VerticalIntent.Ascend);
 
-        // 一步：重力 + 朝 AscendSpeed 的 MoveTowards，结果应明显大于 0。
+        // 一步：朝 AscendSpeed 的 MoveTowards，结果应明显大于 0（不叠重力）。
         Assert.That(body.linearVelocity.y, Is.GreaterThan(0f));
         Assert.That(body.linearVelocity.y, Is.LessThanOrEqualTo(verticalData.AscendSpeed + 0.001f));
+    }
+
+    // 飞行升力与 Fall 重力解耦：|Gravity| 再大，Ascend 仍能把 vy 往上推。
+    [Test]
+    public void FlightControlAscendIgnoresLargeGravity()
+    {
+        typeof(MechaVerticalData).GetProperty(nameof(MechaVerticalData.Gravity))
+            .SetValue(verticalData, -80f);
+
+        body.linearVelocity = Vector3.zero;
+        float before = body.linearVelocity.y;
+        thruster.PhysicsUpdate(MechaVerticalPolicy.FlightControl, VerticalIntent.Ascend);
+
+        Assert.That(body.linearVelocity.y, Is.GreaterThan(before));
+        Assert.That(body.linearVelocity.y, Is.GreaterThan(0f));
     }
 
     [Test]

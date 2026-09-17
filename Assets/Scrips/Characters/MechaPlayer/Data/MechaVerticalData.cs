@@ -8,21 +8,21 @@ using UnityEngine;
 [Serializable]
 public class MechaVerticalData
 {
-    [field: Header("重力与缓降")]
-    [field: Tooltip("Thruster 施加的等效重力加速度（负值向下）。PhysX useGravity 保持关闭。")]
+    [field: Header("重力与缓降（仅 Fall / Ballistic）")]
+    [field: Tooltip("Fall 时 Thruster 施加的等效重力（负值向下）。不影响 Flight 的 Ascend/Descend。PhysX useGravity 保持关闭。")]
     [field: SerializeField]
     public float Gravity { get; private set; } = -9.81f;
 
-    [field: Tooltip("Fall 时竖直速度下限幅度（更负会被钳住），对应设计缓降约 −4 m/s。")]
+    [field: Tooltip("Fall 终端下落速度幅度（更负会被钳住）。下落手感主要调这个，不是 Gravity。")]
     [field: SerializeField]
-    public float GlideSpeed { get; private set; } = 4f;
+    public float GlideSpeed { get; private set; } = 12f;
 
-    [field: Header("升 / 降")]
-    [field: Tooltip("Ascend 时目标上升速度（正值）。")]
+    [field: Header("升 / 降（仅 Flight / FlightControl）")]
+    [field: Tooltip("Ascend 时目标上升速度（正值）。不与 Gravity 叠算。")]
     [field: SerializeField]
     public float AscendSpeed { get; private set; } = 8f;
 
-    [field: Tooltip("Descend 时目标下压速度幅度（正值，写入时取负）。")]
+    [field: Tooltip("Descend 时目标下压速度幅度（正值，写入时取负）。不与 Gravity 叠算。")]
     [field: SerializeField]
     public float DescendSpeed { get; private set; } = 10f;
 

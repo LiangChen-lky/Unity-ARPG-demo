@@ -7,7 +7,7 @@ public enum MechaVerticalPolicy
     // 贴地吸附（Idle / Locomotion / Stopping）。
     GroundFloat = 0,
 
-    // 空中可控：重力 + Ascend/Descend 推力（Flight）。
+    // 空中可控：Ascend/Descend 直接推向目标 vy（Flight；不叠 Gravity）。
     FlightControl = 1,
 
     // 自由落体 + 缓降钳速（Fall）。

@@ -29,7 +29,7 @@ MonoBehaviour:
     groundReachForce: 25
   <VerticalData>k__BackingField:
     <Gravity>k__BackingField: -9.81
-    <GlideSpeed>k__BackingField: 4
+    <GlideSpeed>k__BackingField: 12
     <AscendSpeed>k__BackingField: 8
     <DescendSpeed>k__BackingField: 10
     <VerticalAcceleration>k__BackingField: 40

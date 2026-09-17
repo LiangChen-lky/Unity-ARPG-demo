@@ -14,7 +14,7 @@ public class MechaSO : ScriptableObject
     // 贴地/浮空参数：由推力器（经 MechaGrounding）消费；默认尺寸与 StepHeight 也在这里调。
     [field: SerializeField] public MechaGroundingData GroundingData { get; private set; } = new MechaGroundingData();
 
-    // 地面 Idle/Walk/Run 循环：由 MechaLocomotionPresenter 建 LinearMixer，不进状态机。
+    // 地面 Idle/Walk/Run 循环与停步：由各移动状态 Play；停步槽为 AnimationMotionData。
     [field: SerializeField] public MechaLocomotionAnimData LocomotionAnimData { get; private set; } = new MechaLocomotionAnimData();
 
 #if UNITY_EDITOR

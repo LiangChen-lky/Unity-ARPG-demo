@@ -26,8 +26,11 @@ public class MechaPlayer : MonoBehaviour
     // 暴露给调试 HUD 与后续表现层读取当前状态名；移动规则的唯一入口仍是状态机自身。
     public MechaMovementStateMachine MovementStateMachine { get; private set; }
 
-    // 垂直速度的唯一所有者：贴地吸附由它写入，状态机只管水平分量（顺序见 FixedUpdate）。
+    // 速度的唯一所有者：垂直（贴地）与水平（连续候选 / 曲线）都由它写入。
     public MechaThruster Thruster { get; private set; }
+
+    // 一次性动作曲线采样器：Stop / 未来 Dash·Land 共用；不写刚体。
+    public MechaMotionCurve MotionCurve { get; private set; }
 
     private void Awake()
     {
@@ -42,7 +45,8 @@ public class MechaPlayer : MonoBehaviour
         // 先按 StepHeightPercentage 写回胶囊，再交给贴地工具——目标高度读的就是算完后的 center.y。
         CapsuleCollider capsule = GetComponent<CapsuleCollider>();
         MechaCapsuleSizing.Apply(capsule, Data.GroundingData);
-        Thruster = new MechaThruster(new MechaGrounding(capsule, Rigidbody, Data.GroundingData));
+        Thruster = new MechaThruster(Rigidbody, new MechaGrounding(capsule, Rigidbody, Data.GroundingData));
+        MotionCurve = new MechaMotionCurve();
 
         MovementStateMachine = new MechaMovementStateMachine(this);
     }
@@ -78,10 +82,9 @@ public class MechaPlayer : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // 先推力器后状态机：竖直分量归推力器独占、水平分量归状态机，两者互不覆盖；
-        // 固定这个顺序只是为了让「本帧谁碰了垂直速度」一目了然。
-        Thruster.PhysicsUpdate();
+        // 先状态机提交水平候选（与转向），再推力器合成写入——唯一写入者必须在最后落笔。
         MovementStateMachine.PhysicsUpdate();
+        Thruster.PhysicsUpdate();
     }
 
     private void ResolveDependencies()

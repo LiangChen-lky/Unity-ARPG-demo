@@ -1,28 +1,87 @@
+using UnityEngine;
+
 /// <summary>
-/// 推力器：垂直速度的唯一所有者（设计 D0 把重力 / 推力 / 阻力都算成它的参数）。
-/// M0 只实现「贴地吸附」这一支；不贴地时什么都不做——组合根这时仍关着 PhysX 重力，
-/// 真实重力、升力与缓降是 M2 的内容，现在补上会和那个决定互相打架。
+/// 推力器：速度的唯一写入者（设计 B）。
+/// 垂直：M0 只有贴地吸附；不贴地分支留给 M2。
+/// 水平：连续候选或绑定的 MechaMotionCurve 采样；曲线优先。
 /// </summary>
 public class MechaThruster
 {
+    private readonly Rigidbody body;
     private readonly MechaGrounding grounding;
 
-    // 供 HUD 与后续表现层查询本物理步的贴地结果；写入者仍然只有推力器。
+    private bool hasContinuousHorizontal;
+    private Vector3 continuousHorizontalVelocity;
+    private MechaMotionCurve boundCurve;
+
     public bool IsGrounded => grounding.IsGrounded;
 
-    public MechaThruster(MechaGrounding grounding)
+    public MechaThruster(Rigidbody body, MechaGrounding grounding)
     {
+        this.body = body;
         this.grounding = grounding;
     }
 
-    // 每物理步先探测、再按分支写竖直速度。由组合根排在状态机之前调用：
-    // 竖直分量归它、水平分量归状态机，两者写入互不覆盖。
+    public void SetContinuousHorizontalVelocity(Vector3 velocityXZ)
+    {
+        velocityXZ.y = 0f;
+        continuousHorizontalVelocity = velocityXZ;
+        hasContinuousHorizontal = true;
+    }
+
+    // Stopping / Dash / Land Enter 时绑定；Exit 或打断时 Unbind。
+    public void BindCurve(MechaMotionCurve curve)
+    {
+        boundCurve = curve;
+    }
+
+    public void UnbindCurve()
+    {
+        boundCurve = null;
+    }
+
+    // Idle 进场：水平立刻归零（保留竖直），避免 Stop 保险/曲线尾速留下微滑。
+    public void ClearHorizontalVelocity()
+    {
+        WriteHorizontalVelocity(Vector3.zero);
+        hasContinuousHorizontal = false;
+    }
+
     public void PhysicsUpdate()
     {
-        // 贴地这一支由接地工具把竖直速度写回目标高度；不贴地的分支留给 M2。
         if (grounding.Probe())
         {
             grounding.ApplyFloatForce();
         }
+
+        // 曲线优先于连续候选：一次性动作期间走跑输入已被状态挡住或打断。
+        if (boundCurve != null && boundCurve.TrySample(body.rotation, out MechaHorizontalSample sample))
+        {
+            if (!Mathf.Approximately(sample.DeltaYaw, 0f))
+            {
+                body.MoveRotation(body.rotation * Quaternion.Euler(0f, sample.DeltaYaw, 0f));
+            }
+
+            WriteHorizontalVelocity(sample.VelocityXZ);
+            hasContinuousHorizontal = false;
+            return;
+        }
+
+        if (!hasContinuousHorizontal)
+        {
+            return;
+        }
+
+        WriteHorizontalVelocity(continuousHorizontalVelocity);
+        hasContinuousHorizontal = false;
+    }
+
+    // 只改 XZ，保留竖直分量（贴地吸附 / 重力由垂直分支写）。
+    private void WriteHorizontalVelocity(Vector3 velocityXZ)
+    {
+        Vector3 velocity = body.linearVelocity;
+        velocity.x = velocityXZ.x;
+        velocity.z = velocityXZ.z;
+        body.linearVelocity = velocity;
     }
 }

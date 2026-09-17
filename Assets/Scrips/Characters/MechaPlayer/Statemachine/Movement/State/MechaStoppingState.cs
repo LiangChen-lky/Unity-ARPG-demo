@@ -2,52 +2,79 @@ using Animancer;
 using UnityEngine;
 
 /// <summary>
-/// 收油门：按当前水平速度成比例施加反向力把速度收掉，停稳后回待机。
-/// 同样只作用于水平方向，下落中的机娘不会被这个状态刹住。
-/// Enter 时按速度选 Walk/Run 停步片离散 Play（无 MotionDriver，位移仍归刚体减速）。
+/// 收油门：播停步片并用烘焙曲线驱动水平位移（经 MechaMotionCurve → Thruster）。
+/// 结束只听 Animancer OnEnd；进 Idle 时由 Thruster 清水平速，不再用速度阈值提前离场。
 /// </summary>
 public class MechaStoppingState : MechaMovementState
 {
+    private AnimancerState stoppingAnimationState;
+
     public MechaStoppingState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
     public override void Enter()
     {
         base.Enter();
-        PlayAnimation(GetStopAnimationForCurrentSpeed());
+
+        AnimationMotionData motionData = GetStopMotionForCurrentSpeed();
+        stoppingAnimationState = PlayAnimation(motionData);
+
+        // 锁定入场水平方向；几乎静止时退回机头前向，避免 Begin 对零方向抛异常。
+        Vector3 direction = GetHorizontalVelocity();
+        if (direction.sqrMagnitude <= Mathf.Epsilon)
+        {
+            direction = stateMachine.Player.Rigidbody.rotation * Vector3.forward;
+            direction.y = 0f;
+        }
+
+        MechaMotionCurve curve = stateMachine.Player.MotionCurve;
+        curve.Begin(motionData, direction);
+        stateMachine.Player.Thruster.BindCurve(curve);
+
+        stoppingAnimationState.Events(this).OnEnd = OnStoppingAnimationEnded;
+    }
+
+    public override void Exit()
+    {
+        if (stoppingAnimationState != null)
+        {
+            // 中途有输入离场时清掉 OnEnd，避免迟到回调再切 Idle。
+            stoppingAnimationState.Events(this).OnEnd = null;
+        }
+
+        stateMachine.Player.Thruster.UnbindCurve();
+        stateMachine.Player.MotionCurve.Stop();
+        stoppingAnimationState = null;
+        base.Exit();
     }
 
     public override void Update()
     {
         base.Update();
 
-        // 收油过程中重新给输入就直接回到移动，不必先停稳。
         if (HasMovementInput())
         {
             stateMachine.ChangeState(stateMachine.LocomotionState);
             return;
         }
 
-        float stopSpeed = stateMachine.Player.Data.HorizontalData.StopSpeedThreshold;
-        if (GetHorizontalVelocity().sqrMagnitude <= stopSpeed * stopSpeed)
+        if (stoppingAnimationState != null)
         {
-            stateMachine.ChangeState(stateMachine.IdlingState);
+            stateMachine.Player.MotionCurve.SetNormalizedTime(stoppingAnimationState.NormalizedTime);
         }
     }
 
     public override void PhysicsUpdate()
     {
-        // 基类此时已是空操作（无输入，Move/Rotate 各自早退），保留调用是为了不切断基类的物理职责。
+        // 无输入时基类 Move 不提交连续候选；水平由绑定曲线经 Thruster 写入。
         base.PhysicsUpdate();
-
-        // 比例衰减：乘 fixedDeltaTime 让减速速度与物理步长无关。
-        Vector3 horizontalVelocity = GetHorizontalVelocity();
-        stateMachine.Player.Rigidbody.AddForce(
-            -horizontalVelocity * stateMachine.Player.Data.HorizontalData.Deceleration * Time.fixedDeltaTime,
-            ForceMode.VelocityChange);
     }
 
-    // 停步片只在本状态消费：超过走/跑中点用跑停，否则走停。
-    private ClipTransition GetStopAnimationForCurrentSpeed()
+    private void OnStoppingAnimationEnded()
+    {
+        stateMachine.ChangeState(stateMachine.IdlingState);
+    }
+
+    private AnimationMotionData GetStopMotionForCurrentSpeed()
     {
         float speed = GetHorizontalVelocity().magnitude;
         float walk = stateMachine.Player.Data.HorizontalData.WalkSpeed;
@@ -55,7 +82,7 @@ public class MechaStoppingState : MechaMovementState
         float midpoint = (walk + run) * 0.5f;
 
         return speed >= midpoint
-            ? LocomotionAnimData.RunStopAnimation
-            : LocomotionAnimData.WalkStopAnimation;
+            ? LocomotionAnimData.RunStopMotion
+            : LocomotionAnimData.WalkStopMotion;
     }
 }

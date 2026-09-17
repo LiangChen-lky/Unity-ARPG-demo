@@ -7,8 +7,8 @@ using UnityEngine;
 /// 与 ARPG 的 PlayerMovementState 的关键差别是没有「无输入就整体早退」的公共门：
 /// 水平推动由输入决定，垂直方向完全不归它管，两者互不牵连，
 /// 否则收油门时机娘会连同重力一起被冻在空中。
-/// 注意：垂直方向的唯一写入者是推力器（M0 只有贴地吸附那一支）；不贴地的分支留给 M2 的真实重力 + 升力/缓降，
-/// 所以组合根这一步仍关着 useGravity、机体不会自行落体，这里也既不该、也没有写任何垂直分量。
+/// 注意：速度的唯一写入者是推力器（垂直 M0=贴地吸附；水平由本基类提交连续候选）。
+/// 不贴地的垂直分支留给 M2；组合根仍关 useGravity。
 /// </summary>
 public class MechaMovementState : IState
 {
@@ -52,7 +52,7 @@ public class MechaMovementState : IState
         stateMachine.ReusableData.Intent = stateMachine.IntentReader.Read();
     }
 
-    // 只负责水平位移：垂直分量不参与，下落与上升不受移动输入影响。
+    // 只提交水平目标速度：真正写入归推力器，避免与贴地浮空力抢写 linearVelocity。
     private void Move()
     {
         if (!HasMovementInput())
@@ -61,12 +61,9 @@ public class MechaMovementState : IState
         }
 
         Vector3 movementDirection = GetMovementDirection();
-        Vector3 currentHorizontalVelocity = GetHorizontalVelocity();
         float speed = GetMovementSpeed();
 
-        stateMachine.Player.Rigidbody.AddForce(
-            movementDirection * speed - currentHorizontalVelocity,
-            ForceMode.VelocityChange);
+        stateMachine.Player.Thruster.SetContinuousHorizontalVelocity(movementDirection * speed);
     }
 
     // 朝向分两步：有输入时刷新目标角，之后无条件推进阻尼。
@@ -195,7 +192,7 @@ public class MechaMovementState : IState
     }
 
     // 位移归刚体；状态各自 Play 循环或停步片，不再走 LinearMixer。
-    protected void PlayAnimation(ClipTransition transition)
+    protected AnimancerState PlayAnimation(ClipTransition transition)
     {
         if (transition == null || transition.Clip == null)
         {
@@ -203,7 +200,19 @@ public class MechaMovementState : IState
                 nameof(MechaMovementState) + " 要播的 " + nameof(ClipTransition) + " 未指定 Clip。");
         }
 
-        stateMachine.Player.Animancer.Play(transition);
+        return stateMachine.Player.Animancer.Play(transition);
+    }
+
+    // 停步等带烘焙位移的动作：Clip 与曲线同属一份 AnimationMotionData。
+    protected AnimancerState PlayAnimation(AnimationMotionData motionData)
+    {
+        if (motionData == null)
+        {
+            throw new InvalidOperationException(
+                nameof(MechaMovementState) + " 要播的 " + nameof(AnimationMotionData) + " 为空。");
+        }
+
+        return PlayAnimation(motionData.Animation);
     }
 
     #endregion

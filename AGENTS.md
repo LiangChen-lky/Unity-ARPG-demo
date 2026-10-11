@@ -309,7 +309,7 @@ Assets/
 |   |   |-- Combat/                     # HitContract, HitReceiverBase, spawner
 |   |   |-- Enemy/
 |   |   |-- MechaPlayer/                # target stack (final form)
-|   |   |   |-- Data/                   # Mecha*Data, ScriptableObject/MechaSO
+|   |   |   |-- Data/                   # Mecha*Data, States/, ScriptableObject/MechaSO
 |   |   |   |-- MechaPlayer.cs
 |   |   |   |-- StateMachine/Movement/  # State/, State/Grounded, State/Aerial
 |   |   |   `-- Utilities/              # Input, Motion, Velocity, Colliders, Debug

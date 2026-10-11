@@ -1,0 +1,301 @@
+# 机娘 P1：点火 / Sprint / 落地 Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+>
+> **状态：grill 已确认（2026-09-17），待授权开工。** 未授权不改代码、不 commit。
+>
+> 承接：P0 高度轴闭环（`VerticalPolicy` + Flight + Fall）。  
+> 设计基准：`2026-09-17-mecha-ground-air-loop.md` §0 + 本文件 grill 决议；一次性曲线契约见 `2026-09-16-mecha-oneshot-motion-curve-design.md`（**Land 退出该契约**）。
+
+**Goal:** 沙盒可走通「油门点火 → Dash → Sprint/DashStop →（空中）Fall」与「下落高度分 Light/Hard Land」；垂直门控 `DashGate` 落地；真烘焙与飞行碰撞体不做。
+
+**Architecture:** Dash/Sprint 族**不**挂 `MechaGroundedState`。脉冲与停步走 `MechaMotionCurve` + Thruster；Sprint 为连续水平 + `DashGate`。落地两态无位移：清速 +（Hard）硬直。油门边沿由状态比较「上一帧 `ThrottleHeld`」消费，不放进 `MechaIntent`。
+
+**Tech Stack:** MechaPlayer / Thruster / MechaMotionCurve / AnimationMotionData（手写占位）/ Animancer（可选）/ EditMode 护栏。
+
+---
+
+## 0. grill 决议（不可在实施中静默改写）
+
+| # | 项 | 结论 |
+|---|---|---|
+| 1 | 里程碑切分 | **P1a** = Dash 族 + Sprint 族 + `DashGate`；**P1b** = LightLand / HardLand；飞行碰撞体 = **可选 backlog**，不进必验收 |
+| 2 | 原地油门 | Idle 无 Move 也可 Dash；水平朝向 = **机头 forward** |
+| 3 | Fall→Dash | **允许** |
+| 4 | Sprint 垂直 | 复用 **`DashGate`**（不新建 SprintCruise） |
+| 5 | 曲线载荷 | P1 **手写占位** `AnimationMotionData`；真烘焙 → P2 |
+| 6 | 高速碰撞体 | 方案曾选加大胶囊，但 **P1 不做**；需要时另开 |
+| 7 | 碰撞切换（若日后做） | Dash/Sprint 四态进高速体（仅备忘） |
+| 8 | 软硬判据 | **下落高度**（对齐 ARPG）：Fall Enter 记 Y，触地 `enterY - nowY` |
+| 9 | Dash 脉冲打断 | **不可打断**（再边沿 / Move / Space 都不切态） |
+| 10 | Sprint 水平 | `HorizontalData.BoostSpeed`；Move=0 时沿机头维持 BoostSpeed；Reader **不**产出 `SpeedTier.Boost` |
+| 11 | 占位结束信号 | 归一化时间按 `BakedDuration` 推进（有 clip 可跟 Animancer；无 clip 用 timer） |
+| 12 | 落地形态 | **LightLand + HardLand** 两态；均 **无位移**、**不走** `MechaMotionCurve` |
+| 13 | Hard 硬直 | 锁 **Move**；**吞 Ascend**；**仅 Throttle 边沿 → Dash** 可打断；结束 → Idle |
+| 14 | Light | 清速；有 Move → Locomotion；可 Ascend→Flight；时长 `LightLandDuration` |
+| 15 | DashGate 行为 | 进态清一次垂速；重力项=0；仅 Ascend 给升力；未按 Space → 高度保持；四态贴地也不切 GroundFloat |
+
+### 0.1 转移表（P1 增量）
+
+```text
+Idle / Locomotion / Flight / Sprint / Fall
+  + 油门边沿（上升沿）     → Dash
+
+Dash 结束
+  + ThrottleHeld           → Sprint
+  + !ThrottleHeld          → DashStop
+
+Sprint + 松油门            → SprintStop
+
+DashStop / SprintStop 结束
+  + 空中                   → Fall
+  + 贴地                   → Idle（无水平）/ Locomotion（有水平）
+  （不进贴地 Stopping）
+
+Fall + 触地
+  + fallDistance < 阈      → LightLand
+  + fallDistance ≥ 阈      → HardLand
+
+LightLand
+  + Move                   → Locomotion
+  + Ascend                 → Flight
+  + 时长/OnEnd 且无 Move   → Idle
+
+HardLand
+  + 油门边沿               → Dash          （唯一打断）
+  + 时长/OnEnd             → Idle
+  （Move 无效；Ascend 无效）
+```
+
+### 0.2 验收句
+
+**P1a：**  
+> 允许源（含 Fall/Idle）油门边沿 → Dash（不可打断）→ 仍按住进 Sprint（`BoostSpeed`，零输入沿机头）/ 已松进 DashStop → 空中收束可 Fall；贴地松油门 → SprintStop。全程 `DashGate`。动画可缺。Console 无错。
+
+**P1b：**  
+> Fall 触地按 `fallDistance`（Enter 记 Y）与 `HardFallDistance`：低于 → LightLand（清速、可移动取消、可 Flight）；不低于 → HardLand（清速、锁 Move、吞 Ascend；仅 Dash 可打断）。两态无位移曲线。
+
+**不做：** 飞行碰撞体、Rolling、真烘焙、冷却、配平、RunStart、改 Fixed Timestep。
+
+---
+
+## 1. 文件地图
+
+| 文件 | 动作 | 职责 |
+|---|---|---|
+| `Utilities/Physics/MechaThruster.cs` | 改 | 实装 `DashGate`；进 Dash 族时由状态调一次清垂速 API（或 Thruster 方法） |
+| `Data/MechaHorizontalData.cs` | 改 | 新增 `BoostSpeed` |
+| `Data/MechaVerticalData.cs` | 改 | `HardFallDistance`、`LightLandDuration`、`HardLandDuration`；可选 DashGate 升力复用既有 Ascend 参数 |
+| `Data/MechaReusableData.cs` | 改 | `WasThrottleHeld`（边沿）；`FallEnterHeight`（Fall Enter 写入） |
+| `Data/MechaDashData.cs`（新建）或嵌进 SO | 新建 | 占位 `AnimationMotionData` 引用：Dash / DashStop / SprintStop |
+| `Data/ScriptableObject/MechaSO.cs` | 改 | 挂 Dash 数据（若独立类） |
+| `Mecha.asset` | 改 | 填 BoostSpeed、落地质、占位曲线引用 |
+| `ScriptableObjects/.../Mecha/*Motion*.asset` | 新建 | 手写 SpeedCurve + BakedDuration（可无 Animation clip） |
+| `Statemachine/.../MechaMovementState.cs` | 改 | 油门边沿辅助；可选「抑制 Move」钩子供 HardLand |
+| `Statemachine/.../MechaMovementStateMachine.cs` | 改 | 注册 6 态 |
+| `Statemachine/.../State/Maneuver/MechaDashState.cs` | 新建 | 脉冲 + DashGate；不可打断 |
+| `.../MechaDashStopState.cs` | 新建 | 停步曲线 |
+| `.../MechaSprintState.cs` | 新建 | 连续 Boost + DashGate |
+| `.../MechaSprintStopState.cs` | 新建 | 停步曲线 |
+| `Statemachine/.../State/Grounded/Landing/MechaLightLandingState.cs` | 新建 | 无曲线 |
+| `.../MechaHardLandingState.cs` | 新建 | 硬直 |
+| `Statemachine/.../State/Aerial/MechaFallingState.cs` | 改 | 记高度；触地分 Light/Hard；可 Dash |
+| `.../Grounded/MechaIdlingState.cs` 等 | 改 | 油门边沿 → Dash |
+| `.../Aerial/MechaFlightState.cs` | 改 | 油门边沿 → Dash |
+| `Utilities/Debug/MechaDebugHud.cs` | 改 | 显示状态 / Policy / fallDistance 候选 |
+| `Assets/Tests/Editor/MechaThrusterVerticalTests.cs` | 改 | DashGate 护栏 |
+| （可选）`MechaFallLandingTests.cs` | 新建 | 纯高度阈值函数测，若抽出静态判定 |
+
+目录约定：Dash/Sprint 放 `State/Maneuver/`（地空共用，不挂 Grounded）；Landing 放 `State/Grounded/Landing/`。
+
+---
+
+## 2. P1a 行为契约（实施时对照）
+
+1. **边沿**  
+   - `HandleInput` 读 Intent 后：`edge = Intent.ThrottleHeld && !WasThrottleHeld`；帧末 `WasThrottleHeld = Intent.ThrottleHeld`。  
+   - 仅在允许源状态的 `Update` 开头消费 edge → `ChangeState(Dash)`。  
+   - Dash 内**不**消费 edge（忽略连按）。
+
+2. **Dash**  
+   - Enter：`VerticalPolicy = DashGate`；清垂速；`MotionCurve.Begin(dashMotion, dir)`；`Thruster.BindCurve`；dir = 有水平速则用水平速方向，否则机头 forward。  
+   - Update：只推进归一化时间；**禁止**切 Flight/Fall/Locomotion。  
+   - 结束（t≥1 或 OnEnd）：`ThrottleHeld` ? Sprint : DashStop。
+
+3. **Sprint**  
+   - Enter：`DashGate`；UnbindCurve。  
+   - Physics：有 Move → 转向 + `BoostSpeed * moveDir`；无 Move → `BoostSpeed * forward`。  
+   - 松油门 → SprintStop。  
+   - 油门边沿：已在 Sprint 且仍按住时无边沿；若实现「再点按刷新」——**P1 不做**（与不可打断一致）。
+
+4. **DashStop / SprintStop**  
+   - 同 Stopping 契约：Begin 占位曲线、BindCurve、推进时间；**有 Move 不取消**（P1 与 Dash 脉冲一致，避免窗口被取消毁掉；若手感需要取消 → P2）。  
+   - 结束：`IsGrounded` ? (Move ? Locomotion : Idle) : Fall。
+
+5. **DashGate（Thruster）**  
+   ```text
+   进态清垂速一次（状态 Enter 调 Thruster.ClearVerticalVelocity() 或 SetVerticalVelocity(0)）
+   每步：
+     Ascend → MoveTowards(vy, AscendSpeed, accel*dt)   // 复用 VerticalData
+     否则   → vy = 0                                   // 高度保持，不积分 Gravity
+     Descend 忽略
+   ```
+
+---
+
+## 3. P1b 行为契约
+
+1. **Fall Enter**：`ReusableData.FallEnterHeight = transform.position.y`。  
+2. **触地**：`fallDistance = FallEnterHeight - position.y`。  
+   - `< HardFallDistance` → LightLand  
+   - `≥ HardFallDistance` → HardLand  
+3. **LightLand**：`GroundFloat`；`ClearHorizontalVelocity` + `SetVerticalVelocity(0)`；Move→Locomotion；Ascend→Flight；timer/`LightLandDuration` 或 OnEnd → Idle。  
+4. **HardLand**：`GroundFloat`；清速；**基类 Move/Rotate 早退**（或本态不调 Move）；忽略 Ascend；Throttle 边沿 → Dash；timer/`HardLandDuration` 或 OnEnd → Idle。  
+5. **不** BindCurve。
+
+初值建议（可调）：`HardFallDistance = 3`（对齐 Player.asset）、`LightLandDuration = 0.15`、`HardLandDuration = 0.45`、`BoostSpeed = 28`。
+
+---
+
+## 4. 实施任务
+
+### Task 1: DashGate + 数据字段
+
+**Files:**
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/Physics/MechaThruster.cs`
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Data/MechaHorizontalData.cs`
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Data/MechaVerticalData.cs`
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Data/MechaReusableData.cs`
+- Modify: `Assets/Tests/Editor/MechaThrusterVerticalTests.cs`
+- Modify: `Assets/ScriptableObjects/Characters/Mecha/Mecha.asset`（填初值）
+
+- [x] **Step 1: 扩展 Vertical 测试（先红）**
+
+覆盖：`DashGate` + Ascend → vy 上升；`DashGate` + None → 重力不拉低（vy 保持 0）；误用已删除。
+
+- [x] **Step 2: 实装 `DashGate` 分支**；去掉 P0 的「属 P1 抛异常」。
+
+- [x] **Step 3: 数据字段**  
+  - `BoostSpeed`  
+  - `HardFallDistance` / `LightLandDuration` / `HardLandDuration`  
+  - `WasThrottleHeld` / `FallEnterHeight`
+
+- [x] **Step 4: EditMode 垂直测试全绿**；`refresh_unity` 后跑 `MechaThrusterVerticalTests`。
+
+- [ ] **Step 5: 用户授权后再 commit**（中文 message，例：「机娘：实装 DashGate 与 P1 数据字段」）。
+
+---
+
+### Task 2: 占位 AnimationMotionData 资产
+
+**Files:**
+- Create: `Assets/ScriptableObjects/Characters/Mecha/Motion/MechaDashMotion.asset`（名可调）
+- Create: 同目录 `MechaDashStopMotion.asset`、`MechaSprintStopMotion.asset`
+- Create: `Assets/Scrips/Characters/MechaPlayer/Data/MechaDashData.cs`（三个引用）
+- Modify: `MechaSO.cs` + `Mecha.asset`
+
+- [ ] **Step 1: 手写三条资产**  
+  - `BakedDuration` 建议：Dash ≈ 0.25–0.35 s；Stop ≈ 0.2–0.3 s  
+  - `SpeedCurve`：Dash 先冲高再回落；Stop 从当前语义峰值收到 0  
+  - `Animation` 可空；状态用 timer 推进 `normalizedTime += dt / BakedDuration`
+
+- [ ] **Step 2: `MechaDashData` 挂到 SO**；缺引用时 **抛异常**（勿静默）。
+
+- [ ] **Step 3: 授权后 commit。**
+
+---
+
+### Task 3: 油门边沿 + Maneuver 四态（P1a 核心）
+
+**Files:**
+- Modify: `MechaMovementState.cs`（`TryConsumeThrottleEdge()`、可选 `IsMovementLocked`）
+- Create: `State/Maneuver/MechaDashState.cs`
+- Create: `State/Maneuver/MechaDashStopState.cs`
+- Create: `State/Maneuver/MechaSprintState.cs`
+- Create: `State/Maneuver/MechaSprintStopState.cs`
+- Modify: `MechaMovementStateMachine.cs`
+- Modify: Idle / Locomotion / Flight / Falling（边沿 → Dash）
+- Modify: `MechaDebugHud.cs`
+
+- [ ] **Step 1: 基类边沿 API**
+
+```csharp
+// 伪代码：在 ReadIntent 之后由子类调用
+protected bool TryConsumeThrottleEdge()
+{
+    MechaIntent intent = stateMachine.ReusableData.Intent;
+    bool edge = intent.ThrottleHeld && !stateMachine.ReusableData.WasThrottleHeld;
+    stateMachine.ReusableData.WasThrottleHeld = intent.ThrottleHeld;
+    return edge;
+}
+```
+
+注意：若基类每帧都写 `WasThrottleHeld`，子类就吃不到边沿——**只在调用 `TryConsumeThrottleEdge` 的路径更新**，或基类 `HandleInput` 末尾统一更新、边沿用「本帧 Intent vs 更新前快照」。推荐：**HandleInput 开头快照旧值，读 Intent，暴露 `ThrottleEdge`，末尾写回 Was**。
+
+- [ ] **Step 2: 实现四态**（契约见 §2）；Dash/Sprint Enter 设 `DashGate` 并清垂速。
+
+- [ ] **Step 3: 允许源接线**；Stopping **不**接 Dash（避免停步中点按；需要则 P2）。
+
+- [ ] **Step 4: 编译 0 error；用户 Play 按 P1a 验收句。**
+
+- [ ] **Step 5: 授权后 commit。**
+
+---
+
+### Task 4: LightLand / HardLand（P1b）
+
+**Files:**
+- Create: `State/Grounded/Landing/MechaLightLandingState.cs`
+- Create: `State/Grounded/Landing/MechaHardLandingState.cs`
+- Modify: `MechaFallingState.cs`
+- Modify: `MechaMovementStateMachine.cs`
+
+- [ ] **Step 1: Fall Enter 记 `FallEnterHeight`**。
+
+- [ ] **Step 2: 触地分支改 Light/Hard**（替换 P0 直接 Idle/Locomotion）。
+
+- [ ] **Step 3: Light / Hard 态**（契约 §3）；Hard 仅 Dash 打断。
+
+- [ ] **Step 4: 用户 Play 按 P1b 验收句**（高台落下 vs 小跳）。
+
+- [ ] **Step 5: 授权后 commit。**
+
+---
+
+### Task 5: 收尾（文档与护栏）
+
+- [ ] **Step 1: 更新 `2026-09-17-mecha-ground-air-loop.md` §4 为「已拆 P1 计划」链接（若尚未更新）。**
+- [ ] **Step 2: HUD 确认 Policy/状态名可读。**
+- [ ] **Step 3: EditMode：既有 Mecha* 测试回归 + DashGate。**
+- [ ] **Step 4: 不把飞行碰撞体做进本里程碑。**
+
+---
+
+## 5. 风险与非目标
+
+| 风险 | 处理 |
+|---|---|
+| 占位曲线手感差 | 验收不考核数值；P2 换真烘焙 |
+| DashGate 贴地微悬停 | 已知；P1 接受 |
+| Hard 仅 Dash 取消偏强 | 已拍板；不改为 Space |
+| 高速穿模 | 碰撞体 backlog；测 Sprint 时选开阔地形 |
+| Stopping 与 DashStop 两套停 | 有意分家（贴地走跑停 vs 点火后停） |
+
+**非目标：** RunStart、配平、相机、战斗、Dodge、改 ARPG Player、改 Fixed Timestep。
+
+---
+
+## 6. 自检（对照 grill）
+
+| 决议 | 对应任务 |
+|---|---|
+| P1a/P1b 切分 | Task 3 / Task 4 |
+| Fall→Dash、原地 forward | Task 3 |
+| DashGate + BoostSpeed | Task 1 + 3 |
+| 占位曲线 | Task 2 |
+| 高度落地 + Light/Hard | Task 4 |
+| Land 无曲线 | Task 4 |
+| Hard 仅 Dash 打断 | Task 4 |
+| 碰撞体不做 | Task 5 / §0 |
+
+无 TBD 步骤；类型名与 §1 文件地图一致。

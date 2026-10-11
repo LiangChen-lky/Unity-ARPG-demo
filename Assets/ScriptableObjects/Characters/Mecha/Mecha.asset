@@ -16,6 +16,7 @@ MonoBehaviour:
     <WalkInputThreshold>k__BackingField: 0.5
     <WalkSpeed>k__BackingField: 2
     <RunSpeed>k__BackingField: 5
+    <BoostSpeed>k__BackingField: 28
     <TargetRotationReachTime>k__BackingField: 0.14
   <GroundingData>k__BackingField:
     groundLayer:
@@ -28,12 +29,15 @@ MonoBehaviour:
     stepHeightPercentage: 0.25
     groundReachForce: 25
   <VerticalData>k__BackingField:
-    <Gravity>k__BackingField: -9.81
+    <Gravity>k__BackingField: -17.6
     <GlideSpeed>k__BackingField: 12
     <AscendSpeed>k__BackingField: 8
     <DescendSpeed>k__BackingField: 10
     <VerticalAcceleration>k__BackingField: 40
     <TakeoffVerticalSpeed>k__BackingField: 5
+    <HardFallDistance>k__BackingField: 3
+    <LightLandDuration>k__BackingField: 0.15
+    <HardLandDuration>k__BackingField: 0.45
   <LocomotionAnimData>k__BackingField:
     <IdleAnimation>k__BackingField:
       _FadeDuration: 0.2

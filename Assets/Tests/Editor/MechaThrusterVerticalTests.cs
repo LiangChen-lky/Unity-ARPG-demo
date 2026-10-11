@@ -1,9 +1,8 @@
-using System;
 using NUnit.Framework;
 using UnityEngine;
 
 /// <summary>
-/// 钉住 Thruster 垂直政策：FlightControl 升力、Ballistic 缓降钳、DashGate 在 P0 抛异常。
+/// 钉住 Thruster 垂直政策：FlightControl 升力、Ballistic 缓降钳、DashGate 高度门。
 /// </summary>
 public class MechaThrusterVerticalTests
 {
@@ -72,11 +71,28 @@ public class MechaThrusterVerticalTests
         Assert.That(body.linearVelocity.y, Is.EqualTo(-verticalData.GlideSpeed).Within(0.001f));
     }
 
+    // DashGate + Ascend：复用 VerticalData 的升力斜坡，vy 应上升。
     [Test]
-    public void DashGateThrowsInP0()
+    public void DashGateAscendMovesVyTowardAscendSpeed()
     {
-        Assert.Throws<InvalidOperationException>(() =>
-            thruster.PhysicsUpdate(MechaVerticalPolicy.DashGate, VerticalIntent.None));
+        body.linearVelocity = Vector3.zero;
+        thruster.PhysicsUpdate(MechaVerticalPolicy.DashGate, VerticalIntent.Ascend);
+
+        Assert.That(body.linearVelocity.y, Is.GreaterThan(0f));
+        Assert.That(body.linearVelocity.y, Is.LessThanOrEqualTo(verticalData.AscendSpeed + 0.001f));
+    }
+
+    // DashGate + None：高度保持，不积分 Gravity，vy 锁 0。
+    [Test]
+    public void DashGateNoneHoldsAltitudeWithoutGravity()
+    {
+        typeof(MechaVerticalData).GetProperty(nameof(MechaVerticalData.Gravity))
+            .SetValue(verticalData, -80f);
+
+        body.linearVelocity = Vector3.zero;
+        thruster.PhysicsUpdate(MechaVerticalPolicy.DashGate, VerticalIntent.None);
+
+        Assert.That(body.linearVelocity.y, Is.EqualTo(0f).Within(0.001f));
     }
 
     [Test]

@@ -14,7 +14,7 @@ public class MechaSO : ScriptableObject
     // 贴地/浮空参数：由推力器（经 MechaGrounding）消费；默认尺寸与 StepHeight 也在这里调。
     [field: SerializeField] public MechaGroundingData GroundingData { get; private set; } = new MechaGroundingData();
 
-    // 离地垂直积分：Flight / Fall（及日后 DashGate）由 Thruster 按 VerticalPolicy 消费。
+    // 离地垂直积分：Flight / Fall / DashGate 由 Thruster 按 VerticalPolicy 消费。
     [field: SerializeField] public MechaVerticalData VerticalData { get; private set; } = new MechaVerticalData();
 
     // 地面 Idle/Walk/Run 循环与停步：由各移动状态 Play；停步槽为 AnimationMotionData。

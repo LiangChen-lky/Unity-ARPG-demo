@@ -26,4 +26,10 @@ public class MechaReusableData
     private float dampedTargetRotationVelocity;
 
     public ref float DampedTargetRotationVelocity => ref dampedTargetRotationVelocity;
+
+    // 上一帧是否按住油门：Sprint→DashStop / 落地打断等边沿判定用。
+    public bool WasThrottleHeld { get; set; }
+
+    // 切入 Fall 时的机体高度：落地时与当前高度差比较 HardFallDistance。
+    public float FallEnterHeight { get; set; }
 }

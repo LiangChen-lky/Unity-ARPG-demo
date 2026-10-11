@@ -13,6 +13,6 @@ public enum MechaVerticalPolicy
     // 自由落体 + 缓降钳速（Fall）。
     Ballistic = 2,
 
-    // Dash 门控：重力项关闭，仅 Ascend 时给升力（P1；P0 若误用则抛异常）。
+    // Dash 门控：重力项关闭，仅 Ascend 时给升力；未 Ascend 则 vy=0 保高度。
     DashGate = 3,
 }

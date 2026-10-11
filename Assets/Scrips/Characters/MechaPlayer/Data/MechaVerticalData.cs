@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// 机娘垂直高度轴参数（Flight / Fall / 日后 DashGate）。
+/// 机娘垂直高度轴参数（Flight / Fall / DashGate / Land）。
 /// 与 HorizontalData / GroundingData 并列挂在 MechaSO 上：贴地吸附仍归 Grounding，离地积分归本组。
 /// </summary>
 [Serializable]
@@ -17,7 +17,7 @@ public class MechaVerticalData
     [field: SerializeField]
     public float GlideSpeed { get; private set; } = 12f;
 
-    [field: Header("升 / 降（仅 Flight / FlightControl）")]
+    [field: Header("升 / 降（FlightControl；DashGate 仅 Ascend）")]
     [field: Tooltip("Ascend 时目标上升速度（正值）。不与 Gravity 叠算。")]
     [field: SerializeField]
     public float AscendSpeed { get; private set; } = 8f;
@@ -34,4 +34,17 @@ public class MechaVerticalData
     [field: Tooltip("从贴地切入 Flight 时赋予的最小向上速度，用于尽快离开地面效应射程。")]
     [field: SerializeField]
     public float TakeoffVerticalSpeed { get; private set; } = 5f;
+
+    [field: Header("落地分级（P1 Land）")]
+    // Fall 下落距离超过该阈值走 HardLand，否则 LightLand。
+    [field: SerializeField]
+    public float HardFallDistance { get; private set; } = 3f;
+
+    // LightLand 占位时长（秒）；无位移，仅锁输入窗口。
+    [field: SerializeField]
+    public float LightLandDuration { get; private set; } = 0.15f;
+
+    // HardLand 占位时长（秒）；仅 Dash 可打断。
+    [field: SerializeField]
+    public float HardLandDuration { get; private set; } = 0.45f;
 }

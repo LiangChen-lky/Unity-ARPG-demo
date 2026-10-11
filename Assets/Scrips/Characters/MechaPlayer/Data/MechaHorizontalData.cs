@@ -22,6 +22,10 @@ public class MechaHorizontalData
     [field: SerializeField]
     public float RunSpeed { get; private set; } = 5f;
 
+    // Sprint / Boost 档目标水平速度（P1 起由 Sprint 状态消费）。
+    [field: SerializeField]
+    public float BoostSpeed { get; private set; } = 28f;
+
     [field: Header("转向")]
     [field: Tooltip("转向到位所需时间，越小越跟手。阻尼按该时长收敛，不再是恒速转。")]
     [field: SerializeField]

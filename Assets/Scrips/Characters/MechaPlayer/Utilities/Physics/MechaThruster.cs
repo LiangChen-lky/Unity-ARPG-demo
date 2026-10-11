@@ -3,7 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 推力器：速度的唯一写入者。
-/// 垂直：按 MechaVerticalPolicy 分支（贴地吸附 / 飞行控制 / 弹道缓降；DashGate 属 P1）。
+/// 垂直：按 MechaVerticalPolicy 分支（贴地吸附 / 飞行控制 / 弹道缓降 / DashGate 高度门）。
 /// 水平：连续候选或绑定的 MechaMotionCurve 采样；曲线优先。
 /// </summary>
 public class MechaThruster
@@ -111,13 +111,35 @@ public class MechaThruster
                 break;
 
             case MechaVerticalPolicy.DashGate:
-                throw new InvalidOperationException(
-                    nameof(MechaThruster) + " 的 " + nameof(MechaVerticalPolicy.DashGate) + " 属 P1，P0 不应设置。");
+                ApplyDashGate(vertical);
+                break;
 
             default:
                 throw new InvalidOperationException(
                     nameof(MechaThruster) + " 未处理政策 " + policy + "。");
         }
+    }
+
+    // Dash 高度门：Ascend 复用升力斜坡；否则锁 vy=0 保高度（不积分 Gravity，Descend 忽略）。
+    // 进态清垂速由状态 Enter 调 SetVerticalVelocity(0)，本方法只管每步政策。
+    private void ApplyDashGate(VerticalIntent vertical)
+    {
+        float dt = Time.fixedDeltaTime;
+        Vector3 velocity = body.linearVelocity;
+
+        if (vertical == VerticalIntent.Ascend)
+        {
+            velocity.y = Mathf.MoveTowards(
+                velocity.y,
+                verticalData.AscendSpeed,
+                verticalData.VerticalAcceleration * dt);
+        }
+        else
+        {
+            velocity.y = 0f;
+        }
+
+        body.linearVelocity = velocity;
     }
 
     // Ascend/Descend 只推向目标 vy，不叠重力（与 Fall 的 Gravity 解耦，避免加大下落拖垮升力）。

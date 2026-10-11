@@ -166,14 +166,15 @@ Locomotion 水平归零         → Stopping → Idle
 
 ---
 
-## 4. P1 预告（验收级，无逐步文件清单）
+## 4. P1（已拆文件级计划）
 
-- Dash：油门边沿；来源 Idle/Locomotion/Flight/Sprint；Policy=`DashGate`；曲线复用 `MechaMotionCurve`。  
-- Dash 结束：油门仍按 → Sprint；否则 DashStop。  
-- Sprint / SprintStop：地空都能；停步与贴地 Stopping 分家。  
-- DashStop/SprintStop 结束在空中 → Fall。  
-- Land：高速触地。  
-- 飞行碰撞体与 Sprint/高速同批。  
+详见 **`2026-09-17-mecha-p1-dash-sprint-land.md`**（grill 2026-09-17 已确认）。
+
+摘要：
+
+- **P1a：** Dash / DashStop / Sprint / SprintStop + `DashGate` + `BoostSpeed` + 占位曲线；来源含 Fall/Idle；脉冲不可打断。  
+- **P1b：** 按下落高度（Fall Enter 记 Y）分 **LightLand / HardLand**（无位移）；Hard 锁 Move、吞 Ascend、**仅 Dash 可打断**。  
+- **不做：** 飞行碰撞体（可选 backlog）、Rolling、真烘焙、冷却、配平。  
 
 ---
 

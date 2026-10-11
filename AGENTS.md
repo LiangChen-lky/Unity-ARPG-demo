@@ -60,8 +60,11 @@ construction, Unity lifecycle forwarding. No movement rules live there.
 
 - `Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs` disables PhysX gravity
   (`useGravity = false`); vertical motion is owned by the thruster.
-- Movement HFSM: `MechaMovementState` is the root state (read intent, solve
-  direction, damp rotation, submit a horizontal candidate).
+- Movement HFSM: `MechaMovementState` is the root state. Each physics step it
+  runs exactly one of two mutually exclusive segments: the **curve segment**
+  (while `MechaMotionCurve.IsActive`, so a one-shot action drives displacement
+  and yaw) or the **input segment** (damping toward the input direction plus a
+  tier-speed candidate).
   `MechaGroundedState` adds the ground-only states (Idle / Locomotion /
   Stopping) and owns `Ascend -> Flight` plus "probe lost -> Fall". Flight and
   Fall are aerial states and do **not** inherit `MechaGroundedState`; Dash and

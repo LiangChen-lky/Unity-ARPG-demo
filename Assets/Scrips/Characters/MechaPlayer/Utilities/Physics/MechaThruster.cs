@@ -4,7 +4,8 @@ using UnityEngine;
 /// <summary>
 /// 推力器：每物理步速度合成与写入的唯一编排点。状态只提交，不直接写速度。
 /// 垂直：按 MechaVerticalPolicy 分支（贴地吸附 / 飞行控制 / 弹道缓降 / DashGate 高度门），其中贴地吸附委托 MechaGrounding 落笔。
-/// 水平：状态每步提交一个候选（曲线采样在状态层完成）；本步没提交就保留惯性。
+/// 水平：不区分来源——曲线段的速度由 MechaMovementState 采样后经 SetHorizontalVelocity 提交，
+/// 输入段提交的是档位速度；本步没提交就保留惯性（空中段需要）。
 /// </summary>
 public class MechaThruster
 {
@@ -25,8 +26,7 @@ public class MechaThruster
         this.verticalData = verticalData ?? throw new ArgumentNullException(nameof(verticalData));
     }
 
-    // --- 水平：状态每步提交一个候选，本物理步 PhysicsUpdate 再落笔 ---
-    // 曲线与连续两路不再在这里区分：谁提交就写谁，每步只有一个来源，因而没有优先级规则要维护。
+    // --- 水平：状态每步提交一个值，本物理步 PhysicsUpdate 再落笔 ---
 
     public void SetHorizontalVelocity(Vector3 velocityXZ)
     {

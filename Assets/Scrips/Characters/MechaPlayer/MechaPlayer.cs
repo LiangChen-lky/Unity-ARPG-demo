@@ -83,7 +83,8 @@ public class MechaPlayer : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // 先状态机提交水平候选（与转向），再推力器按政策写垂直并合成水平——每步只在最后合成一次。
+        // 本步顺序：状态机走曲线段或输入段，提交本步水平与朝向；推力器再按政策写垂直、最后落笔水平。
+        // 每步只在最后合成一次，所以推力器必须排在状态机之后。
         MovementStateMachine.PhysicsUpdate();
         Thruster.PhysicsUpdate(
             MovementStateMachine.ReusableData.VerticalPolicy,

@@ -5,13 +5,13 @@ using UnityEngine;
 
 public class MechaMotionCurveTests
 {
-    private ComboConfig motionOwner;
+    private MotionDataTestHost motionOwner;
     private MechaMotionCurve curve;
 
     [SetUp]
     public void SetUp()
     {
-        motionOwner = ScriptableObject.CreateInstance<ComboConfig>();
+        motionOwner = ScriptableObject.CreateInstance<MotionDataTestHost>();
         curve = new MechaMotionCurve();
     }
 

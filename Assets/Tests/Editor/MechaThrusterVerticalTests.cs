@@ -44,17 +44,15 @@ public class MechaThrusterVerticalTests
     }
 
     [Test]
-    public void FlightControlAscendIgnoresLargeGravity()
+    public void FlightControlAscendFollowsAccelerationWithoutGravity()
     {
-        typeof(MechaVerticalData).GetProperty(nameof(MechaVerticalData.Gravity))
-            .SetValue(verticalData, -80f);
-
         body.linearVelocity = Vector3.zero;
-        float before = body.linearVelocity.y;
         thruster.PhysicsUpdate(MechaVerticalPolicy.FlightControl, VerticalIntent.Ascend);
 
-        Assert.That(body.linearVelocity.y, Is.GreaterThan(before));
-        Assert.That(body.linearVelocity.y, Is.GreaterThan(0f));
+        // 单步结果必须正好是加速度增量；Ascend 分支若错误地叠加重力，这里会差出 Gravity * dt。
+        Assert.That(
+            body.linearVelocity.y,
+            Is.EqualTo(verticalData.VerticalAcceleration * Time.fixedDeltaTime).Within(0.001f));
     }
 
     [Test]
@@ -79,9 +77,6 @@ public class MechaThrusterVerticalTests
     [Test]
     public void DashGateNoneHoldsAltitudeWithoutGravity()
     {
-        typeof(MechaVerticalData).GetProperty(nameof(MechaVerticalData.Gravity))
-            .SetValue(verticalData, -80f);
-
         body.linearVelocity = Vector3.zero;
         thruster.PhysicsUpdate(MechaVerticalPolicy.DashGate, VerticalIntent.None);
 

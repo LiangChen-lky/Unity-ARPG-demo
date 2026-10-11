@@ -104,7 +104,11 @@ thruster writes last, in `MechaPlayer.FixedUpdate`, after
 `MovementStateMachine.PhysicsUpdate()`.
 
 **Grounding.** `MechaGrounding.CheckGround()` is the single grounding
-decision: the thruster calls it once per physics step, and `ApplyFloatForce`
+decision: the thruster calls it once per physics step, plus once from the
+`MechaGrounding` constructor. The constructor probe means an instance that has
+never probed cannot exist: `IsGrounded` is a plain `bool` whose default
+`false` already means "airborne", so "not probed yet" would otherwise be
+silently read as airborne by the state readers in `Update`. `ApplyFloatForce`
 only consumes that result instead of re-deciding. It deliberately does not
 compare the body against the float height — a body that has settled below the
 target would then be judged airborne, the float branch would never run again,

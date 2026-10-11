@@ -29,6 +29,9 @@ public class MechaGrounding
         this.capsule = capsule;
         this.body = body;
         this.data = data;
+
+        // 构造时先探一次地面，IsGrounded 从诞生起就有确定值。
+        CheckGround();
     }
 
     // 向下探测地面，返回本步是否贴地。

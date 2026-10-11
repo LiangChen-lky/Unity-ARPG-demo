@@ -4,12 +4,17 @@ This file provides guidance to coding agents working in this repository.
 
 ## Project Overview
 
-This is a Unity Action RPG demo built with Unity 6.5.3f1 (6000.5.3f1). The player uses a
-hierarchical finite state machine (HFSM) for movement and combat state
-orchestration.
+This is a Unity 6.5.3f1 (6000.5.3f1) action RPG demo in which the character is a
+mecha that fights on the ground and in the air.
 
-`CLAUDE.md` holds the same guidance in more detail; keep both in sync when the
-architecture changes.
+**`MechaPlayer` is the target character stack and the final form.** New character
+work goes there. The older `Player` stack (humanoid ARPG movement + combo combat)
+is legacy: it is still live in `SampleScene`, and several of its subsystems are
+shared infrastructure the mecha depends on, but it receives no new features. See
+"Character Stacks" below.
+
+`AGENTS.md` is the tracked source of truth for architecture. `/CLAUDE.md` is
+git-ignored and local-only; do not rely on it as a second copy to keep in sync.
 
 Note: the scripts folder is `Assets/Scrips` (no 't'). This spelling is
 intentional and used throughout the project.
@@ -19,17 +24,86 @@ surrounding comment language when editing.
 
 ## Architecture
 
+### Character Stacks
+
+| Stack | Root | Live in | Status |
+|---|---|---|---|
+| Mecha (final) | `Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs` | `Assets/Scenes/MechaSandbox.unity` | Target; all new character work |
+| ARPG humanoid (legacy) | `Assets/Scrips/Characters/Player/Player.cs` | `Assets/Scenes/SampleScene.unity`, `Assets/Prefabs/Player.prefab` | Kept working, no new features |
+
+The mecha depends on infrastructure that still lives under `Characters/Player/`,
+so that directory is shared character infrastructure plus the legacy player, not a
+mecha-owned module:
+
+- `Player/Utilities/Input/PlayerInput.cs` — the single input owner. It exposes
+  both the `Player` and `Mecha` action maps from one `PlayerInputAction`
+  instance; do not create a second input owner.
+- `Player/Data/Animation/AnimationMotionData.cs` and
+  `Player/Editor/AnimationMotionBaker/` — the baked motion payload and the bake
+  pipeline, shared by both stacks.
+- `Characters/Combat/`, `Targeting/`, `Weapons/`, `Characters/Enemy/` — combat,
+  targeting and enemies. Currently wired to the legacy stack only.
+
 ### State Machine
 
-- `Assets/Scrips/StateMachine/StateMachine.cs` contains the shared state
-  machine implementation.
-- `PlayerMovementStateMachine` owns all concrete player movement and combat
-  states.
-- Concrete states follow the `Player[StateName]State` naming convention.
+- `Assets/Scrips/StateMachine/StateMachine.cs` contains the shared state machine
+  implementation, used by both stacks.
+- `MechaMovementStateMachine` and `PlayerMovementStateMachine` own their concrete
+  states; neither reimplements transitions.
+- Concrete states follow the `[Character][StateName]State` naming convention
+  (`MechaFlightState`, `PlayerAttackState`).
 
-### Player Composition
+### Mecha Character
 
-- `Assets/Scrips/Characters/Player/Player.cs` is the player composition root.
+`MechaPlayer` is a thin composition root: component lookup, state machine
+construction, Unity lifecycle forwarding. No movement rules live there.
+
+- `Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs` disables PhysX gravity
+  (`useGravity = false`); vertical motion is owned by the thruster.
+- Movement HFSM: `MechaMovementState` is the root state (read intent, solve
+  direction, damp rotation, submit a horizontal candidate).
+  `MechaGroundedState` adds the ground-only states (Idle / Locomotion /
+  Stopping) and owns `Ascend -> Flight` plus "probe lost -> Fall". Flight and
+  Fall are aerial states and do **not** inherit `MechaGroundedState`; Dash and
+  Sprint are ground-and-air and must not either.
+- `MechaReusableData` survives state changes. Rotation-damping state must live
+  there, never in a field of a state — swapping states would reset the damping
+  and visibly stutter.
+
+**Input intent.** `MechaInputReader` (`Utilities/Input/`) is the only code that
+touches `MechaActions`, and the only code that knows the device. It translates
+input into an immutable `MechaIntent` (`Move`, `Tier`, `ThrottleHeld`,
+`Vertical`); states switch on the result and never on the device.
+
+- `MechaIntent` carries levels, never edges. Input is sampled once per dynamic
+  frame and consumed by 0..N physics steps, so a "just pressed this frame" flag
+  would be dropped or double-consumed. Consumers that need an edge compare the
+  level against the previous frame themselves.
+- `SpeedTier` / `VerticalIntent` are enums so impossible combinations (ascend and
+  descend together) cannot be expressed; the conflict rule exists in exactly one
+  place (`MechaInputReader.ResolveVertical`).
+- The walk/run tier is decided once in the reader. Movement states must not
+  re-compare speed thresholds.
+
+**Vertical policy.** States set a `MechaVerticalPolicy` (`GroundFloat`,
+`FlightControl`, `Ballistic`, `DashGate`) on `MechaReusableData`;
+`MechaThruster.PhysicsUpdate` is the only place that turns a policy into
+vertical velocity. States must not write `linearVelocity.y` themselves.
+
+**Single velocity writer.** `MechaThruster` owns `Rigidbody.linearVelocity`.
+States only *submit* a horizontal candidate (`SetContinuousHorizontalVelocity`)
+or bind a curve; the thruster writes last, in `MechaPlayer.FixedUpdate`, after
+`MovementStateMachine.PhysicsUpdate()`.
+
+**Motion curves.** `MechaMotionCurve` (`Utilities/Motion/`) samples a baked
+`AnimationMotionData` into a `MechaHorizontalSample` and never touches the
+Rigidbody. Its two `Begin` overloads mirror the legacy `MotionDriver`, but the
+split between sampling and writing is deliberate — do not merge the two classes
+without deciding whether the mecha keeps its single-writer rule.
+
+### Legacy Player Composition
+
+- `Assets/Scrips/Characters/Player/Player.cs` is the legacy composition root.
 - The Player GameObject owns the single `PlayerInput` instance.
 - `Player` exposes the configured weapon through `IWeaponController`; weapon
   implementations do not subscribe to input independently.
@@ -37,6 +111,11 @@ surrounding comment language when editing.
   `Assets/ScriptableObjects/Characters/Player/`.
 
 ### Combat
+
+Combat is wired to the legacy stack only: `CombatExecutor` is constructed by
+`PlayerMovementStateMachine`. The mecha has no weapon, hit receiver, or lock-on
+integration yet. When it gets one, extract the shared parts instead of copying
+the `Player` wiring.
 
 - `PlayerAttackState` orchestrates combo timing, animation transitions, and
   state changes only.
@@ -61,11 +140,11 @@ surrounding comment language when editing.
 
 ### Animation Motion
 
-Horizontal movement for stop and attack animations is baked from Root Motion
-offline and replayed at runtime. The only interface between the editor and
-runtime halves is the serialized `AnimationMotionData`.
+Horizontal movement for stop, attack and one-shot mecha actions is baked from
+Root Motion offline and replayed at runtime. The only interface between the
+editor and runtime halves is the serialized `AnimationMotionData`.
 
-- `Data/Animation/AnimationMotionData.cs` is the serialized payload
+- `Player/Data/Animation/AnimationMotionData.cs` is the serialized payload
   (`SpeedCurve`, `RotationCurve`, `BakedDuration`), read-only at runtime.
 - `Player/Editor/AnimationMotionBaker/` is the bake pipeline: scanner →
   sampler → validator → writer, driven by `AnimationMotionBakerWindow`
@@ -77,23 +156,33 @@ runtime halves is the serialized `AnimationMotionData`.
   `Begin(data)` follows the current forward each physics step and replays
   `RotationCurve` as incremental yaw (rotation + velocity single write).
   `Stop()` intentionally does not zero velocity.
+- `MechaPlayer/Utilities/Motion/MechaMotionCurve.cs` is the mecha twin: same
+  sampling contract, but the Rigidbody write goes to `MechaThruster`.
 - Runtime code must not author `AnimationMotionData`, and bake code must not
   touch scene or runtime objects.
 
-### Work In Progress
+### Mecha Work In Progress
 
-The branch is mid-migration from force-based deceleration to baked motion
-curves. Superseded code is commented out behind
-`TODO：MotionDriver PlayMode 验证通过后…` markers, and `PlayerStopData`'s
-`*DecelerationForce` properties are `[Obsolete]` but still serialized. Do not
-delete these as an incidental cleanup — the serialized values in `Player.asset`
-must be cleared first, after PlayMode validation.
+- P0 (ground <-> air loop: `VerticalPolicy`, Flight, Fall) is implemented and
+  awaiting PlayMode sign-off. P1 (Dash / Sprint / `DashGate` / Light and Hard
+  landing) is planned in
+  `docs/superpowers/plans/2026-09-17-mecha-p1-dash-sprint-land.md`.
+- `MechaPlayer/Editor/` does not exist yet. Editor-only code is currently
+  inlined behind `#if UNITY_EDITOR` into runtime files (`MechaSO.OnValidate`,
+  `MechaCapsuleSizing.ApplyToPlayersUsing`); move it under `MechaPlayer/Editor/`
+  once that folder exists.
+- Aerial states play no animation yet, and the P1 Dash / Sprint stop actions use
+  hand-written placeholder `AnimationMotionData` until real baking lands.
+- The legacy player deceleration-to-baked-curve migration is finished: no `TODO`
+  markers and no `[Obsolete]` members remain.
 
 ### Data
 
-- Animation data: `Assets/Scrips/Characters/Player/Data/Animation/`
-- State data: `Assets/Scrips/Characters/Player/Data/States/`
-- Layer data: `Assets/Scrips/Characters/Player/Data/Layers/`
+- Mecha parameter assets: `Assets/ScriptableObjects/Characters/Mecha/`. `MechaSO`
+  holds nested `[Serializable]` groups (`HorizontalData`, `GroundingData`,
+  `VerticalData`, `LocomotionAnimData`); `Mecha.asset` carries the live values.
+- Legacy player data: `Assets/Scrips/Characters/Player/Data/` (`Animation/`,
+  `States/`, `Layers/`, `Colliders/`).
 - Combo assets: `Assets/ScriptableObjects/Characters/Player/CombatSO/`
 
 ## Development
@@ -101,7 +190,8 @@ must be cleared first, after PlayMode validation.
 ### Unity Editor
 
 - Use Unity 6.5.3f1 (6000.5.3f1).
-- Primary scene: `Assets/Scenes/SampleScene.unity`
+- Scenes: `Assets/Scenes/MechaSandbox.unity` for mecha work;
+  `Assets/Scenes/SampleScene.unity` for the legacy stack.
 - Default target platform: Windows.
 
 ### Build Check
@@ -122,7 +212,12 @@ Runner in EditMode:
   boundary, single input owner, scene serialization cleanup, and removal of
   obsolete infrastructure.
 - `AnimationMotionDataTests.cs`, `AnimationMotionBakerTests.cs`, and
-  `MotionDriverTests.cs` cover the motion bake pipeline and runtime driver.
+  `MotionDriverTests.cs` cover the motion bake pipeline and the legacy runtime
+  driver.
+- Mecha coverage: `MechaMotionCurveTests.cs`, `MechaThrusterHorizontalTests.cs`,
+  `MechaThrusterVerticalTests.cs`, `MechaCapsuleSizingTests.cs`. These are pure
+  computation tests — there is no architectural guardrail for the mecha stack
+  yet (single velocity writer, state transition table).
 - `Unity6MigrationBehaviorTests.cs` and `ForwardPlusToonShaderTests.cs` cover
   the Unity 6 migration (`Unity6Migration` category).
 
@@ -138,16 +233,18 @@ combat, input, motion, or scene structure.
 
 ### Input
 
-- Input actions are under `Assets/InputActions/`.
+- Input actions are under `Assets/InputActions/`. One asset holds two maps:
+  `Player` (legacy stack) and `Mecha` (`Movement`, `WalkToggle`, `Throttle`,
+  `Ascend`, `Descend`).
 - Regenerate the C# class from Unity after changing an `.inputactions` asset.
 - Input actions must be enabled and disabled in matching lifecycle methods.
 
 ## Conventions
 
-- Data classes follow the `Player[Feature]Data` naming convention.
+- Data classes follow the `[Character][Feature]Data` naming convention.
   - State/config containers held long-term take the `...Data` suffix, whether
-    serialized (`PlayerRotationData`) or a plain runtime container
-    (`PlayerReusableData`).
+    serialized (`MechaVerticalData`, `PlayerRotationData`) or a plain runtime
+    container (`MechaReusableData`).
   - Immutable values passed across a layer boundary (one-shot, read-only, never
     serialized) are named after their content, without the suffix. The existing
     precedent is `HitContext` (`Characters/Combat/HitContract.cs`); `MechaIntent`
@@ -164,19 +261,25 @@ combat, input, motion, or scene structure.
 ```text
 Assets/
 |-- Animations/
-|-- InputActions/
+|-- InputActions/                       # one asset, Player + Mecha maps
+|-- Prefabs/Characters/Players/
 |-- Scenes/
 |-- Scrips/
 |   |-- Characters/
 |   |   |-- Combat/                     # HitContract, HitReceiverBase, spawner
 |   |   |-- Enemy/
-|   |   `-- Player/
+|   |   |-- MechaPlayer/                # target stack (final form)
+|   |   |   |-- Data/                   # Mecha*Data, ScriptableObject/MechaSO
+|   |   |   |-- MechaPlayer.cs
+|   |   |   |-- Statemachine/Movement/  # State/, State/Grounded, State/Aerial
+|   |   |   `-- Utilities/              # Input, Motion, Physics, Debug
+|   |   `-- Player/                     # legacy stack + shared character infra
 |   |       |-- AttackSystem/           # CombatExecutor
-|   |       |-- Data/
+|   |       |-- Data/                   # Player*Data, Animation/AnimationMotionData
 |   |       |-- Editor/                 # AnimationMotionBaker pipeline
 |   |       |-- Player.cs
 |   |       |-- Statemachine/Movement/
-|   |       `-- Utilities/              # Input, Cameras, Colliders, Motion
+|   |       `-- Utilities/              # Input (PlayerInput), Cameras, Colliders, Motion
 |   |-- StateMachine/
 |   `-- Weapons/
 |-- ScriptableObjects/

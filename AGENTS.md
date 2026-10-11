@@ -245,9 +245,13 @@ Runner in EditMode:
   `MotionDriverTests.cs` cover the motion bake pipeline and the legacy runtime
   driver.
 - Mecha coverage: `MechaMotionCurveTests.cs`, `MechaThrusterHorizontalTests.cs`,
-  `MechaThrusterVerticalTests.cs`, `MechaCapsuleSizingTests.cs`. These are pure
-  computation tests — there is no architectural guardrail for the mecha stack
-  yet (single velocity composition point, state transition table).
+  `MechaThrusterVerticalTests.cs`, `MechaCapsuleSizingTests.cs` are pure
+  computation tests.
+- `MechaArchitectureTests.cs` guards the mecha authority split by scanning the
+  mecha scripts: only `MechaThruster` / `MechaGrounding` assign `linearVelocity`,
+  only `MechaMovementState` calls `MoveRotation` or samples the motion curve,
+  and `AddForce` is absent. The state transition table is deliberately not
+  covered yet — it is expected to churn until P1 lands.
 - `Unity6MigrationBehaviorTests.cs` and `ForwardPlusToonShaderTests.cs` cover
   the Unity 6 migration (`Unity6Migration` category).
 

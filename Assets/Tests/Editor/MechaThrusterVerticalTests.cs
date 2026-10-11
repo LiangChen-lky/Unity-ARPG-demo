@@ -1,9 +1,6 @@
 using NUnit.Framework;
 using UnityEngine;
 
-/// <summary>
-/// 钉住 Thruster 垂直政策：FlightControl 升力、Ballistic 缓降钳、DashGate 高度门。
-/// </summary>
 public class MechaThrusterVerticalTests
 {
     private GameObject go;
@@ -42,12 +39,10 @@ public class MechaThrusterVerticalTests
         body.linearVelocity = Vector3.zero;
         thruster.PhysicsUpdate(MechaVerticalPolicy.FlightControl, VerticalIntent.Ascend);
 
-        // 一步：朝 AscendSpeed 的 MoveTowards，结果应明显大于 0（不叠重力）。
         Assert.That(body.linearVelocity.y, Is.GreaterThan(0f));
         Assert.That(body.linearVelocity.y, Is.LessThanOrEqualTo(verticalData.AscendSpeed + 0.001f));
     }
 
-    // 飞行升力与 Fall 重力解耦：|Gravity| 再大，Ascend 仍能把 vy 往上推。
     [Test]
     public void FlightControlAscendIgnoresLargeGravity()
     {
@@ -71,7 +66,6 @@ public class MechaThrusterVerticalTests
         Assert.That(body.linearVelocity.y, Is.EqualTo(-verticalData.GlideSpeed).Within(0.001f));
     }
 
-    // DashGate + Ascend：复用 VerticalData 的升力斜坡，vy 应上升。
     [Test]
     public void DashGateAscendMovesVyTowardAscendSpeed()
     {
@@ -82,7 +76,6 @@ public class MechaThrusterVerticalTests
         Assert.That(body.linearVelocity.y, Is.LessThanOrEqualTo(verticalData.AscendSpeed + 0.001f));
     }
 
-    // DashGate + None：高度保持，不积分 Gravity，vy 锁 0。
     [Test]
     public void DashGateNoneHoldsAltitudeWithoutGravity()
     {

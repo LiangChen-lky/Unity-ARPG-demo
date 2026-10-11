@@ -1,11 +1,6 @@
 using System;
 using UnityEngine;
 
-/// <summary>
-/// 机娘水平运动参数（设计 §3.2 的水平速度轴）。
-/// 由 MechaSO 持有：一个 SO 资产 + 按轴/机制分组的嵌套数据，与 PlayerSO 同款；
-/// 做成资产后才能在 Inspector 里实时拖参，不必改代码、不必重进 Play。
-/// </summary>
 [Serializable]
 public class MechaHorizontalData
 {
@@ -22,7 +17,6 @@ public class MechaHorizontalData
     [field: SerializeField]
     public float RunSpeed { get; private set; } = 5f;
 
-    // Sprint / Boost 档目标水平速度（P1 起由 Sprint 状态消费）。
     [field: SerializeField]
     public float BoostSpeed { get; private set; } = 28f;
 

@@ -1,12 +1,8 @@
 using NUnit.Framework;
 using UnityEngine;
 
-/// <summary>
-/// 钉住机娘 StepHeightPercentage 与 ARPG CapsuleColliderUtility 同构的尺寸公式。
-/// </summary>
 public class MechaCapsuleSizingTests
 {
-    // 一位小数默认全身尺寸（percent=0.25 → h=1.2 / center.y=1.0）。
     private const float DefaultHeight = 1.6f;
     private const float DefaultYCenter = 0.8f;
     private const float DefaultRadius = 0.2f;

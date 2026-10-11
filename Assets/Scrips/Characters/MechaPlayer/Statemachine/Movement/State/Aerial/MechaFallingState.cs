@@ -1,6 +1,3 @@
-/// <summary>
-/// 空中下落：VerticalPolicy=Ballistic；Space → Flight；触地软着陆 → Idle/Locomotion。
-/// </summary>
 public class MechaFallingState : MechaMovementState
 {
     public MechaFallingState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }

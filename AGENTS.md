@@ -103,6 +103,13 @@ the `GroundFloat` policy. States only *submit* a horizontal candidate
 thruster writes last, in `MechaPlayer.FixedUpdate`, after
 `MovementStateMachine.PhysicsUpdate()`.
 
+**Grounding.** `MechaGrounding.CheckGround()` is the single grounding
+decision: the thruster calls it once per physics step, and `ApplyFloatForce`
+only consumes that result instead of re-deciding. It deliberately does not
+compare the body against the float height — a body that has settled below the
+target would then be judged airborne, the float branch would never run again,
+and the mecha would hover in place.
+
 **Single rotation writer.** `MechaMovementState` is the only caller of
 `Rigidbody.MoveRotation`: continuous movement damps toward a target yaw, and a
 curve-driven one-shot action applies the incremental yaw from the curve there.

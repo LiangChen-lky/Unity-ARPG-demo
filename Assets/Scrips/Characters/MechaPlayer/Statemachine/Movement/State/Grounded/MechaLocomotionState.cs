@@ -1,9 +1,6 @@
 using System;
 using Animancer;
 
-/// <summary>
-/// 地面移动：仅 Walk/Run；水平归零 → Stopping。
-/// </summary>
 public class MechaLocomotionState : MechaGroundedState
 {
     private SpeedTier playingTier;
@@ -24,7 +21,7 @@ public class MechaLocomotionState : MechaGroundedState
             return;
         }
 
-        // 走↔跑切档时换循环；同档不重 Play，避免每帧重置归一化时间。
+        // 只有换档才重播，避免重置归一化时间。
         if (stateMachine.ReusableData.Intent.Tier != playingTier)
         {
             PlayLocomotionLoopForCurrentTier();
@@ -37,7 +34,6 @@ public class MechaLocomotionState : MechaGroundedState
         PlayAnimation(GetLoopAnimation(playingTier));
     }
 
-    // 走/跑循环只在本状态消费，选片留在这里，不抬到基类。
     private ClipTransition GetLoopAnimation(SpeedTier tier)
     {
         switch (tier)

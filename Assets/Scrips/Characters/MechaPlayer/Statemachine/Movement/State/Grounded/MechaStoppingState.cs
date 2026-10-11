@@ -1,10 +1,6 @@
 using Animancer;
 using UnityEngine;
 
-/// <summary>
-/// 收油门：播停步片并用烘焙曲线驱动水平位移（基类每物理步采样，速度经 Thruster 落笔、偏航由基类自己写）。
-/// 结束只听 Animancer OnEnd；进 Idle 时由 Thruster 清水平速，不再用速度阈值提前离场。
-/// </summary>
 public class MechaStoppingState : MechaGroundedState
 {
     private AnimancerState stoppingAnimationState;
@@ -18,7 +14,7 @@ public class MechaStoppingState : MechaGroundedState
         AnimationMotionData motionData = GetStopMotionForCurrentSpeed();
         stoppingAnimationState = PlayAnimation(motionData);
 
-        // 锁定入场水平方向；几乎静止时退回机头前向，避免 Begin 对零方向抛异常。
+        // 锁定入场方向；几乎静止时退回机头前向。
         Vector3 direction = GetHorizontalVelocity();
         if (direction.sqrMagnitude <= Mathf.Epsilon)
         {
@@ -26,7 +22,6 @@ public class MechaStoppingState : MechaGroundedState
             direction.y = 0f;
         }
 
-        // 不需要再向推力器绑定：基类每物理步按 MotionCurve.IsActive 自行采样。
         stateMachine.Player.MotionCurve.Begin(motionData, direction);
 
         stoppingAnimationState.Events(this).OnEnd = OnStoppingAnimationEnded;
@@ -36,7 +31,7 @@ public class MechaStoppingState : MechaGroundedState
     {
         if (stoppingAnimationState != null)
         {
-            // 中途有输入离场时清掉 OnEnd，避免迟到回调再切 Idle。
+            // 清掉 OnEnd，避免迟到回调再切 Idle。
             stoppingAnimationState.Events(this).OnEnd = null;
         }
 

@@ -1,19 +1,9 @@
 using System;
 using UnityEngine;
 
-/// <summary>
-/// 机娘贴地与浮空参数（设计 §3.3 的贴地吸附分支）。
-/// 与 MechaHorizontalData 分开成组，是因为它属于垂直高度轴：贴地吸附与推力积分同源，
-/// 将来由推力器独占消费，而不是水平运动参数的一部分。
-/// 本组数据的消费者是推力器：它经由 MechaGrounding 读这些值来决定贴地与浮空；
-/// 默认胶囊尺寸 + StepHeightPercentage 由 MechaCapsuleSizing 在 OnValidate/Awake 写回 CapsuleCollider，
-/// 浮空目标高度不再单独序列化，而是读重算后的 capsule.center.y（与 ARPG Float 同构）。
-/// </summary>
 [Serializable]
 public class MechaGroundingData
 {
-    // 默认值取 Environment（layer 6）——与工程现有的地面层用法一致。
-    // 硬编码只是给「新建资产忘了配」兜底，真正生效的是资产里序列化的那一位。
     [Header("贴地探测")]
     [Tooltip("视为地面的层。探针只在这一层上找地面，避免打到机体自身与武器碰撞体。")]
     [SerializeField] private LayerMask groundLayer = 1 << 6;

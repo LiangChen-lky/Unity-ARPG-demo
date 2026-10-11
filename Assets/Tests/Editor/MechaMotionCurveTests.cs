@@ -3,9 +3,6 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>
-/// MechaMotionCurve 只采样不写刚体：钉住与 MotionDriver 同构的时间/方向/旋转增量语义。
-/// </summary>
 public class MechaMotionCurveTests
 {
     private ComboConfig motionOwner;
@@ -33,7 +30,6 @@ public class MechaMotionCurveTests
         Assert.That(curve.TrySample(Quaternion.identity, out _), Is.False);
     }
 
-    // IsActive 是「曲线驱动期间不让阻尼写朝向」的开关，是旋转权交接的依据，必须钉住。
     [Test]
     public void IsActiveIsTrueOnlyBetweenBeginAndStop()
     {
@@ -125,7 +121,6 @@ public class MechaMotionCurveTests
         Assert.That(curve.TrySample(Quaternion.identity, out MechaHorizontalSample first), Is.True);
         Assert.That(first.DeltaYaw, Is.EqualTo(45f).Within(0.001f));
 
-        // 重入后基线清零：再采满量应得 +90，而不是续跳 +45。
         curve.Begin(data);
         curve.SetNormalizedTime(1f);
         Assert.That(curve.TrySample(Quaternion.identity, out MechaHorizontalSample second), Is.True);

@@ -191,10 +191,6 @@ editor and runtime halves is the serialized `AnimationMotionData`.
   awaiting PlayMode sign-off. P1 (Dash / Sprint / `DashGate` / Light and Hard
   landing) is planned in
   `docs/superpowers/plans/2026-09-17-mecha-p1-dash-sprint-land.md`.
-- `MechaPlayer/Editor/` does not exist yet. Editor-only code is currently
-  inlined behind `#if UNITY_EDITOR` into runtime files (`MechaSO.OnValidate`,
-  `MechaCapsuleSizing.ApplyToPlayersUsing`); move it under `MechaPlayer/Editor/`
-  once that folder exists.
 - Aerial states play no animation yet, and the P1 Dash / Sprint stop actions use
   hand-written placeholder `AnimationMotionData` until real baking lands.
 - The legacy player deceleration-to-baked-curve migration is finished: no `TODO`
@@ -203,8 +199,14 @@ editor and runtime halves is the serialized `AnimationMotionData`.
 ### Data
 
 - Mecha parameter assets: `Assets/ScriptableObjects/Characters/Mecha/`. `MechaSO`
-  holds nested `[Serializable]` groups (`HorizontalData`, `GroundingData`,
-  `VerticalData`, `LocomotionAnimData`); `Mecha.asset` carries the live values.
+  holds `HorizontalData`, `VerticalData` and `LocomotionAnimData`; `Mecha.asset`
+  carries the live values.
+- Collision-shape parameters stay on the component, matching the legacy player:
+  `MechaPlayer.GroundingData` (probe layer/distance, float force, and the capsule
+  default height / centre / radius plus `StepHeightPercentage`) is serialized per
+  instance and drives the `CapsuleCollider` through `MechaCapsuleSizing`. Do not
+  move it back into `MechaSO`: a shared asset cannot reach the scene objects that
+  reference it, which is what forced the removed `ApplyToPlayersUsing` scene scan.
 - Legacy player data: `Assets/Scrips/Characters/Player/Data/` (`Animation/`,
   `States/`, `Layers/`, `Colliders/`).
 - Combo assets: `Assets/ScriptableObjects/Characters/Player/CombatSO/`

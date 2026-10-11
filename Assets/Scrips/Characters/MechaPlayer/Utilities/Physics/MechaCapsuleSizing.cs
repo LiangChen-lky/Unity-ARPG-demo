@@ -1,7 +1,4 @@
 using UnityEngine;
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
 
 public static class MechaCapsuleSizing
 {
@@ -50,34 +47,4 @@ public static class MechaCapsuleSizing
     {
         Apply(capsule, data.DefaultHeight, data.DefaultYCenter, data.DefaultRadius, data.StepHeightPercentage);
     }
-
-#if UNITY_EDITOR
-    public static void ApplyToPlayersUsing(MechaSO data)
-    {
-        if (data == null || data.GroundingData == null)
-        {
-            return;
-        }
-
-        MechaPlayer[] players = Object.FindObjectsByType<MechaPlayer>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-        for (int i = 0; i < players.Length; i++)
-        {
-            MechaPlayer player = players[i];
-            if (player.Data != data)
-            {
-                continue;
-            }
-
-            CapsuleCollider capsule = player.GetComponent<CapsuleCollider>();
-            if (capsule == null)
-            {
-                continue;
-            }
-
-            Apply(capsule, data.GroundingData);
-            EditorUtility.SetDirty(capsule);
-            EditorUtility.SetDirty(player);
-        }
-    }
-#endif
 }

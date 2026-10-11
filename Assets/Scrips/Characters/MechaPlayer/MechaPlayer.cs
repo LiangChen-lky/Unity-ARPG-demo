@@ -10,6 +10,9 @@ public class MechaPlayer : MonoBehaviour
     [field: Header("Data")]
     [field: SerializeField] public MechaSO Data { get; private set; }
 
+    [field: Header("Collision")]
+    [field: SerializeField] public MechaGroundingData GroundingData { get; private set; } = new MechaGroundingData();
+
     public Rigidbody Rigidbody { get; private set; }
     public PlayerInput Input { get; private set; }
     public Transform MainCameraTransform { get; private set; }
@@ -30,10 +33,10 @@ public class MechaPlayer : MonoBehaviour
 
         // 先按 StepHeightPercentage 写回胶囊，再交给贴地工具。
         CapsuleCollider capsule = GetComponent<CapsuleCollider>();
-        MechaCapsuleSizing.Apply(capsule, Data.GroundingData);
+        MechaCapsuleSizing.Apply(capsule, GroundingData);
         Thruster = new MechaThruster(
             Rigidbody,
-            new MechaGrounding(capsule, Rigidbody, Data.GroundingData),
+            new MechaGrounding(capsule, Rigidbody, GroundingData),
             Data.VerticalData);
         MotionCurve = new MechaMotionCurve();
 
@@ -42,17 +45,16 @@ public class MechaPlayer : MonoBehaviour
 
     private void OnValidate()
     {
-        if (Data == null)
-        {
-            Debug.LogError(nameof(MechaPlayer) + " 没有指定 MechaSO，参数无处可读。", this);
-            return;
-        }
-
         // 改 percent / 默认尺寸时立刻重算场景胶囊。
         CapsuleCollider capsule = GetComponent<CapsuleCollider>();
         if (capsule != null)
         {
-            MechaCapsuleSizing.Apply(capsule, Data.GroundingData);
+            MechaCapsuleSizing.Apply(capsule, GroundingData);
+        }
+
+        if (Data == null)
+        {
+            Debug.LogError(nameof(MechaPlayer) + " 没有指定 MechaSO，参数无处可读。", this);
         }
     }
 

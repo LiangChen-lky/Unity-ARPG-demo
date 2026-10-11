@@ -2,8 +2,8 @@ using System;
 using UnityEngine;
 
 /// <summary>
-/// 推力器：速度的唯一写入者。
-/// 垂直：按 MechaVerticalPolicy 分支（贴地吸附 / 飞行控制 / 弹道缓降 / DashGate 高度门）。
+/// 推力器：每物理步速度合成与写入的唯一编排点。状态只提交，不直接写速度。
+/// 垂直：按 MechaVerticalPolicy 分支（贴地吸附 / 飞行控制 / 弹道缓降 / DashGate 高度门），其中贴地吸附委托 MechaGrounding 落笔。
 /// 水平：连续候选或绑定的 MechaMotionCurve 采样；曲线优先。
 /// </summary>
 public class MechaThruster

@@ -90,16 +90,20 @@ input into an immutable `MechaIntent` (`Move`, `Tier`, `ThrottleHeld`,
 `MechaThruster.PhysicsUpdate` is the only place that turns a policy into
 vertical velocity. States must not write `linearVelocity.y` themselves.
 
-**Single velocity writer.** `MechaThruster` owns `Rigidbody.linearVelocity`.
-States only *submit* a horizontal candidate (`SetContinuousHorizontalVelocity`)
-or bind a curve; the thruster writes last, in `MechaPlayer.FixedUpdate`, after
-`MovementStateMachine.PhysicsUpdate()`.
+**Single velocity composition point.** `MechaThruster` is the one place per
+physics step that composes and writes velocity. "Single" means states never
+touch `linearVelocity` and the composition happens once per step — not that
+literally one method assigns it: `MechaGrounding.ApplyFloatForce` writes the
+vertical component on behalf of the thruster and must only be reached through
+the `GroundFloat` policy. States only *submit* a horizontal candidate
+(`SetContinuousHorizontalVelocity`) or bind a curve; the thruster writes last,
+in `MechaPlayer.FixedUpdate`, after `MovementStateMachine.PhysicsUpdate()`.
 
 **Motion curves.** `MechaMotionCurve` (`Utilities/Motion/`) samples a baked
 `AnimationMotionData` into a `MechaHorizontalSample` and never touches the
 Rigidbody. Its two `Begin` overloads mirror the legacy `MotionDriver`, but the
 split between sampling and writing is deliberate — do not merge the two classes
-without deciding whether the mecha keeps its single-writer rule.
+without deciding whether the mecha keeps its one-write-per-step discipline.
 
 ### Legacy Player Composition
 
@@ -217,7 +221,7 @@ Runner in EditMode:
 - Mecha coverage: `MechaMotionCurveTests.cs`, `MechaThrusterHorizontalTests.cs`,
   `MechaThrusterVerticalTests.cs`, `MechaCapsuleSizingTests.cs`. These are pure
   computation tests — there is no architectural guardrail for the mecha stack
-  yet (single velocity writer, state transition table).
+  yet (single velocity composition point, state transition table).
 - `Unity6MigrationBehaviorTests.cs` and `ForwardPlusToonShaderTests.cs` cover
   the Unity 6 migration (`Unity6Migration` category).
 
@@ -253,6 +257,12 @@ combat, input, motion, or scene structure.
 - Keep state `Enter`/`Exit` subscriptions paired.
 - Preserve serialized field names and script `.meta` files when moving
   Unity-owned resources.
+- Set velocity by direct `linearVelocity` assignment, never
+  `AddForce(..., ForceMode.VelocityChange)`. `AddForce` defers to the solver,
+  so the value is not visible for the rest of the same `FixedUpdate`, and two
+  "set" calls in one step sum instead of overwriting each other. The legacy
+  `Player` stack still uses the `AddForce` idiom; do not copy it into the
+  mecha stack.
 - Prefer existing project patterns and keep changes scoped to the subsystem
   being modified.
 

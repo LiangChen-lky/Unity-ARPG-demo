@@ -53,9 +53,10 @@ public class MechaGrounding
         return IsGrounded;
     }
 
-    // 把胶囊中心压到目标高度：竖直速度由这里直接写入（不是叠一个推力），
-    // 所以贴地时别处写的竖直分量必然被本帧覆盖——这正是「垂直速度的唯一所有者」的含义。
-    // 公式与 ARPG 的 PlayerGroundedState.Float() 同源：速度 = 刚度 × 高度误差；
+    // 把胶囊中心压到目标高度：竖直分量由这里落笔（直接赋值，不是叠一个推力），
+    // 所以贴地时别处写的竖直分量必然被本步覆盖。
+    // 这里不是第二个速度权威：唯一调用方是 MechaThruster 的 GroundFloat 分支，别处不得直接调用。
+    // 公式与 ARPG 的 PlayerGroundedState.Float() 同源：速度 = 刚度 × 高度误差（写法按机娘的直接赋值约定）；
     // 目标高度取重算后的 capsule.center.y（× lossyScale.y），与 StepHeightPercentage 联动。
     // 前置条件：本步 Probe() 判为贴地；否则读到的 groundHit 是上一物理步的陈旧命中。
     // 贴地与否不在两个方法里各判一次——Probe 是唯一判定者，这里只消费它的结果。
@@ -63,9 +64,9 @@ public class MechaGrounding
     {
         float floatHeight = capsule.center.y * capsule.transform.lossyScale.y;
         float distanceToFloatPoint = floatHeight - groundHit.distance;
-        Vector3 currentVerticalVelocity = new Vector3(0f, body.linearVelocity.y, 0f);
-        Vector3 floatForce = new Vector3(0f, data.GroundReachForce * distanceToFloatPoint, 0f);
 
-        body.AddForce(floatForce - currentVerticalVelocity, ForceMode.VelocityChange);
+        Vector3 velocity = body.linearVelocity;
+        velocity.y = data.GroundReachForce * distanceToFloatPoint;
+        body.linearVelocity = velocity;
     }
 }

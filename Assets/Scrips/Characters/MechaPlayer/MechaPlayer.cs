@@ -26,7 +26,7 @@ public class MechaPlayer : MonoBehaviour
     // 暴露给调试 HUD 与后续表现层读取当前状态名；移动规则的唯一入口仍是状态机自身。
     public MechaMovementStateMachine MovementStateMachine { get; private set; }
 
-    // 速度的唯一所有者：垂直（按 VerticalPolicy）与水平（连续候选 / 曲线）都由它写入。
+    // 速度的合成与编排入口：状态只提交；垂直按 VerticalPolicy 分派（贴地吸附由 MechaGrounding 落笔），水平取曲线或连续候选。
     public MechaThruster Thruster { get; private set; }
 
     // 一次性动作曲线采样器：Stop / 未来 Dash·Land 共用；不写刚体。
@@ -83,7 +83,7 @@ public class MechaPlayer : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // 先状态机提交水平候选（与转向），再推力器按政策写垂直并合成水平——唯一写入者必须在最后落笔。
+        // 先状态机提交水平候选（与转向），再推力器按政策写垂直并合成水平——每步只在最后合成一次。
         MovementStateMachine.PhysicsUpdate();
         Thruster.PhysicsUpdate(
             MovementStateMachine.ReusableData.VerticalPolicy,

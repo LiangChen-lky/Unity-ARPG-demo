@@ -6,7 +6,7 @@ using UnityEngine;
 /// 机娘移动状态基类：读输入、解算方向、转向与水平速度。
 /// 与 ARPG 的 PlayerMovementState 的关键差别是没有「无输入就整体早退」的公共门：
 /// 水平推动由输入决定；垂直由各状态设置 VerticalPolicy，基类不写 Y。
-/// 速度的唯一写入者是推力器（垂直按政策；水平由本基类提交连续候选）。
+/// 状态只提交候选，不直接写速度；速度的合成与编排点是推力器（垂直按政策；水平由本基类提交连续候选）。
 /// </summary>
 public class MechaMovementState : IState
 {

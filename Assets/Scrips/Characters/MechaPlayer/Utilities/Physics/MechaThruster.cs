@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 推力器：每物理步速度合成与写入的唯一编排点。状态只提交，不直接写速度。
 /// 垂直：按 MechaVerticalPolicy 分支（贴地吸附 / 飞行控制 / 弹道缓降 / DashGate 高度门），其中贴地吸附委托 MechaGrounding 落笔。
-/// 水平：连续候选或绑定的 MechaMotionCurve 采样；曲线优先。
+/// 水平：状态每步提交一个候选（曲线采样在状态层完成）；本步没提交就保留惯性。
 /// </summary>
 public class MechaThruster
 {
@@ -12,9 +12,9 @@ public class MechaThruster
     private readonly MechaGrounding grounding;
     private readonly MechaVerticalData verticalData;
 
-    private bool hasContinuousHorizontal;
-    private Vector3 continuousHorizontalVelocity;
-    private MechaMotionCurve boundCurve;
+    // 本物理步的水平候选：状态提交，本步 PhysicsUpdate 落笔。未提交即保留惯性（空中段需要）。
+    private bool hasHorizontalForThisStep;
+    private Vector3 horizontalForThisStep;
 
     public bool IsGrounded => grounding.IsGrounded;
 
@@ -25,20 +25,20 @@ public class MechaThruster
         this.verticalData = verticalData ?? throw new ArgumentNullException(nameof(verticalData));
     }
 
-    // --- 连续水平：状态只提议，本帧 PhysicsUpdate 再落笔 ---
+    // --- 水平：状态每步提交一个候选，本物理步 PhysicsUpdate 再落笔 ---
+    // 曲线与连续两路不再在这里区分：谁提交就写谁，每步只有一个来源，因而没有优先级规则要维护。
 
-    public void SetContinuousHorizontalVelocity(Vector3 velocityXZ)
+    public void SetHorizontalVelocity(Vector3 velocityXZ)
     {
         velocityXZ.y = 0f;
-        continuousHorizontalVelocity = velocityXZ;
-        hasContinuousHorizontal = true;
+        horizontalForThisStep = velocityXZ;
+        hasHorizontalForThisStep = true;
     }
 
-    // Idle 进场：水平立刻归零（保留竖直），避免 Stop 保险/曲线尾速留下微滑。
+    // Idle 进场：提交零水平（本步落笔时归零，保留竖直），避免停步曲线尾速留下微滑。
     public void ClearHorizontalVelocity()
     {
-        ApplyHorizontalVelocity(Vector3.zero);
-        hasContinuousHorizontal = false;
+        SetHorizontalVelocity(Vector3.zero);
     }
 
     // Flight 从贴地切入：保证最小向上速度，尽快离开地面效应射程。
@@ -49,19 +49,7 @@ public class MechaThruster
         body.linearVelocity = velocity;
     }
 
-    // --- 曲线：Stopping / Dash / Land Enter 绑定；Exit 或打断时解绑 ---
-
-    public void BindCurve(MechaMotionCurve curve)
-    {
-        boundCurve = curve;
-    }
-
-    public void UnbindCurve()
-    {
-        boundCurve = null;
-    }
-
-    // --- 每物理步：先 Probe，再按政策写 Y，再水平（曲线优先于连续候选）---
+    // --- 每物理步：先 Probe，再按政策写 Y，最后写本步水平 ---
 
     public void PhysicsUpdate(MechaVerticalPolicy policy, VerticalIntent vertical)
     {
@@ -69,25 +57,13 @@ public class MechaThruster
         bool grounded = grounding.Probe();
         ApplyVertical(policy, vertical, grounded);
 
-        if (boundCurve != null && boundCurve.TrySample(body.rotation, out MechaHorizontalSample sample))
+        if (!hasHorizontalForThisStep)
         {
-            if (!Mathf.Approximately(sample.DeltaYaw, 0f))
-            {
-                body.MoveRotation(body.rotation * Quaternion.Euler(0f, sample.DeltaYaw, 0f));
-            }
-
-            ApplyHorizontalVelocity(sample.VelocityXZ);
-            hasContinuousHorizontal = false;
-            return;
+            return;   // 本步没有提交 → 保留惯性（Flight / Fall 需要）
         }
 
-        if (!hasContinuousHorizontal)
-        {
-            return;
-        }
-
-        ApplyHorizontalVelocity(continuousHorizontalVelocity);
-        hasContinuousHorizontal = false;
+        ApplyHorizontalVelocity(horizontalForThisStep);
+        hasHorizontalForThisStep = false;
     }
 
     private void ApplyVertical(MechaVerticalPolicy policy, VerticalIntent vertical, bool grounded)

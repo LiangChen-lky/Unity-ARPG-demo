@@ -2,7 +2,8 @@ using NUnit.Framework;
 using UnityEngine;
 
 /// <summary>
-/// 钉住 Thruster 水平写入：连续候选写入 xz 并保留 y；无候选不改 xz。
+/// 钉住 Thruster 水平写入：本步提交的候选写入 xz 并保留 y；本步没提交就不改 xz。
+/// 曲线与连续的分派已上移到 MechaMovementState，推力器不再仲裁优先级，同一步内以后一次提交为准。
 /// </summary>
 public class MechaThrusterHorizontalTests
 {
@@ -36,10 +37,10 @@ public class MechaThrusterHorizontalTests
     }
 
     [Test]
-    public void ContinuousCandidateWritesXZAndPreservesY()
+    public void SubmittedCandidateWritesXZAndPreservesY()
     {
         body.linearVelocity = new Vector3(9f, 4f, 8f);
-        thruster.SetContinuousHorizontalVelocity(new Vector3(2f, 99f, 3f));
+        thruster.SetHorizontalVelocity(new Vector3(2f, 99f, 3f));
         thruster.PhysicsUpdate(MechaVerticalPolicy.GroundFloat, VerticalIntent.None);
 
         Assert.That(body.linearVelocity.x, Is.EqualTo(2f).Within(0.001f));
@@ -56,10 +57,12 @@ public class MechaThrusterHorizontalTests
     }
 
     [Test]
-    public void ClearHorizontalVelocityZerosXZAndPreservesY()
+    public void ClearHorizontalVelocityZerosXZOnTheNextPhysicsStep()
     {
         body.linearVelocity = new Vector3(1.5f, 3f, -0.8f);
         thruster.ClearHorizontalVelocity();
+        // 清速现在是「提交零值」，落笔在本物理步，不再当场写入。
+        thruster.PhysicsUpdate(MechaVerticalPolicy.GroundFloat, VerticalIntent.None);
 
         Assert.That(body.linearVelocity.x, Is.EqualTo(0f).Within(0.001f));
         Assert.That(body.linearVelocity.z, Is.EqualTo(0f).Within(0.001f));
@@ -67,35 +70,15 @@ public class MechaThrusterHorizontalTests
     }
 
     [Test]
-    public void BoundCurveOverridesContinuousCandidate()
+    public void LastSubmissionWithinAStepWins()
     {
-        var owner = ScriptableObject.CreateInstance<ComboConfig>();
-        try
-        {
-            var so = new UnityEditor.SerializedObject(owner);
-            var motion = so.FindProperty("motionData");
-            motion.FindPropertyRelative("speedCurve").animationCurveValue =
-                AnimationCurve.Constant(0f, 1f, 5f);
-            motion.FindPropertyRelative("rotationCurve").animationCurveValue =
-                AnimationCurve.Constant(0f, 1f, 0f);
-            motion.FindPropertyRelative("bakedDuration").floatValue = 1f;
-            so.ApplyModifiedPropertiesWithoutUndo();
+        body.linearVelocity = new Vector3(0f, 2f, 0f);
+        thruster.ClearHorizontalVelocity();
+        thruster.SetHorizontalVelocity(new Vector3(0f, 0f, 5f));
+        thruster.PhysicsUpdate(MechaVerticalPolicy.GroundFloat, VerticalIntent.None);
 
-            var curve = new MechaMotionCurve();
-            curve.Begin(owner.MotionData, Vector3.forward);
-            curve.SetNormalizedTime(1f);
-            thruster.BindCurve(curve);
-            thruster.SetContinuousHorizontalVelocity(new Vector3(9f, 0f, 9f));
-            body.linearVelocity = new Vector3(0f, 2f, 0f);
-            thruster.PhysicsUpdate(MechaVerticalPolicy.GroundFloat, VerticalIntent.None);
-
-            Assert.That(body.linearVelocity.z, Is.EqualTo(5f).Within(0.001f));
-            Assert.That(body.linearVelocity.x, Is.EqualTo(0f).Within(0.001f));
-            Assert.That(body.linearVelocity.y, Is.EqualTo(2f).Within(0.001f));
-        }
-        finally
-        {
-            UnityEngine.Object.DestroyImmediate(owner);
-        }
+        Assert.That(body.linearVelocity.x, Is.EqualTo(0f).Within(0.001f));
+        Assert.That(body.linearVelocity.z, Is.EqualTo(5f).Within(0.001f));
+        Assert.That(body.linearVelocity.y, Is.EqualTo(2f).Within(0.001f));
     }
 }

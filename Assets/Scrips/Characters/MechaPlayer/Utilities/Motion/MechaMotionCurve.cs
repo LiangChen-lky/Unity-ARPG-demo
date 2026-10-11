@@ -22,6 +22,10 @@ public sealed class MechaMotionCurve
     private Mode mode;
     private float lastCurveYaw;
 
+    // 曲线是否处于激活期（Begin 之后、Stop 之前）。状态据此让位：
+    // 「曲线驱动」是模式属性，与本步是否已拿到播放进度无关——否则首个物理步会被阻尼抢写朝向。
+    public bool IsActive => isActive;
+
     // 经典：锁定入场水平方向，只消费 SpeedCurve（Stop / 多数 Dash）。
     public void Begin(AnimationMotionData data, Vector3 direction)
     {

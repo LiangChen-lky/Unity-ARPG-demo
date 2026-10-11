@@ -33,6 +33,19 @@ public class MechaMotionCurveTests
         Assert.That(curve.TrySample(Quaternion.identity, out _), Is.False);
     }
 
+    // IsActive 是「曲线驱动期间不让阻尼写朝向」的开关，是旋转权交接的依据，必须钉住。
+    [Test]
+    public void IsActiveIsTrueOnlyBetweenBeginAndStop()
+    {
+        AnimationMotionData data = ConfigureMotionData(AnimationCurve.Constant(0f, 1f, 1f), 1f);
+
+        Assert.That(curve.IsActive, Is.False);
+        curve.Begin(data, Vector3.forward);
+        Assert.That(curve.IsActive, Is.True);
+        curve.Stop();
+        Assert.That(curve.IsActive, Is.False);
+    }
+
     [Test]
     public void LockedModeMapsNormalizedTimeToSpeedAlongDirection()
     {

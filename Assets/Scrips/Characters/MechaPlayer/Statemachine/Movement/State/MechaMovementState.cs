@@ -6,7 +6,8 @@ using UnityEngine;
 /// 机娘移动状态基类：读输入、解算方向、转向与水平速度。
 /// 与 ARPG 的 PlayerMovementState 的关键差别是没有「无输入就整体早退」的公共门：
 /// 水平推动由输入决定；垂直由各状态设置 VerticalPolicy，基类不写 Y。
-/// 状态只提交候选，不直接写速度；速度的合成与编排点是推力器（垂直按政策；水平由本基类提交连续候选）。
+/// 状态只提交候选，不直接写速度；速度的合成与编排点是推力器（垂直按政策；水平由本基类提交候选）。
+/// 朝向的 MoveRotation 也只在本基类：曲线驱动时用曲线增量，否则走阻尼。
 /// </summary>
 public class MechaMovementState : IState
 {
@@ -35,6 +36,14 @@ public class MechaMovementState : IState
 
     public virtual void PhysicsUpdate()
     {
+        // 曲线驱动优先，且按「模式」判断而不是「本步采样成败」：
+        // 曲线激活期间即使还没拿到播放进度，阻尼也不得插手朝向，否则一个动作里会冒出两个转向来源。
+        if (stateMachine.Player.MotionCurve.IsActive)
+        {
+            ApplyCurveMotion();
+            return;
+        }
+
         Rotate();
         Move();
     }
@@ -61,7 +70,7 @@ public class MechaMovementState : IState
         Vector3 movementDirection = GetMovementDirection();
         float speed = GetMovementSpeed();
 
-        stateMachine.Player.Thruster.SetContinuousHorizontalVelocity(movementDirection * speed);
+        stateMachine.Player.Thruster.SetHorizontalVelocity(movementDirection * speed);
     }
 
     // 朝向分两步：有输入时刷新目标角，之后无条件推进阻尼。
@@ -121,6 +130,32 @@ public class MechaMovementState : IState
         stateMachine.ReusableData.DampedTargetRotationPassedTime += Time.fixedDeltaTime;
 
         stateMachine.Player.Rigidbody.MoveRotation(Quaternion.Euler(0f, smoothingYAngle, 0f));
+    }
+
+    // 曲线段：本步的朝向与水平位移都来自同一次采样。
+    // 采样只在这里发生一次——MechaMotionCurve 的增量偏航基线是有状态的：同一时刻采第二遍恒得 0，偏航会全落到先采的那一方。
+    private void ApplyCurveMotion()
+    {
+        Rigidbody body = stateMachine.Player.Rigidbody;
+
+        if (!stateMachine.Player.MotionCurve.TrySample(body.rotation, out MechaHorizontalSample sample))
+        {
+            return;
+        }
+
+        ApplyCurveYaw(body, sample.DeltaYaw);
+        stateMachine.Player.Thruster.SetHorizontalVelocity(sample.VelocityXZ);
+    }
+
+    // 曲线段的朝向：增量偏航直接叠加。0 就不写，省一次无意义的 MoveRotation。
+    private void ApplyCurveYaw(Rigidbody body, float deltaYaw)
+    {
+        if (Mathf.Approximately(deltaYaw, 0f))
+        {
+            return;
+        }
+
+        body.MoveRotation(body.rotation * Quaternion.Euler(0f, deltaYaw, 0f));
     }
 
     #endregion

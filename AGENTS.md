@@ -96,8 +96,16 @@ touch `linearVelocity` and the composition happens once per step — not that
 literally one method assigns it: `MechaGrounding.ApplyFloatForce` writes the
 vertical component on behalf of the thruster and must only be reached through
 the `GroundFloat` policy. States only *submit* a horizontal candidate
-(`SetContinuousHorizontalVelocity`) or bind a curve; the thruster writes last,
-in `MechaPlayer.FixedUpdate`, after `MovementStateMachine.PhysicsUpdate()`.
+(`SetHorizontalVelocity`); a step with no submission keeps its inertia. The
+thruster writes last, in `MechaPlayer.FixedUpdate`, after
+`MovementStateMachine.PhysicsUpdate()`.
+
+**Single rotation writer.** `MechaMovementState` is the only caller of
+`Rigidbody.MoveRotation`: continuous movement damps toward a target yaw, and a
+curve-driven one-shot action applies the incremental yaw from the curve there.
+While `MechaMotionCurve.IsActive`, damping stands down — the switch is the curve
+being *active*, not whether the current step produced a sample, so the first
+physics step of an action cannot be rotated twice.
 
 **Motion curves.** `MechaMotionCurve` (`Utilities/Motion/`) samples a baked
 `AnimationMotionData` into a `MechaHorizontalSample` and never touches the
@@ -161,7 +169,9 @@ editor and runtime halves is the serialized `AnimationMotionData`.
   `RotationCurve` as incremental yaw (rotation + velocity single write).
   `Stop()` intentionally does not zero velocity.
 - `MechaPlayer/Utilities/Motion/MechaMotionCurve.cs` is the mecha twin: same
-  sampling contract, but the Rigidbody write goes to `MechaThruster`.
+  sampling contract, but it never touches the Rigidbody. `MechaMovementState`
+  samples it once per physics step and hands the velocity to `MechaThruster`
+  while applying the yaw itself.
 - Runtime code must not author `AnimationMotionData`, and bake code must not
   touch scene or runtime objects.
 

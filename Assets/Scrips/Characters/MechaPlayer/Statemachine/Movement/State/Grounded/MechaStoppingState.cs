@@ -2,7 +2,7 @@ using Animancer;
 using UnityEngine;
 
 /// <summary>
-/// 收油门：播停步片并用烘焙曲线驱动水平位移（经 MechaMotionCurve → Thruster）。
+/// 收油门：播停步片并用烘焙曲线驱动水平位移（基类每物理步采样，速度经 Thruster 落笔、偏航由基类自己写）。
 /// 结束只听 Animancer OnEnd；进 Idle 时由 Thruster 清水平速，不再用速度阈值提前离场。
 /// </summary>
 public class MechaStoppingState : MechaGroundedState
@@ -26,9 +26,8 @@ public class MechaStoppingState : MechaGroundedState
             direction.y = 0f;
         }
 
-        MechaMotionCurve curve = stateMachine.Player.MotionCurve;
-        curve.Begin(motionData, direction);
-        stateMachine.Player.Thruster.BindCurve(curve);
+        // 不需要再向推力器绑定：基类每物理步按 MotionCurve.IsActive 自行采样。
+        stateMachine.Player.MotionCurve.Begin(motionData, direction);
 
         stoppingAnimationState.Events(this).OnEnd = OnStoppingAnimationEnded;
     }
@@ -41,7 +40,6 @@ public class MechaStoppingState : MechaGroundedState
             stoppingAnimationState.Events(this).OnEnd = null;
         }
 
-        stateMachine.Player.Thruster.UnbindCurve();
         stateMachine.Player.MotionCurve.Stop();
         stoppingAnimationState = null;
         base.Exit();

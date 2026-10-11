@@ -29,7 +29,7 @@ public class MechaPlayer : MonoBehaviour
     // 速度的合成与编排入口：状态只提交；垂直按 VerticalPolicy 分派（贴地吸附由 MechaGrounding 落笔），水平取曲线或连续候选。
     public MechaThruster Thruster { get; private set; }
 
-    // 一次性动作曲线采样器：Stop / 未来 Dash·Land 共用；不写刚体。
+    // 一次性动作曲线采样器：Stop / 未来 Dash·Land 共用。只算不写——由状态基类每物理步采样一次，速度交推力器、偏航自己落笔。
     public MechaMotionCurve MotionCurve { get; private set; }
 
     private void Awake()

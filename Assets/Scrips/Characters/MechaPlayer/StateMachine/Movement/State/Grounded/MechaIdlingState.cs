@@ -5,7 +5,7 @@ public class MechaIdlingState : MechaGroundedState
     public override void Enter()
     {
         base.Enter();
-        stateMachine.Player.Thruster.ClearHorizontalVelocity();
+        stateMachine.MechaPlayer.Thruster.ClearHorizontalVelocity();
         PlayAnimation(LocomotionAnimData.IdleAnimation);
     }
 

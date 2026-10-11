@@ -11,7 +11,7 @@ public class MechaMovementState : IState
         this.stateMachine = stateMachine;
     }
 
-    protected MechaLocomotionAnimData LocomotionAnimData => stateMachine.Player.Data.LocomotionAnimData;
+    protected MechaLocomotionAnimData LocomotionAnimData => stateMachine.MechaPlayer.Data.LocomotionAnimData;
 
     #region IState Methods
 
@@ -29,7 +29,7 @@ public class MechaMovementState : IState
     public virtual void PhysicsUpdate()
     {
         // 按“曲线是否激活”分派，而不是本步采样成败。
-        if (stateMachine.Player.MotionCurve.IsActive)
+        if (stateMachine.MechaPlayer.MotionCurve.IsActive)
         {
             PhysicsUpdateCurveSegment();
         }
@@ -58,7 +58,7 @@ public class MechaMovementState : IState
         Vector3 movementDirection = GetMovementDirection();
         float speed = GetMovementSpeed();
 
-        stateMachine.Player.Thruster.SetHorizontalVelocity(movementDirection * speed);
+        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(movementDirection * speed);
     }
 
     // 有输入才刷新目标角，阻尼推进无条件执行。
@@ -93,14 +93,14 @@ public class MechaMovementState : IState
     // 指数阻尼逼近，smoothTime 随已用进度缩短。
     private void RotateTowardTargetRotation()
     {
-        float currentYAngle = stateMachine.Player.Rigidbody.rotation.eulerAngles.y;
+        float currentYAngle = stateMachine.MechaPlayer.Rigidbody.rotation.eulerAngles.y;
 
         if (Mathf.Approximately(currentYAngle, stateMachine.ReusableData.TargetRotationAngle))
         {
             return;
         }
 
-        float smoothTime = stateMachine.Player.Data.HorizontalData.TargetRotationReachTime
+        float smoothTime = stateMachine.MechaPlayer.Data.HorizontalData.TargetRotationReachTime
             - stateMachine.ReusableData.DampedTargetRotationPassedTime;
 
         float smoothingYAngle = Mathf.SmoothDampAngle(
@@ -112,7 +112,7 @@ public class MechaMovementState : IState
             Time.fixedDeltaTime);
         stateMachine.ReusableData.DampedTargetRotationPassedTime += Time.fixedDeltaTime;
 
-        stateMachine.Player.Rigidbody.MoveRotation(Quaternion.Euler(0f, smoothingYAngle, 0f));
+        stateMachine.MechaPlayer.Rigidbody.MoveRotation(Quaternion.Euler(0f, smoothingYAngle, 0f));
     }
 
     private void PhysicsUpdateInputSegment()
@@ -124,15 +124,15 @@ public class MechaMovementState : IState
     // 采样只在此处发生一次：曲线增量偏航的基线是有状态的。
     private void PhysicsUpdateCurveSegment()
     {
-        Rigidbody body = stateMachine.Player.Rigidbody;
+        Rigidbody body = stateMachine.MechaPlayer.Rigidbody;
 
-        if (!stateMachine.Player.MotionCurve.TrySample(body.rotation, out MechaHorizontalSample sample))
+        if (!stateMachine.MechaPlayer.MotionCurve.TrySample(body.rotation, out MechaHorizontalSample sample))
         {
             return;
         }
 
         ApplyCurveYaw(body, sample.DeltaYaw);
-        stateMachine.Player.Thruster.SetHorizontalVelocity(sample.VelocityXZ);
+        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(sample.VelocityXZ);
     }
 
     private void ApplyCurveYaw(Rigidbody body, float deltaYaw)
@@ -157,8 +157,8 @@ public class MechaMovementState : IState
     protected Vector3 GetMovementDirection()
     {
         Vector2 input = stateMachine.ReusableData.Intent.Move;
-        Vector3 forward = stateMachine.Player.MainCameraTransform.forward;
-        Vector3 right = stateMachine.Player.MainCameraTransform.right;
+        Vector3 forward = stateMachine.MechaPlayer.MainCameraTransform.forward;
+        Vector3 right = stateMachine.MechaPlayer.MainCameraTransform.right;
 
         forward.y = 0f;
         right.y = 0f;
@@ -184,10 +184,10 @@ public class MechaMovementState : IState
         switch (stateMachine.ReusableData.Intent.Tier)
         {
             case SpeedTier.Walk:
-                return stateMachine.Player.Data.HorizontalData.WalkSpeed;
+                return stateMachine.MechaPlayer.Data.HorizontalData.WalkSpeed;
 
             case SpeedTier.Run:
-                return stateMachine.Player.Data.HorizontalData.RunSpeed;
+                return stateMachine.MechaPlayer.Data.HorizontalData.RunSpeed;
 
             default:
                 throw new InvalidOperationException(
@@ -197,7 +197,7 @@ public class MechaMovementState : IState
 
     protected Vector3 GetHorizontalVelocity()
     {
-        Vector3 velocity = stateMachine.Player.Rigidbody.linearVelocity;
+        Vector3 velocity = stateMachine.MechaPlayer.Rigidbody.linearVelocity;
         velocity.y = 0f;
 
         return velocity;
@@ -211,7 +211,7 @@ public class MechaMovementState : IState
                 nameof(MechaMovementState) + " 要播的 " + nameof(ClipTransition) + " 未指定 Clip。");
         }
 
-        return stateMachine.Player.Animancer.Play(transition);
+        return stateMachine.MechaPlayer.Animancer.Play(transition);
     }
 
     protected AnimancerState PlayAnimation(AnimationMotionData motionData)

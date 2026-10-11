@@ -10,13 +10,13 @@ public class MechaFlightState : MechaMovementState
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.FlightControl;
 
         // 贴地起飞时给最小上升速度，避免被 GroundFloat 吸回地面。
-        if (stateMachine.Player.Thruster.IsGrounded)
+        if (stateMachine.MechaPlayer.Thruster.IsGrounded)
         {
-            float takeoff = stateMachine.Player.Data.VerticalData.TakeoffVerticalSpeed;
-            float currentY = stateMachine.Player.Rigidbody.linearVelocity.y;
+            float takeoff = stateMachine.MechaPlayer.Data.VerticalData.TakeoffVerticalSpeed;
+            float currentY = stateMachine.MechaPlayer.Rigidbody.linearVelocity.y;
             if (currentY < takeoff)
             {
-                stateMachine.Player.Thruster.SetVerticalVelocity(takeoff);
+                stateMachine.MechaPlayer.Thruster.SetVerticalVelocity(takeoff);
             }
         }
     }

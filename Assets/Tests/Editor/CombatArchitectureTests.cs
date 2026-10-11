@@ -63,7 +63,7 @@ public class CombatArchitectureTests
     public void AttackStateDelegatesWorldInteractionToCombatExecutor()
     {
         string source = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
         string[] forbiddenDependencies =
         {
             "Physics.",
@@ -383,7 +383,7 @@ public class CombatArchitectureTests
     {
         // 攻击状态不得直接触碰检测/交互配置类型，字段校验必须在数据层完成。
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
         Assert.That(attackStateSource, Does.Contain("comboList.ValidateConfiguration()"));
         Assert.That(attackStateSource, Does.Not.Contain("AttackDetectionConfig"));
         Assert.That(attackStateSource, Does.Not.Contain("ComboInteractionConfig"));
@@ -414,7 +414,7 @@ public class CombatArchitectureTests
         string executorSource = File.ReadAllText(ProjectPath(
             "Assets/Scrips/Characters/Player/AttackSystem/CombatExecutor.cs"));
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
 
         // 配置只能在进入攻击状态前失败，执行阶段不再静默跳过不完整数据。
         Assert.That(executorSource, Does.Not.Contain("HasComboData"));
@@ -784,9 +784,9 @@ public class CombatArchitectureTests
     public void AttackStateOwnsTimingWithoutRecoveryOrAttackAnimationEvents()
     {
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
         string stateMachineSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/PlayerMovementStateMachine.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/PlayerMovementStateMachine.cs"));
 
         // 原先另有两行"攻击状态不得引用 OnAnimationTransitionEvent / OnAnimationExitEvent"的断言，
         // 已随整条动画事件链的删除一并去除：那两个符号全仓已不存在，断言恒真、不再守护任何东西。
@@ -794,7 +794,7 @@ public class CombatArchitectureTests
         Assert.That(attackStateSource, Does.Not.Contain("AttackRecoveryState"));
         Assert.That(stateMachineSource, Does.Not.Contain("AttackRecoveryState"));
         Assert.That(File.Exists(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackRecoveryState.cs")), Is.False);
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackRecoveryState.cs")), Is.False);
     }
 
     [Test]
@@ -821,7 +821,7 @@ public class CombatArchitectureTests
     public void CombatEventsReadSingleAnimancerTimeSource()
     {
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
         int updateStart = attackStateSource.IndexOf("public override void Update()");
         int updateEnd = attackStateSource.IndexOf("public override void PhysicsUpdate()");
         Assert.That(updateStart, Is.GreaterThanOrEqualTo(0));
@@ -845,7 +845,7 @@ public class CombatArchitectureTests
         string comboConfigSource = File.ReadAllText(ProjectPath(
             "Assets/Scrips/Characters/Player/Data/ScriptableObject/Combo/ComboConfig.cs"));
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
 
         Assert.That(comboConfigSource, Does.Not.Contain("DashCancelStartFrame"));
         Assert.That(attackStateSource, Does.Not.Contain("GetDashCancelStartNormalizedTime"));
@@ -903,7 +903,7 @@ public class CombatArchitectureTests
     public void AttackStatePlaysComboThroughAnimancerFromStart()
     {
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
 
         // 攻击段改由 Animancer 播放 MotionData.Animation，Animator 播放与状态查询接口不得回流。
         Assert.That(attackStateSource, Does.Contain("stateMachine.Player.Animancer.Play("));
@@ -920,7 +920,7 @@ public class CombatArchitectureTests
     public void AttackStateEndsOnExplicitProgressCheckInsteadOfAnimancerEndEvent()
     {
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
 
         // 动画结束回调可能早于本帧 Update 触发，会跳过最后一帧应结算的命中与 FX，
         // 因此攻击段结束固定走 Update 内的显式进度判定，与 Dash、Landing 的处理方式不同。
@@ -932,7 +932,7 @@ public class CombatArchitectureTests
     public void AttackStateRunsDataLayerValidationBeforePlayingCombo()
     {
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
         int enterStart = attackStateSource.IndexOf("public override void Enter()");
         int enterEnd = attackStateSource.IndexOf("public override void Exit()");
         Assert.That(enterStart, Is.GreaterThanOrEqualTo(0));
@@ -964,9 +964,9 @@ public class CombatArchitectureTests
     public void AttackStateOwnsAttackInputBufferingAndConsumption()
     {
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
         string stateMachineSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/PlayerMovementStateMachine.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/PlayerMovementStateMachine.cs"));
 
         // 缓冲器由状态机持有，攻击状态负责记录、消费与退出清理。
         Assert.That(stateMachineSource, Does.Contain("public PlayerActionBuffer ActionBuffer"));
@@ -980,7 +980,7 @@ public class CombatArchitectureTests
     public void AttackCallbackOnlyRecordsIntentWithoutExecutingCombo()
     {
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
         int callbackStart = attackStateSource.IndexOf("protected override void OnAttackStarted");
         int callbackEnd = attackStateSource.IndexOf("protected override void OnDashStarted");
         Assert.That(callbackStart, Is.GreaterThanOrEqualTo(0));
@@ -998,7 +998,7 @@ public class CombatArchitectureTests
     public void ComboContinuationIsArbitratedBeforeMovementCancel()
     {
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
         int updateStart = attackStateSource.IndexOf("public override void Update()");
         int updateEnd = attackStateSource.IndexOf("public override void PhysicsUpdate()");
         Assert.That(updateStart, Is.GreaterThanOrEqualTo(0));
@@ -1021,7 +1021,7 @@ public class CombatArchitectureTests
     public void DashCancelKeepsImmediateStateChangeWithoutBuffering()
     {
         string attackStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Attack/PlayerAttackState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Attack/PlayerAttackState.cs"));
         int callbackStart = attackStateSource.IndexOf("protected override void OnDashStarted");
         int callbackEnd = attackStateSource.IndexOf("protected override void OnJumpStarted");
         Assert.That(callbackStart, Is.GreaterThanOrEqualTo(0));
@@ -1034,7 +1034,7 @@ public class CombatArchitectureTests
 
         // 分发方法本身必须是即时 ChangeState，不得引入缓冲或延迟，否则上面的断言会被架空。
         string groundedStateSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Player/Statemachine/Movement/State/Grounded/PlayerGroundedState.cs"));
+            "Assets/Scrips/Characters/Player/StateMachine/Movement/State/Grounded/PlayerGroundedState.cs"));
         int dispatchStart = groundedStateSource.IndexOf("protected void ChangeToDashOrDodgeState");
         int dispatchEnd = groundedStateSource.IndexOf("protected virtual void OnJumpStarted");
         Assert.That(dispatchStart, Is.GreaterThanOrEqualTo(0));

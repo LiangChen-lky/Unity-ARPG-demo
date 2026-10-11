@@ -42,7 +42,7 @@ public class MechaGroundedState : MechaMovementState
 
     protected bool TrySwitchToFallIfAirborne()
     {
-        if (stateMachine.Player.Thruster.IsGrounded)
+        if (stateMachine.MechaPlayer.Thruster.IsGrounded)
         {
             return false;
         }

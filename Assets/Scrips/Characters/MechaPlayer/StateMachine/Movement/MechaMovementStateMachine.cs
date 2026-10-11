@@ -1,6 +1,6 @@
 public class MechaMovementStateMachine : StateMachine
 {
-    public MechaPlayer Player { get; }
+    public MechaPlayer MechaPlayer { get; }
 
     public MechaInputReader IntentReader { get; }
 
@@ -16,7 +16,7 @@ public class MechaMovementStateMachine : StateMachine
 
     public MechaMovementStateMachine(MechaPlayer player)
     {
-        Player = player;
+        MechaPlayer = player;
         ReusableData = new MechaReusableData();
         IntentReader = new MechaInputReader(player.Input.MechaActions, player.Data.HorizontalData);
 

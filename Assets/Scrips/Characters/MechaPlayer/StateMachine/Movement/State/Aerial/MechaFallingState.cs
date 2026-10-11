@@ -18,7 +18,7 @@ public class MechaFallingState : MechaMovementState
             return;
         }
 
-        if (!stateMachine.Player.Thruster.IsGrounded)
+        if (!stateMachine.MechaPlayer.Thruster.IsGrounded)
         {
             return;
         }

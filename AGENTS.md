@@ -307,14 +307,14 @@ Assets/
 |   |   |-- MechaPlayer/                # target stack (final form)
 |   |   |   |-- Data/                   # Mecha*Data, ScriptableObject/MechaSO
 |   |   |   |-- MechaPlayer.cs
-|   |   |   |-- Statemachine/Movement/  # State/, State/Grounded, State/Aerial
+|   |   |   |-- StateMachine/Movement/  # State/, State/Grounded, State/Aerial
 |   |   |   `-- Utilities/              # Input, Motion, Physics, Debug
 |   |   `-- Player/                     # legacy stack + shared character infra
 |   |       |-- AttackSystem/           # CombatExecutor
 |   |       |-- Data/                   # Player*Data, Animation/AnimationMotionData
 |   |       |-- Editor/                 # AnimationMotionBaker pipeline
 |   |       |-- Player.cs
-|   |       |-- Statemachine/Movement/
+|   |       |-- StateMachine/Movement/
 |   |       `-- Utilities/              # Input (PlayerInput), Cameras, Colliders, Motion
 |   |-- StateMachine/
 |   `-- Weapons/

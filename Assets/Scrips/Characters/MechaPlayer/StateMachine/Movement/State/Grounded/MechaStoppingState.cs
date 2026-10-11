@@ -18,11 +18,11 @@ public class MechaStoppingState : MechaGroundedState
         Vector3 direction = GetHorizontalVelocity();
         if (direction.sqrMagnitude <= Mathf.Epsilon)
         {
-            direction = stateMachine.Player.Rigidbody.rotation * Vector3.forward;
+            direction = stateMachine.MechaPlayer.Rigidbody.rotation * Vector3.forward;
             direction.y = 0f;
         }
 
-        stateMachine.Player.MotionCurve.Begin(motionData, direction);
+        stateMachine.MechaPlayer.MotionCurve.Begin(motionData, direction);
 
         stoppingAnimationState.Events(this).OnEnd = OnStoppingAnimationEnded;
     }
@@ -35,7 +35,7 @@ public class MechaStoppingState : MechaGroundedState
             stoppingAnimationState.Events(this).OnEnd = null;
         }
 
-        stateMachine.Player.MotionCurve.Stop();
+        stateMachine.MechaPlayer.MotionCurve.Stop();
         stoppingAnimationState = null;
         base.Exit();
     }
@@ -50,7 +50,7 @@ public class MechaStoppingState : MechaGroundedState
 
         if (stoppingAnimationState != null)
         {
-            stateMachine.Player.MotionCurve.SetNormalizedTime(stoppingAnimationState.NormalizedTime);
+            stateMachine.MechaPlayer.MotionCurve.SetNormalizedTime(stoppingAnimationState.NormalizedTime);
         }
     }
 
@@ -62,8 +62,8 @@ public class MechaStoppingState : MechaGroundedState
     private AnimationMotionData GetStopMotionForCurrentSpeed()
     {
         float speed = GetHorizontalVelocity().magnitude;
-        float walk = stateMachine.Player.Data.HorizontalData.WalkSpeed;
-        float run = stateMachine.Player.Data.HorizontalData.RunSpeed;
+        float walk = stateMachine.MechaPlayer.Data.HorizontalData.WalkSpeed;
+        float run = stateMachine.MechaPlayer.Data.HorizontalData.RunSpeed;
         float midpoint = (walk + run) * 0.5f;
 
         return speed >= midpoint

@@ -83,7 +83,7 @@ HardLand
 
 | 文件 | 动作 | 职责 |
 |---|---|---|
-| `Utilities/Physics/MechaThruster.cs` | 改 | 实装 `DashGate`；进 Dash 族时由状态调一次清垂速 API（或 Thruster 方法） |
+| `Utilities/Velocity/MechaThruster.cs` | 改 | 实装 `DashGate`；进 Dash 族时由状态调一次清垂速 API（或 Thruster 方法） |
 | `Data/MechaHorizontalData.cs` | 改 | 新增 `BoostSpeed` |
 | `Data/MechaVerticalData.cs` | 改 | `HardFallDistance`、`LightLandDuration`、`HardLandDuration`；可选 DashGate 升力复用既有 Ascend 参数 |
 | `Data/MechaReusableData.cs` | 改 | `WasThrottleHeld`（边沿）；`FallEnterHeight`（Fall Enter 写入） |

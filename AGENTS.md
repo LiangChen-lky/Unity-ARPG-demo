@@ -312,7 +312,7 @@ Assets/
 |   |   |   |-- Data/                   # Mecha*Data, ScriptableObject/MechaSO
 |   |   |   |-- MechaPlayer.cs
 |   |   |   |-- StateMachine/Movement/  # State/, State/Grounded, State/Aerial
-|   |   |   `-- Utilities/              # Input, Motion, Physics, Debug
+|   |   |   `-- Utilities/              # Input, Motion, Velocity, Colliders, Debug
 |   |   `-- Player/                     # legacy stack + shared character infra
 |   |       |-- AttackSystem/           # CombatExecutor
 |   |       |-- Data/                   # Player*Data, Animation/AnimationMotionData

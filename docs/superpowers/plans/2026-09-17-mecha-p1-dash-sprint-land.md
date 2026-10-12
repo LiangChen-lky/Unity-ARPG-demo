@@ -87,10 +87,9 @@ HardLand
 | `Data/MechaHorizontalData.cs` | 改 | 新增 `BoostSpeed` |
 | `Data/MechaVerticalData.cs` | 改 | `HardFallDistance`、`LightLandDuration`、`HardLandDuration`；可选 DashGate 升力复用既有 Ascend 参数 |
 | `Data/MechaReusableData.cs` | 改 | `WasThrottleHeld`（边沿）；`FallEnterHeight`（Fall Enter 写入） |
-| `Data/MechaDashData.cs`（新建）或嵌进 SO | 新建 | 占位 `AnimationMotionData` 引用：Dash / DashStop / SprintStop |
-| `Data/ScriptableObject/MechaSO.cs` | 改 | 挂 Dash 数据（若独立类） |
-| `Mecha.asset` | 改 | 填 BoostSpeed、落地质、占位曲线引用 |
-| `ScriptableObjects/.../Mecha/*Motion*.asset` | 新建 | 手写 SpeedCurve + BakedDuration（可无 Animation clip） |
+| `Data/MechaAnimData.cs`（由 `MechaLocomotionAnimData` 改名） | 改 | 新增 `DashMotion` / `DashStopMotion` / `SprintStopMotion` 三个 `AnimationMotionData` 字段（内联，同 WalkStop/RunStop 模式） |
+| `Data/ScriptableObject/MechaSO.cs` | 改 | 类型 `MechaAnimData`、属性 `LocomotionAnimData`→`AnimData`、加 `FormerlySerializedAs` 无损迁移 |
+| `Mecha.asset` | 改 | 迁移保存；Inspector 手填三条占位曲线 |
 | `Statemachine/.../MechaMovementState.cs` | 改 | 油门边沿辅助；可选「抑制 Move」钩子供 HardLand |
 | `Statemachine/.../MechaMovementStateMachine.cs` | 改 | 注册 6 态 |
 | `Statemachine/.../State/Maneuver/MechaDashState.cs` | 新建 | 脉冲 + DashGate；不可打断 |
@@ -182,26 +181,34 @@ HardLand
 
 - [x] **Step 4: EditMode 垂直测试全绿**；`refresh_unity` 后跑 `MechaThrusterVerticalTests`。
 
-- [ ] **Step 5: 用户授权后再 commit**（中文 message，例：「机娘：实装 DashGate 与 P1 数据字段」）。
+- [x] **Step 5: 用户授权后再 commit**（中文 message，例：「机娘：实装 DashGate 与 P1 数据字段」）。
 
 ---
 
-### Task 2: 占位 AnimationMotionData 资产
+### Task 2: MechaAnimData 改名 + 机动占位曲线字段
 
 **Files:**
-- Create: `Assets/ScriptableObjects/Characters/Mecha/Motion/MechaDashMotion.asset`（名可调）
-- Create: 同目录 `MechaDashStopMotion.asset`、`MechaSprintStopMotion.asset`
-- Create: `Assets/Scrips/Characters/MechaPlayer/Data/MechaDashData.cs`（三个引用）
-- Modify: `MechaSO.cs` + `Mecha.asset`
+- Rename: `Assets/Scrips/Characters/MechaPlayer/Data/MechaLocomotionAnimData.cs` → `MechaAnimData.cs`（+ .meta 一起搬，guid 不变）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Data/ScriptableObject/MechaSO.cs`（类型 `MechaAnimData`、属性 `AnimData`、加 `[FormerlySerializedAs("LocomotionAnimData")]`）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/StateMachine/Movement/State/MechaMovementState.cs`（同步类型与属性名）
+- Modify: `Assets/ScriptableObjects/Characters/Mecha/Mecha.asset`（迁移保存 + Inspector 手填曲线）
 
-- [ ] **Step 1: 手写三条资产**  
-  - `BakedDuration` 建议：Dash ≈ 0.25–0.35 s；Stop ≈ 0.2–0.3 s  
-  - `SpeedCurve`：Dash 先冲高再回落；Stop 从当前语义峰值收到 0  
+- [x] **Step 1: 改名 + 无损迁移（三步）**
+  - ① 改代码：类 `MechaAnimData`、属性 `AnimData` + `[FormerlySerializedAs("LocomotionAnimData")]`
+  - ② MCP `refresh_unity` 编译 → `execute_code` 验证数据完整 → `SetDirty` + `SaveAssets` 强制按新字段名保存（确认 YAML 变 `<AnimData>k__BackingField:`）
+  - ③ 删 `FormerlySerializedAs` → 再验证（Idle/Walk/Run clip、WalkStop/RunStop 曲线不丢）
+
+- [x] **Step 2: `MechaAnimData` 加三个 `AnimationMotionData` 字段**
+  - `DashMotion` / `DashStopMotion` / `SprintStopMotion`（与 `WalkStopMotion` 同款内联字段，序列化在 `Mecha.asset` 内）
+
+- [x] **Step 3: `Mecha.asset` Inspector 手填三条占位曲线**
+  - `BakedDuration` 建议：Dash ≈ 0.25–0.35 s；Stop ≈ 0.2–0.3 s
+  - `SpeedCurve`：Dash 先冲高再回落；Stop 从当前语义峰值收到 0
   - `Animation` 可空；状态用 timer 推进 `normalizedTime += dt / BakedDuration`
 
-- [ ] **Step 2: `MechaDashData` 挂到 SO**；缺引用时 **抛异常**（勿静默）。
+- [x] **Step 4: 文档同步**：AGENTS.md「MechaSO holds ... LocomotionAnimData」、oneshot 设计 spec §4.2 同步为 `MechaAnimData` / `AnimData`（P0 历史计划不动）。
 
-- [ ] **Step 3: 授权后 commit。**
+- [ ] **Step 5: 授权后 commit**（中文 message，可拆「改名迁移」与「机动字段」两笔）。
 
 ---
 

@@ -203,7 +203,7 @@ editor and runtime halves is the serialized `AnimationMotionData`.
 ### Data
 
 - Mecha parameter assets: `Assets/ScriptableObjects/Characters/Mecha/`. `MechaSO`
-  holds `HorizontalData`, `VerticalData` and `LocomotionAnimData`; `Mecha.asset`
+  holds `HorizontalData`, `VerticalData` and `AnimData`; `Mecha.asset`
   carries the live values.
 - Collision-shape parameters stay on the component, matching the legacy player:
   `MechaPlayer.GroundingData` (probe layer/distance, float force, and the capsule

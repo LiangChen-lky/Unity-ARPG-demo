@@ -116,7 +116,7 @@ MechaThruster（唯一写入者）
 
 
 
-### 4.2 `MechaLocomotionAnimData`
+### 4.2 `MechaAnimData`（由 `MechaLocomotionAnimData` 改名）
 
 
 | 字段                 | 现形态              | 目标                       |

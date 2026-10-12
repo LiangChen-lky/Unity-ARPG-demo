@@ -67,7 +67,7 @@ public class MechaStoppingState : MechaGroundedState
         float midpoint = (walk + run) * 0.5f;
 
         return speed >= midpoint
-            ? LocomotionAnimData.RunStopMotion
-            : LocomotionAnimData.WalkStopMotion;
+            ? AnimData.RunStopMotion
+            : AnimData.WalkStopMotion;
     }
 }

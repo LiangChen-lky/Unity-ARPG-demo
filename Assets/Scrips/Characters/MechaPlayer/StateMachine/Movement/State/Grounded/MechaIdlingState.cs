@@ -6,7 +6,7 @@ public class MechaIdlingState : MechaGroundedState
     {
         base.Enter();
         stateMachine.MechaPlayer.Thruster.ClearHorizontalVelocity();
-        PlayAnimation(LocomotionAnimData.IdleAnimation);
+        PlayAnimation(AnimData.IdleAnimation);
     }
 
     protected override void OnGroundedUpdate()

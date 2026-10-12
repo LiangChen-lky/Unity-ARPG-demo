@@ -39,10 +39,10 @@ public class MechaLocomotionState : MechaGroundedState
         switch (tier)
         {
             case SpeedTier.Walk:
-                return LocomotionAnimData.WalkAnimation;
+                return AnimData.WalkAnimation;
 
             case SpeedTier.Run:
-                return LocomotionAnimData.RunAnimation;
+                return AnimData.RunAnimation;
 
             default:
                 throw new InvalidOperationException(

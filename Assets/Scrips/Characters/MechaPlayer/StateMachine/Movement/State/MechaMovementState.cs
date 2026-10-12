@@ -11,7 +11,7 @@ public class MechaMovementState : IState
         this.stateMachine = stateMachine;
     }
 
-    protected MechaLocomotionAnimData LocomotionAnimData => stateMachine.MechaPlayer.Data.LocomotionAnimData;
+    protected MechaAnimData AnimData => stateMachine.MechaPlayer.Data.AnimData;
 
     #region IState Methods
 

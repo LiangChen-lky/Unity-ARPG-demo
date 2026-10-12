@@ -7,5 +7,6 @@ public class MechaSO : ScriptableObject
 
     [field: SerializeField] public MechaVerticalData VerticalData { get; private set; } = new MechaVerticalData();
 
-    [field: SerializeField] public MechaLocomotionAnimData LocomotionAnimData { get; private set; } = new MechaLocomotionAnimData();
+    [field: SerializeField]
+    public MechaAnimData AnimData { get; private set; } = new MechaAnimData();
 }

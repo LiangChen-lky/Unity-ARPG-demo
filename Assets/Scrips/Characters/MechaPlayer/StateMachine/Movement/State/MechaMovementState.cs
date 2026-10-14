@@ -55,8 +55,13 @@ public class MechaMovementState : IState
             return;
         }
 
-        Vector3 movementDirection = GetMovementDirection();
         float speed = GetMovementSpeed();
+        if (speed <= 0f)
+        {
+            return;
+        }
+
+        Vector3 movementDirection = GetMovementDirection();
 
         stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(movementDirection * speed);
     }
@@ -154,6 +159,17 @@ public class MechaMovementState : IState
         return stateMachine.ReusableData.Intent.Move != Vector2.zero;
     }
 
+    // 水平速度由状态声明：地面按请求档，空中用统一空速；基类只读，不替状态决定。
+    protected void SetMovementSpeed(float speed)
+    {
+        stateMachine.ReusableData.HorizontalSpeed = speed;
+    }
+
+    protected float GetMovementSpeed()
+    {
+        return stateMachine.ReusableData.HorizontalSpeed;
+    }
+
     protected Vector3 GetMovementDirection()
     {
         Vector2 input = stateMachine.ReusableData.Intent.Move;
@@ -177,22 +193,6 @@ public class MechaMovementState : IState
         }
 
         return directionAngle;
-    }
-
-    protected float GetMovementSpeed()
-    {
-        switch (stateMachine.ReusableData.Intent.Tier)
-        {
-            case SpeedTier.Walk:
-                return stateMachine.MechaPlayer.Data.HorizontalData.WalkSpeed;
-
-            case SpeedTier.Run:
-                return stateMachine.MechaPlayer.Data.HorizontalData.RunSpeed;
-
-            default:
-                throw new InvalidOperationException(
-                    nameof(MechaMovementState) + " 没有 " + stateMachine.ReusableData.Intent.Tier + " 档的速度映射。");
-        }
     }
 
     protected Vector3 GetHorizontalVelocity()

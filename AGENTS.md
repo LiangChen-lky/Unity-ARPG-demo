@@ -75,14 +75,14 @@ construction, Unity lifecycle forwarding. No movement rules live there.
 
 **Input intent.** `MechaInputReader` (`Utilities/Input/`) is the only code that
 touches `MechaActions`, and the only code that knows the device. It translates
-input into an immutable `MechaIntent` (`Move`, `Tier`, `ThrottleHeld`,
+input into an immutable `MechaIntent` (`Move`, `Gear`, `ThrottleHeld`,
 `Vertical`); states switch on the result and never on the device.
 
 - `MechaIntent` carries levels, never edges. Input is sampled once per dynamic
   frame and consumed by 0..N physics steps, so a "just pressed this frame" flag
   would be dropped or double-consumed. Consumers that need an edge compare the
   level against the previous frame themselves.
-- `SpeedTier` / `VerticalIntent` are enums so impossible combinations (ascend and
+- `MoveGear` / `VerticalIntent` are enums so impossible combinations (ascend and
   descend together) cannot be expressed; the conflict rule exists in exactly one
   place (`MechaInputReader.ResolveVertical`).
 - The walk/run tier is decided once in the reader. Movement states must not

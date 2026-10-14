@@ -8,6 +8,7 @@ public class MechaFlightState : MechaMovementState
     {
         base.Enter();
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.FlightControl;
+        SetMovementSpeed(stateMachine.MechaPlayer.Data.HorizontalData.AirSpeed);
 
         // 贴地起飞时给最小上升速度，避免被 GroundFloat 吸回地面。
         if (stateMachine.MechaPlayer.Thruster.IsGrounded)

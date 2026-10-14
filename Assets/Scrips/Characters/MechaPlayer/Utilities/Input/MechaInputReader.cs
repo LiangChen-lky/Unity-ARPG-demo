@@ -25,22 +25,22 @@ public class MechaInputReader
         // Move 传归一化方向，幅度只参与判档。
         return new MechaIntent(
             move.normalized,
-            ResolveTier(move),
+            ResolveGear(move),
             mechaActions.Throttle.IsPressed(),
             ResolveVertical());
     }
 
-    // 幅度落在走行区间，或键鼠走行开关打开，都判为 1 档。
-    private SpeedTier ResolveTier(Vector2 move)
+    // 幅度落在走行区间，或键鼠走行开关打开，都判为走档。
+    private MoveGear ResolveGear(Vector2 move)
     {
         if (move == Vector2.zero)
         {
-            return SpeedTier.Idle;
+            return MoveGear.Idle;
         }
 
         return move.magnitude < horizontalData.WalkInputThreshold || shouldWalk
-            ? SpeedTier.Walk
-            : SpeedTier.Run;
+            ? MoveGear.Walk
+            : MoveGear.Run;
     }
 
     // 上升优先于下压。

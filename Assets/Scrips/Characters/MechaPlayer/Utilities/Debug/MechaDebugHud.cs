@@ -48,7 +48,8 @@ public class MechaDebugHud : MonoBehaviour
 
         return "水平速度 : " + horizontalVelocity.magnitude.ToString("0.00") + " m/s\n"
             + "垂直速度 : " + velocity.y.ToString("0.00") + " m/s\n"
-            + "档位     : " + DescribeSpeedTier(intent.Tier) + "\n"
+            + "档位请求 : " + DescribeGear(intent.Gear) + "\n"
+            + "档位速度 : " + player.MovementStateMachine.ReusableData.HorizontalSpeed.ToString("0.00") + " m/s\n"
             + "油门     : " + (intent.ThrottleHeld ? "按住" : "松开") + "\n"
             + "垂直意图 : " + DescribeVerticalIntent(intent.Vertical) + "\n"
             + "垂直政策 : " + player.MovementStateMachine.ReusableData.VerticalPolicy + "\n"
@@ -57,21 +58,21 @@ public class MechaDebugHud : MonoBehaviour
             + "状态     : " + player.MovementStateMachine.CurrentStateName;
     }
 
-    private static string DescribeSpeedTier(SpeedTier tier)
+    private static string DescribeGear(MoveGear gear)
     {
-        switch (tier)
+        switch (gear)
         {
-            case SpeedTier.Idle:
-                return "0 Idle";
+            case MoveGear.Idle:
+                return "待机";
 
-            case SpeedTier.Walk:
-                return "1 Walk";
+            case MoveGear.Walk:
+                return "走";
 
-            case SpeedTier.Run:
-                return "2 Run";
+            case MoveGear.Run:
+                return "跑";
 
             default:
-                return "3 Boost";
+                return gear.ToString();
         }
     }
 

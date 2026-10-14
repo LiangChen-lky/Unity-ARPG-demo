@@ -3,14 +3,14 @@ using Animancer;
 
 public class MechaLocomotionState : MechaGroundedState
 {
-    private SpeedTier playingTier;
+    private MoveGear playingGear;
 
     public MechaLocomotionState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
     public override void Enter()
     {
         base.Enter();
-        PlayLocomotionLoopForCurrentTier();
+        ApplyCurrentGear();
     }
 
     protected override void OnGroundedUpdate()
@@ -21,32 +21,51 @@ public class MechaLocomotionState : MechaGroundedState
             return;
         }
 
-        // 只有换档才重播，避免重置归一化时间。
-        if (stateMachine.ReusableData.Intent.Tier != playingTier)
+        // 只有换档才重播与改速，避免重置归一化时间。
+        if (stateMachine.ReusableData.Intent.Gear != playingGear)
         {
-            PlayLocomotionLoopForCurrentTier();
+            ApplyCurrentGear();
         }
     }
 
-    private void PlayLocomotionLoopForCurrentTier()
+    // 换档同时改动画与速度：速度由本状态声明，基类 Move 只读。
+    private void ApplyCurrentGear()
     {
-        playingTier = stateMachine.ReusableData.Intent.Tier;
-        PlayAnimation(GetLoopAnimation(playingTier));
+        playingGear = stateMachine.ReusableData.Intent.Gear;
+        SetMovementSpeed(GetGearSpeed(playingGear));
+        PlayAnimation(GetLoopAnimation(playingGear));
     }
 
-    private ClipTransition GetLoopAnimation(SpeedTier tier)
+    // 档位速度只在这里选：Locomotion 是唯一知道当前档位的状态。
+    private float GetGearSpeed(MoveGear gear)
     {
-        switch (tier)
+        switch (gear)
         {
-            case SpeedTier.Walk:
+            case MoveGear.Walk:
+                return stateMachine.MechaPlayer.Data.HorizontalData.WalkSpeed;
+
+            case MoveGear.Run:
+                return stateMachine.MechaPlayer.Data.HorizontalData.RunSpeed;
+
+            default:
+                throw new InvalidOperationException(
+                    nameof(MechaLocomotionState) + " 没有 " + gear + " 档的速度。");
+        }
+    }
+
+    private ClipTransition GetLoopAnimation(MoveGear gear)
+    {
+        switch (gear)
+        {
+            case MoveGear.Walk:
                 return AnimData.WalkAnimation;
 
-            case SpeedTier.Run:
+            case MoveGear.Run:
                 return AnimData.RunAnimation;
 
             default:
                 throw new InvalidOperationException(
-                    nameof(MechaLocomotionState) + " 没有 " + tier + " 档的移动循环动画。");
+                    nameof(MechaLocomotionState) + " 没有 " + gear + " 档的移动循环动画。");
         }
     }
 }

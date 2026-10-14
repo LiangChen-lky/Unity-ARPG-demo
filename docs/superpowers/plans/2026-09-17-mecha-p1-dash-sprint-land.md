@@ -38,7 +38,7 @@
 ### 0.1 转移表（P1 增量）
 
 ```text
-Idle / Locomotion / Flight / Sprint / Fall
+Idle / Locomotion / Flight / Sprint / Fall / Stopping
   + 油门边沿（上升沿）     → Dash
 
 Dash 结束
@@ -70,7 +70,7 @@ HardLand
 ### 0.2 验收句
 
 **P1a：**  
-> 允许源（含 Fall/Idle）油门边沿 → Dash（不可打断）→ 仍按住进 Sprint（`BoostSpeed`，零输入沿机头）/ 已松进 DashStop → 空中收束可 Fall；贴地松油门 → SprintStop。全程 `DashGate`。动画可缺。Console 无错。
+> 允许源（含 Fall/Idle/Stopping）油门边沿 → Dash（不可打断）→ 仍按住进 Sprint（`BoostSpeed`，零输入沿机头）/ 已松进 DashStop → 空中收束可 Fall；贴地松油门 → SprintStop。全程 `DashGate`。动画可缺。Console 无错。
 
 **P1b：**  
 > Fall 触地按 `fallDistance`（Enter 记 Y）与 `HardFallDistance`：低于 → LightLand（清速、可移动取消、可 Flight）；不低于 → HardLand（清速、锁 Move、吞 Ascend；仅 Dash 可打断）。两态无位移曲线。
@@ -208,7 +208,7 @@ HardLand
 
 - [x] **Step 4: 文档同步**：AGENTS.md「MechaSO holds ... LocomotionAnimData」、oneshot 设计 spec §4.2 同步为 `MechaAnimData` / `AnimData`（P0 历史计划不动）。
 
-- [ ] **Step 5: 授权后 commit**（中文 message，可拆「改名迁移」与「机动字段」两笔）。
+- [x] **Step 5: 授权后 commit**（中文 message，可拆「改名迁移」与「机动字段」两笔）。
 
 ---
 
@@ -221,7 +221,7 @@ HardLand
 - Create: `State/Maneuver/MechaSprintState.cs`
 - Create: `State/Maneuver/MechaSprintStopState.cs`
 - Modify: `MechaMovementStateMachine.cs`
-- Modify: Idle / Locomotion / Flight / Falling（边沿 → Dash）
+- Modify: Idle / Locomotion / Flight / Falling / Stopping（边沿 → Dash）
 - Modify: `MechaDebugHud.cs`
 
 - [ ] **Step 1: 基类边沿 API**
@@ -241,7 +241,7 @@ protected bool TryConsumeThrottleEdge()
 
 - [ ] **Step 2: 实现四态**（契约见 §2）；Dash/Sprint Enter 设 `DashGate` 并清垂速。
 
-- [ ] **Step 3: 允许源接线**；Stopping **不**接 Dash（避免停步中点按；需要则 P2）。
+- [ ] **Step 3: 允许源接线**；Stopping 接油门边沿 → Dash（用户 2026-10-12 定）；DashStop/SprintStop **不**接（不可打断，P1 保持）。
 
 - [ ] **Step 4: 编译 0 error；用户 Play 按 P1a 验收句。**
 

@@ -3,14 +3,14 @@ using UnityEngine;
 public class MechaInputReader
 {
     private readonly PlayerInputAction.MechaActions mechaActions;
-    private readonly MechaHorizontalData horizontalData;
+    private readonly MechaInputData inputData;
 
     private bool shouldWalk;
 
-    public MechaInputReader(PlayerInputAction.MechaActions mechaActions, MechaHorizontalData horizontalData)
+    public MechaInputReader(PlayerInputAction.MechaActions mechaActions, MechaInputData inputData)
     {
         this.mechaActions = mechaActions;
-        this.horizontalData = horizontalData;
+        this.inputData = inputData;
     }
 
     public MechaIntent Read()
@@ -38,7 +38,7 @@ public class MechaInputReader
             return MoveGear.Idle;
         }
 
-        return move.magnitude < horizontalData.WalkInputThreshold || shouldWalk
+        return move.magnitude < inputData.WalkInputThreshold || shouldWalk
             ? MoveGear.Walk
             : MoveGear.Run;
     }

@@ -10,7 +10,7 @@ public class MechaSprintState : MechaMovementState
         base.Enter();
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.DashGate;
         stateMachine.MechaPlayer.Thruster.ClearVerticalVelocity();
-        SetMovementSpeed(stateMachine.MechaPlayer.Data.HorizontalData.BoostSpeed);
+        SetMovementSpeed(Data.ManeuverData.SprintData.Speed);
 
         // 从 Dash 切来时停掉曲线，水平改由本态输入驱动。
         stateMachine.MechaPlayer.CurveSampler.Stop();

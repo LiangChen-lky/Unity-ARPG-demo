@@ -10,6 +10,8 @@ public abstract class MechaStoppingState : MechaMovementState
 
     public MechaStoppingState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
+    protected MechaStopData StopData => Data.StopData;
+
     protected abstract AnimationMotionData StopMotion { get; }
 
     protected virtual MechaVerticalPolicy StopPolicy => MechaVerticalPolicy.GroundFloat;

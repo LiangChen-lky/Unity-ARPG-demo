@@ -25,19 +25,4 @@ public class MechaVerticalData
     [field: Tooltip("当前 vy 逼近升/降目标的加速度（m/s²）。")]
     [field: SerializeField]
     public float VerticalAcceleration { get; private set; } = 40f;
-
-    [field: Header("起飞")]
-    [field: Tooltip("从贴地切入 Flight 时赋予的最小向上速度，用于尽快离开地面效应射程。")]
-    [field: SerializeField]
-    public float TakeoffVerticalSpeed { get; private set; } = 5f;
-
-    [field: Header("落地分级（P1 Land）")]
-    [field: SerializeField]
-    public float HardFallDistance { get; private set; } = 3f;
-
-    [field: SerializeField]
-    public float LightLandDuration { get; private set; } = 0.15f;
-
-    [field: SerializeField]
-    public float HardLandDuration { get; private set; } = 0.45f;
 }

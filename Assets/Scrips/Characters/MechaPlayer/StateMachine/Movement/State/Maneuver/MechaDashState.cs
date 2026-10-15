@@ -14,7 +14,7 @@ public class MechaDashState : MechaMovementState
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.DashGate;
         stateMachine.MechaPlayer.Thruster.ClearVerticalVelocity();
 
-        AnimationMotionData motionData = AnimData.DashMotion;
+        AnimationMotionData motionData = Data.ManeuverData.DashData.Motion;
         stateMachine.MechaPlayer.CurveSampler.Begin(motionData, GetEntryDirection(), 0f);
         bakedDuration = motionData.BakedDuration;
         normalizedTime = 0f;

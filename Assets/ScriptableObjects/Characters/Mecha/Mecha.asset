@@ -12,55 +12,128 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f51e23378d5909f4f9feadf8a74dc8fe, type: 3}
   m_Name: Mecha
   m_EditorClassIdentifier: Assembly-CSharp::MechaSO
-  <HorizontalData>k__BackingField:
+  <InputData>k__BackingField:
     <WalkInputThreshold>k__BackingField: 0.5
-    <WalkSpeed>k__BackingField: 2
-    <RunSpeed>k__BackingField: 5
-    <BoostSpeed>k__BackingField: 28
-    <AirSpeed>k__BackingField: 5
+  <RotationData>k__BackingField:
     <TargetRotationReachTime>k__BackingField: 0.14
-  <VerticalData>k__BackingField:
-    <Gravity>k__BackingField: -17.6
-    <GlideSpeed>k__BackingField: 12
-    <AscendSpeed>k__BackingField: 8
-    <DescendSpeed>k__BackingField: 10
-    <VerticalAcceleration>k__BackingField: 40
-    <TakeoffVerticalSpeed>k__BackingField: 5
-    <HardFallDistance>k__BackingField: 3
-    <LightLandDuration>k__BackingField: 0.15
-    <HardLandDuration>k__BackingField: 0.45
-  <AnimData>k__BackingField:
-    <IdleAnimation>k__BackingField:
-      _FadeDuration: 0.2
-      _Speed: 1
-      _Events:
-        _NormalizedTimes: []
-        _Callbacks: []
-        _Names: []
-      _Clip: {fileID: 4253738223032120959, guid: 09695cb283eb9034a889da818172ab96,
-        type: 3}
-      _NormalizedStartTime: NaN
-    <WalkAnimation>k__BackingField:
-      _FadeDuration: 0.2
-      _Speed: 1
-      _Events:
-        _NormalizedTimes: []
-        _Callbacks: []
-        _Names: []
-      _Clip: {fileID: 1827226128182048838, guid: 51eec3443477784469dcfa343586a3ca,
-        type: 3}
-      _NormalizedStartTime: NaN
-    <RunAnimation>k__BackingField:
-      _FadeDuration: 0.2
-      _Speed: 1
-      _Events:
-        _NormalizedTimes: []
-        _Callbacks: []
-        _Names: []
-      _Clip: {fileID: 1356218273497202582, guid: 9b6502186508a054fb4e068f8db38363,
-        type: 3}
-      _NormalizedStartTime: NaN
-    <WalkStopMotion>k__BackingField:
+  <GroundedData>k__BackingField:
+    <IdleData>k__BackingField:
+      <Animation>k__BackingField:
+        _FadeDuration: 0.2
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: 4253738223032120959, guid: 09695cb283eb9034a889da818172ab96,
+          type: 3}
+        _NormalizedStartTime: NaN
+    <WalkData>k__BackingField:
+      <Speed>k__BackingField: 2
+      <Animation>k__BackingField:
+        _FadeDuration: 0.2
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: 1827226128182048838, guid: 51eec3443477784469dcfa343586a3ca,
+          type: 3}
+        _NormalizedStartTime: NaN
+    <RunData>k__BackingField:
+      <Speed>k__BackingField: 5
+      <Animation>k__BackingField:
+        _FadeDuration: 0.2
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: 1356218273497202582, guid: 9b6502186508a054fb4e068f8db38363,
+          type: 3}
+        _NormalizedStartTime: NaN
+    <LandingData>k__BackingField:
+      <HardFallDistance>k__BackingField: 3
+      <LightLandDuration>k__BackingField: 0.15
+      <HardLandDuration>k__BackingField: 0.45
+  <AirborneData>k__BackingField:
+    <AirSpeed>k__BackingField: 5
+    <FlightData>k__BackingField:
+      <TakeoffVerticalSpeed>k__BackingField: 5
+  <ManeuverData>k__BackingField:
+    <DashData>k__BackingField:
+      <Motion>k__BackingField:
+        animation:
+          _FadeDuration: 0.25
+          _Speed: 1
+          _Events:
+            _NormalizedTimes: []
+            _Callbacks: []
+            _Names: []
+          _Clip: {fileID: 7400000, guid: 83e482dc33341b5408ac992d317defe0, type: 2}
+          _NormalizedStartTime: NaN
+        speedCurve:
+          serializedVersion: 2
+          m_Curve:
+          - serializedVersion: 3
+            time: 0
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 0.05
+            value: 16
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 0.1
+            value: 28
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 0.18
+            value: 14
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          - serializedVersion: 3
+            time: 0.3
+            value: 0
+            inSlope: 0
+            outSlope: 0
+            tangentMode: 0
+            weightedMode: 0
+            inWeight: 0
+            outWeight: 0
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        rotationCurve:
+          serializedVersion: 2
+          m_Curve: []
+          m_PreInfinity: 2
+          m_PostInfinity: 2
+          m_RotationOrder: 4
+        bakedDuration: 0.3
+    <SprintData>k__BackingField:
+      <Speed>k__BackingField: 28
+  <StopData>k__BackingField:
+    <WalkMotion>k__BackingField:
       animation:
         _FadeDuration: 0.25
         _Speed: 1
@@ -920,7 +993,7 @@ MonoBehaviour:
         m_PostInfinity: 2
         m_RotationOrder: 4
       bakedDuration: 1.5000001
-    <RunStopMotion>k__BackingField:
+    <RunMotion>k__BackingField:
       animation:
         _FadeDuration: 0.25
         _Speed: 1
@@ -1690,75 +1763,7 @@ MonoBehaviour:
         m_PostInfinity: 2
         m_RotationOrder: 4
       bakedDuration: 1.3333334
-    <DashMotion>k__BackingField:
-      animation:
-        _FadeDuration: 0.25
-        _Speed: 1
-        _Events:
-          _NormalizedTimes: []
-          _Callbacks: []
-          _Names: []
-        _Clip: {fileID: 7400000, guid: 83e482dc33341b5408ac992d317defe0, type: 2}
-        _NormalizedStartTime: NaN
-      speedCurve:
-        serializedVersion: 2
-        m_Curve:
-        - serializedVersion: 3
-          time: 0
-          value: 0
-          inSlope: 0
-          outSlope: 0
-          tangentMode: 0
-          weightedMode: 0
-          inWeight: 0
-          outWeight: 0
-        - serializedVersion: 3
-          time: 0.05
-          value: 16
-          inSlope: 0
-          outSlope: 0
-          tangentMode: 0
-          weightedMode: 0
-          inWeight: 0
-          outWeight: 0
-        - serializedVersion: 3
-          time: 0.1
-          value: 28
-          inSlope: 0
-          outSlope: 0
-          tangentMode: 0
-          weightedMode: 0
-          inWeight: 0
-          outWeight: 0
-        - serializedVersion: 3
-          time: 0.18
-          value: 14
-          inSlope: 0
-          outSlope: 0
-          tangentMode: 0
-          weightedMode: 0
-          inWeight: 0
-          outWeight: 0
-        - serializedVersion: 3
-          time: 0.3
-          value: 0
-          inSlope: 0
-          outSlope: 0
-          tangentMode: 0
-          weightedMode: 0
-          inWeight: 0
-          outWeight: 0
-        m_PreInfinity: 2
-        m_PostInfinity: 2
-        m_RotationOrder: 4
-      rotationCurve:
-        serializedVersion: 2
-        m_Curve: []
-        m_PreInfinity: 2
-        m_PostInfinity: 2
-        m_RotationOrder: 4
-      bakedDuration: 0.3
-    <ManeuverStopMotion>k__BackingField:
+    <ManeuverMotion>k__BackingField:
       animation:
         _FadeDuration: 0.25
         _Speed: 1
@@ -1826,6 +1831,10 @@ MonoBehaviour:
         m_PostInfinity: 2
         m_RotationOrder: 4
       bakedDuration: 0.25
-    references:
-      version: 2
+  <VerticalData>k__BackingField:
+    <Gravity>k__BackingField: -17.6
+    <GlideSpeed>k__BackingField: 12
+    <AscendSpeed>k__BackingField: 8
+    <DescendSpeed>k__BackingField: 10
+    <VerticalAcceleration>k__BackingField: 40
       RefIds: []

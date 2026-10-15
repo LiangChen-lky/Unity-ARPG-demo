@@ -11,7 +11,9 @@ public class MechaMovementState : IState
         this.stateMachine = stateMachine;
     }
 
-    protected MechaAnimData AnimData => stateMachine.MechaPlayer.Data.AnimData;
+    protected MechaSO Data => stateMachine.MechaPlayer.Data;
+
+    protected MechaRotationData RotationData => Data.RotationData;
 
     // 本帧刚按下的油门边沿，由允许源状态在 Update 开头消费。
     protected bool ThrottleEdge { get; private set; }
@@ -113,7 +115,7 @@ public class MechaMovementState : IState
             return;
         }
 
-        float smoothTime = stateMachine.MechaPlayer.Data.HorizontalData.TargetRotationReachTime
+        float smoothTime = RotationData.TargetRotationReachTime
             - stateMachine.ReusableData.DampedTargetRotationPassedTime;
 
         float smoothingYAngle = Mathf.SmoothDampAngle(

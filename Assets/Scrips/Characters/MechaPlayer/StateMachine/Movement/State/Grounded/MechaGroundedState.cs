@@ -2,6 +2,8 @@ public class MechaGroundedState : MechaMovementState
 {
     public MechaGroundedState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
+    protected MechaGroundedData GroundedData => Data.GroundedData;
+
     public override void Enter()
     {
         base.Enter();

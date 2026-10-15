@@ -6,7 +6,7 @@ public class MechaFallingState : MechaMovementState
     {
         base.Enter();
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.Ballistic;
-        SetMovementSpeed(stateMachine.MechaPlayer.Data.HorizontalData.AirSpeed);
+        SetMovementSpeed(Data.AirborneData.AirSpeed);
     }
 
     public override void Update()

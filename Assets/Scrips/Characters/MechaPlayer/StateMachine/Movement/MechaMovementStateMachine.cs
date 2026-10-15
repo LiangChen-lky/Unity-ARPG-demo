@@ -25,7 +25,7 @@ public class MechaMovementStateMachine : StateMachine
     {
         MechaPlayer = player;
         ReusableData = new MechaReusableData();
-        IntentReader = new MechaInputReader(player.Input.MechaActions, player.Data.HorizontalData);
+        IntentReader = new MechaInputReader(player.Input.MechaActions, player.Data.InputData);
 
         IdlingState = new MechaIdlingState(this);
         WalkingState = new MechaWalkingState(this);

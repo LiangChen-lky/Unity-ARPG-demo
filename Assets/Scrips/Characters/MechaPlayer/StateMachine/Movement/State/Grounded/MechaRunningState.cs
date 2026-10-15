@@ -10,7 +10,7 @@ public class MechaRunningState : MechaLocomotionState
     public override void Enter()
     {
         base.Enter();
-        SetMovementSpeed(stateMachine.MechaPlayer.Data.HorizontalData.RunSpeed);
-        PlayAnimation(AnimData.RunAnimation);
+        SetMovementSpeed(GroundedData.RunData.Speed);
+        PlayAnimation(GroundedData.RunData.Animation);
     }
 }

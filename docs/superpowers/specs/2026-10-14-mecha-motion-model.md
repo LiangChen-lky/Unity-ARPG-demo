@@ -13,7 +13,7 @@
 
 | 轴 | 回答 | 载体 |
 |---|---|---|
-| 水平速度轴 | 我多快 | 地面＝请求档速度（Walk / Run）；空中＝统一空速 `AirSpeed`（Flight 与 Fall 共用，不跟走行档）；一次性动作走曲线 |
+| 水平速度轴 | 我多快 | 地面＝请求档速度（Walk / Run）；空中＝统一空速 `AirSpeed`（Flight 与 Fall 共用，不跟走行档）；一次性动作走曲线（当前只有锁定方向模式：曲线只给速度） |
 | 垂直高度轴 | 我在多高 | `MechaVerticalPolicy`（GroundFloat / FlightControl / Ballistic / DashGate） |
 
 两轴正交：档位不决定高度，高度政策不决定速度。
@@ -35,7 +35,9 @@
 | 旋转 | `MechaMovementState`（`MoveRotation` 唯一调用点） | 状态只提供方向 |
 | 贴地 | `MechaGrounding.CheckGround`（每物理步一次 + 构造一次） | Thruster 与状态只读结果 |
 | 曲线采样 | `MechaMovementState`（每步一次） | `MechaMotionCurve` 只计算 |
-| 曲线进度 | 状态喂入；真烘焙后统一 Animancer `NormalizedTime`，占位期用 timer | 曲线类不读时间源 |
+| 曲线段速度 | `MechaMotionCurve` 采样所得直接提交候选，不经载体 | 曲线类只计算，不写刚体 |
+| 曲线进度 | 状态在 `Begin` 时一并给起始进度，之后每帧喂入（真烘焙后统一 Animancer `NormalizedTime`，占位期用 timer） | 曲线类不读时间源 |
+| 曲线生命周期 | `Begin`/`Stop` 与 `Enter`/`Exit` 同界，同一时刻只被一个状态持有 | 状态不得把曲线留给下一个状态 |
 | 油门边沿 | 基类 `HandleInput` 从电平跨帧派生，允许源状态在 `Update` 消费 | `MechaIntent` 只带电平 |
 
 ## 4. 状态职责边界与判断口诀
@@ -47,6 +49,8 @@
 - **停步不是三个状态**：一个 `MechaStoppingState` + 每档 `MechaStopData`（曲线 / 后摇时刻 / 可取消性）；入口通过 `ReusableData.PendingStopGear` 显式传档，禁止按当前速度反推。
 - **Dash 是状态**：拓扑不同——只能从油门上升沿进入、进入后不可打断、结束分流 Sprint / DashStop。
 - **介质是状态划分**：Grounded / Flight / Fall；依据是玩法事实（Flight 取代 Jump）。
+- **曲线相＝状态生命周期**：同一时刻曲线只被一个状态持有；`Begin` 带起始进度，故「激活但无进度」不可构造，曲线段不会静默空转。
+- **曲线两模式**：锁定方向＝只给速度、方向由入口锁定；曲线驱动＝速度与偏航都归曲线。生产代码当前只用前者，后者与 `MotionDriver` 对等保留。
 
 ## 5. 与 ARPG 的关系（判据）
 

@@ -119,13 +119,18 @@ and the mecha would hover in place.
 curve-driven one-shot action applies the incremental yaw from the curve there.
 While `MechaMotionCurve.IsActive`, damping stands down — the switch is the curve
 being *active*, not whether the current step produced a sample, so the first
-physics step of an action cannot be rotated twice.
+physics step of an action cannot be rotated twice. Every production curve
+action uses the locked-direction overload, so the curve supplies speed only; the
+curve-driven overload (incremental yaw) is kept as the `MotionDriver` twin and is
+covered by `MechaMotionCurveTests`.
 
 **Motion curves.** `MechaMotionCurve` (`Utilities/Motion/`) samples a baked
 `AnimationMotionData` into a `MechaHorizontalSample` and never touches the
-Rigidbody. Its two `Begin` overloads mirror the legacy `MotionDriver`, but the
-split between sampling and writing is deliberate — do not merge the two classes
-without deciding whether the mecha keeps its one-write-per-step discipline.
+Rigidbody. Its `Begin` overloads mirror the legacy `MotionDriver`'s two modes, but take the
+starting normalized progress as well: an active curve always has progress, so the
+illegal "active without progress" state cannot be constructed. The split between
+sampling and writing is deliberate — do not merge the two classes without
+deciding whether the mecha keeps its one-write-per-step discipline.
 
 ### Legacy Player Composition
 

@@ -1,7 +1,7 @@
 # 机娘运动模块审计：逐模块择优（ARPG vs 机娘）
 
 日期：2026-10-14
-状态：Task 1 已实现（待用户 Play 验收）；Task 2 起未开工
+状态：Task 1 已实现（待用户 Play 验收）；Task 0 前置小修已实现（未提交、未跑 EditMode）；Task 2 起未开工
 承接：本文件是 `specs/2026-10-14-mecha-motion-model.md` 的判据附录——模型写「是什么」，本文件写「为什么机娘这样、ARPG 那样」。
 前置：P1 Task3（Maneuver 四态 + 基类签名 + 允许源接线）已撤销（`git stash@{0}`），按本文件重建。
 
@@ -38,6 +38,26 @@
 | C Locomotion 是否拆 Walk / Run | **不拆**：档位差异用每档 Data 表达，拆状态只会复制类 |
 
 ## 3. 改造任务
+
+### Task 0: 曲线进度契约（前置小修）
+
+**Files:** `Utilities/Motion/MechaMotionCurve.cs`、`State/Grounded/MechaStoppingState.cs`、`Assets/Tests/Editor/MechaMotionCurveTests.cs`
+
+- [x] Step 1: `Begin` 并入起始进度（`Begin(data, direction, startNormalizedTime)` / `Begin(data, startNormalizedTime)`），删 `hasNormalizedTime`——「激活但无进度」不可构造
+- [x] Step 2: `MechaStoppingState.Enter` 传 `stoppingAnimationState.NormalizedTime`
+- [x] Step 3: 测试改为 `TrySampleFailsBeforeBegin` + `BeginCarriesStartProgressSoTheFirstSampleSucceeds`，其余 `Begin` 调用点补起始进度
+- [x] Step 4: 两个程序集 `dotnet build` exit 0 / 0 error
+- [ ] Step 5: 机娘 EditMode 未跑；Play 时留意停步的第一个物理步现在就会写曲线速度（此前静默跳一步）
+
+**来源：** 09-16 设计（`specs/2026-09-16-mecha-oneshot-motion-curve-design.md` §3.1）已写明 `TrySample` 失败时「调用方不得静默当零速」，实现只做了「返回 false」而基类静默 `return`；Task 0 是该契约的落地。
+
+**原因：** `StateMachine.Update()` 只调当前状态的 `Update`，而 `ChangeState` 是在旧状态的 `Update` 内完成 Exit→Enter 的，新状态的 `Update` 当帧不再运行；Unity 顺序又是 FixedUpdate → Update。故进入曲线状态后的**第一个物理步必然没有进度**，旧实现 `TrySample` 返回 false 后静默 `return`（速度与旋转都不写）。曲线泄漏（忘 `Stop`）更会让后续状态永久走曲线段。
+
+**后续调用方：** Task 2 与重建的 Maneuver 四态必须按 `Begin(..., startNormalizedTime)` 调用（`git stash@{0}` 里的旧四态仍是旧签名，重建时改）。
+
+**残余风险：** 曲线泄漏不被本次改动覆盖（漏喂进度已不可构造，但「激活且进度陈旧」仍可能），由 Task 4 的静态护栏兜底。
+
+**CurveDriven 处置（2026-10-14）：** 保留代码。生产只用锁定方向模式；`CurveDriven`（增量偏航）与 `MotionDriver` 对等保留，已有 2 个用例覆盖；删它要动 6 处且不换回任何运行时收益。
 
 ### Task 1: 档位单一载体（速度权收回）
 
@@ -79,7 +99,7 @@
 
 ### Task 4: 护栏与文档
 
-- [ ] Step 1: `MechaArchitectureTests` 补一条：只有 `MechaMovementState` 分派 `PhysicsUpdate`
+- [ ] Step 1: `MechaArchitectureTests` 补两条：只有 `MechaMovementState` 分派 `PhysicsUpdate`；凡调用 `MotionCurve.Begin` 的文件必须调用 `MotionCurve.Stop`
 - [ ] Step 2: `AGENTS.md` 同步：Mecha 段指向模型文档；删掉 `SpeedTier` / `GetMovementSpeed` 的旧描述
 - [ ] Step 3: 模型文档与本文交叉引用；P1 计划 `2026-09-17-mecha-p1-dash-sprint-land.md` 标注「Task3 已被本文取代」
 

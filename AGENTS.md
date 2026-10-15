@@ -65,9 +65,12 @@ construction, Unity lifecycle forwarding. No movement rules live there.
   (while `MechaCurveSampler.IsActive`, so a one-shot action drives displacement
   and yaw) or the **input segment** (damping toward the input direction plus a
   tier-speed candidate).
-  `MechaGroundedState` adds the ground-only states (Idle / Locomotion /
-  Stopping) and owns `Ascend -> Flight` plus "probe lost -> Fall". Flight and
-  Fall are aerial states and do **not** inherit `MechaGroundedState`; Dash and
+  `MechaGroundedState` adds the ground-only states (`MechaIdlingState` and
+  `MechaLocomotionState` -> `MechaWalkingState` / `MechaRunningState`) and owns
+  `Ascend -> Flight` plus "probe lost -> Fall". The stop family lives in
+  `State/Stopping/` (`MechaStoppingState` skeleton + walk / run / maneuver
+  stops), a peer of `Grounded/`, `Airborne/` and `Maneuver/`. Flight and Fall
+  are airborne states and do **not** inherit `MechaGroundedState`; Dash and
   Sprint are ground-and-air and must not either.
 - `MechaReusableData` survives state changes. Rotation-damping state must live
   there, never in a field of a state — swapping states would reset the damping
@@ -200,7 +203,7 @@ editor and runtime halves is the serialized `AnimationMotionData`.
   awaiting PlayMode sign-off. P1 (Dash / Sprint / `DashGate` / Light and Hard
   landing) is planned in
   `docs/superpowers/plans/2026-09-17-mecha-p1-dash-sprint-land.md`.
-- Aerial states play no animation yet, and the P1 Dash / Sprint stop actions use
+- Airborne states play no animation yet, and the P1 Dash / Sprint stop actions use
   hand-written placeholder `AnimationMotionData` until real baking lands.
 - The legacy player deceleration-to-baked-curve migration is finished: no `TODO`
   markers and no `[Obsolete]` members remain.
@@ -208,8 +211,10 @@ editor and runtime halves is the serialized `AnimationMotionData`.
 ### Data
 
 - Mecha parameter assets: `Assets/ScriptableObjects/Characters/Mecha/`. `MechaSO`
-  holds `HorizontalData`, `VerticalData` and `AnimData`; `Mecha.asset`
-  carries the live values.
+  holds `InputData`, `RotationData`, `GroundedData`, `AirborneData`,
+  `ManeuverData`, `StopData` and `VerticalData`; each state's own data classes
+  live under `Data/States/`, mirroring the state tree. `Mecha.asset` carries the
+  live values.
 - Collision-shape parameters stay on the component, matching the legacy player:
   `MechaPlayer.GroundingData` (probe layer/distance, float force, and the capsule
   default height / centre / radius plus `StepHeightPercentage`) is serialized per
@@ -316,7 +321,7 @@ Assets/
 |   |   |-- MechaPlayer/                # target stack (final form)
 |   |   |   |-- Data/                   # Mecha*Data, States/, ScriptableObject/MechaSO
 |   |   |   |-- MechaPlayer.cs
-|   |   |   |-- StateMachine/Movement/  # State/, State/Grounded, State/Aerial
+|   |   |   |-- StateMachine/Movement/  # State/, State/{Grounded, Airborne, Maneuver, Stopping}
 |   |   |   `-- Utilities/              # Input, Motion, Velocity, Colliders, Debug
 |   |   `-- Player/                     # legacy stack + shared character infra
 |   |       |-- AttackSystem/           # CombatExecutor

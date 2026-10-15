@@ -1,7 +1,7 @@
 # 机娘运动模块审计：逐模块择优（ARPG vs 机娘）
 
 日期：2026-10-14
-状态：Task 0 已提交（`1f7898b` / `61dbfea` / `31ae3e6`）且 EditMode 机娘 28/28 全绿；Task 1 已实现；**Task 2 经三次改判后按 ARPG 拆分落地**（未提交，待 Play 验收）；Task 3 起未开工
+状态：Task 0 已提交（`1f7898b` / `61dbfea` / `31ae3e6`）且 EditMode 机娘 28/28 全绿；Task 1 已实现；**Task 2 经三次改判后按 ARPG 拆分落地**（已提交 `e757d2f` / `51571f2`）；**Task 3 数据按状态分类已落地**（未提交）；Task 4 未开工
 承接：本文件是 `specs/2026-10-14-mecha-motion-model.md` 的判据附录——模型写「是什么」，本文件写「为什么机娘这样、ARPG 那样」。
 前置：P1 Task3（Maneuver 四态 + 基类签名 + 允许源接线）已撤销（`git stash@{0}`），按本文件重建。
 
@@ -23,7 +23,7 @@
 | 8 | 动作进度源 | 统一 Animancer `NormalizedTime` + `OnEnd` | 走停 / 跑停跟 Animancer，机动停步用 timer 占位 | ② | 走停跑停已一致；机动停 P2 真烘焙时统一 |
 | 9 | 停步分档 | 由入口状态身份决定（Walking→Light、Running→Medium、Sprinting/Dashing→Hard） | 已改为入口状态身份（Walking→走停、Running→跑停） | ②（残件 3） | 已落地 |
 | 10 | 停步状态数 | 3 个 Stopping 状态，各自只选曲线 | 抽象骨架 + 走停 + 跑停 + 机动停（Dash/Sprint 共用） | ②结构 | 照 ARPG 拆（见 §2-B 修订） |
-| 11 | 每档数据 | 每档一个 Data 对象（速度 + 动画 + 过渡时间同体） | `MechaHorizontalData` 三个 float + 一个共享转向时间 | ②（残件 4） | 照 ARPG 改 |
+| 11 | 每档数据 | 每档一个 Data 对象（速度 + 动画 + 过渡时间同体） | 已改为按状态分类：走 / 跑速度与循环动画进各自 Data | ②（残件 4） | 已落地（见 Task 3） |
 | 12 | 介质划分 | `Grounded` / `Airborne` 双中间基类 | `Grounded` / `Flight` / `Fall`，Maneuver 地空共用不挂 Grounded | ① | 保留机娘 |
 | 13 | 着陆 | Light / Hard / Rolling 三态，`fallDistance` + 走冲意图 | P1b 未落地，规划 Light / Hard 两态 + `fallDistance` | ①（不需要 Rolling） | 保留机娘二态计划 |
 | 14 | 测试护栏 | `CombatArchitectureTests` 63 条，直接读源码断言 | `MechaArchitectureTests` 4 条，按 token 归属判定 | ② | 保留机娘，再补一条 |
@@ -82,7 +82,7 @@
 
 ### Task 2: 停步拆分（2026-10-15 第三次定稿：照 ARPG）
 
-**Files:** `State/Stopping/`（新目录，与 `Grounded/`、`Aerial/`、`Maneuver/` 平级）= `MechaStoppingState.cs`（抽象骨架）、`MechaWalkStoppingState.cs`、`MechaRunStoppingState.cs`、`MechaManeuverStoppingState.cs`；另有 `State/Grounded/MechaLocomotionState.cs`（改抽象）、`MechaWalkingState.cs`、`MechaRunningState.cs`（新建）、`Data/MechaAnimData.cs`、`Mecha.asset`
+**Files:** `State/Stopping/`（新目录，与 `Grounded/`、`Airborne/`、`Maneuver/` 平级）= `MechaStoppingState.cs`（抽象骨架）、`MechaWalkStoppingState.cs`、`MechaRunStoppingState.cs`、`MechaManeuverStoppingState.cs`；另有 `State/Grounded/MechaLocomotionState.cs`（改抽象）、`MechaWalkingState.cs`、`MechaRunningState.cs`（新建）、`Data/MechaAnimData.cs`、`Mecha.asset`
 
 - [x] Step 1: `MechaLocomotionState` 拆成抽象骨架 + `MechaWalkingState` / `MechaRunningState`（各自声明速度与循环动画）
 - [x] Step 2: 停步拆成 `MechaWalkStoppingState` / `MechaRunStoppingState`（曲线写死在类里）+ `MechaManeuverStoppingState`（Dash / Sprint 共用）
@@ -99,13 +99,16 @@
 
 **未做 / 待裁：** 机动停步曲线从 28 起，而 `DashMotion` 结束速度已收到 0 ⇒ dash→停步 会有一次 0→28 跳变（占位数据问题，P2 真烘焙时修）；`DashMotion` 已被用户分配 Clip 但 Dash 仍走 timer、不播动画（待裁）；`AGENTS.md` 的 Maneuver / 目录树 / 停步描述留 Task 4。
 
-### Task 3: 每档数据形态
+### Task 3: 数据按状态分类（2026-10-15 定稿：照 ARPG，含原「每档数据形态」）
 
-**Files:** `Data/MechaGearData.cs`（新建）、`Data/MechaHorizontalData.cs`、`Data/MechaAnimData.cs`、`Data/ScriptableObject/MechaSO.cs`、`Assets/ScriptableObjects/Characters/Mecha/Mecha.asset`
+**Files:** `Data/States/**`（12 个新数据类）、`Data/MechaInputData.cs`、`Data/ScriptableObject/MechaSO.cs`、`Data/MechaVerticalData.cs`、10 个状态、`Utilities/Input/MechaInputReader.cs`、`Mecha.asset`；删除 `Data/MechaAnimData.cs` / `Data/MechaHorizontalData.cs`
 
-- [ ] Step 1: 新增 `MechaGearData`（速度 + 循环动画 + 停步曲线）；`MechaHorizontalData` 变为「档表 + 转向参数」
-- [ ] Step 2: 循环动画由 `MechaAnimData` 迁入档 Data；资产迁移走 MCP `SerializedObject`（注意自动属性必须用 `<Prop>k__BackingField` 路径）
-- [ ] Step 3: 编译 0 error；MCP 只读验证资产数据逐项无损
+- [x] Step 1: `Data/States/` 镜像状态树：`MechaRotationData`、`Grounded/{MechaGroundedData, MechaIdleData, Moving/{Walk,Run}Data, Landing/MechaLandingData}`、`Airborne/{MechaAirborneData, MechaFlightData}`、`Maneuver/{MechaManeuverData, MechaDashData, MechaSprintData}`、`Stopping/MechaStopData`
+- [x] Step 2: `MechaHorizontalData` / `MechaAnimData` 解散——走 / 跑速度与循环动画进各自档 Data、`AirSpeed` 进 Airborne、`BoostSpeed` 进 Sprint、转向进 `MechaRotationData`、输入阈值进 `MechaInputData`；着陆三字段从 `MechaVerticalData` 移入 `MechaLandingData`；起飞速度移入 `MechaFlightData`
+- [x] Step 3: 资产第 3 次迁移（文本级重组 YAML，`SerializedObject` 读回逐项比对）
+- [x] Step 4: 两程序集 0 error；EditMode 机娘 28/28
+
+**判断点（2026-10-15 用户批准）：** 重力 / 缓降 / 升降 / 加速度**不按状态拆**（`MechaVerticalData` 保留，Thruster 按政策一次读完；拆了会让 Thruster 从 1 个数据源变 3 个）；停步曲线集中在 `MechaStopData`（只放资产、行为在 `State/Stopping/` 的类里，等于 ARPG 的 `PlayerStopData`）；单字段状态（Idle / Flight）也建数据类，保持一状态一数据。`MechaGroundingData` 仍留在组件上。
 
 ### Task 4: 护栏与文档
 

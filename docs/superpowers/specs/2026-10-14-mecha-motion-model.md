@@ -38,7 +38,8 @@
 | 曲线段速度 | `MechaCurveSampler` 采样所得直接提交候选，不经载体 | 曲线类只计算，不写刚体 |
 | 曲线进度 | 状态在 `Begin` 时一并给起始进度，之后每帧喂入（真烘焙后统一 Animancer `NormalizedTime`，占位期用 timer） | 曲线类不读时间源 |
 | 曲线生命周期 | `Begin`/`Stop` 与 `Enter`/`Exit` 同界，同一时刻只被一个状态持有 | 状态不得把曲线留给下一个状态 |
-| 停步曲线 | 每个停步态自带一条（走停 / 跑停 / 机动停），由子类声明 | 状态机与基类都不按当前速度反推 |
+| 停步曲线 | 每个停步态自带一条（走停 / 跑停 / 机动停），由子类声明；曲线值取自 `MechaStopData` | 状态机与基类都不按当前速度反推 |
+| 参数归属 | 按状态分类：每状态一个 Data（`GroundedData` / `AirborneData` / `ManeuverData` / `StopData` 聚合），速度、循环动画与曲线随状态走 | 轴参数（`MechaVerticalData`）只由 Thruster 按政策读；`MechaGroundingData` 在组件上 |
 | 油门边沿 | 基类 `HandleInput` 从电平跨帧派生，允许源状态在 `Update` 消费 | `MechaIntent` 只带电平 |
 
 ## 4. 状态职责边界与判断口诀
@@ -49,7 +50,8 @@
 - **档位→值的选择住在各档状态**：Walking 在 Enter 声明走速与走循环，Running 声明跑速与跑循环；数据类只放字段，基类不持有映射。
 - **停步也是状态**（照 ARPG）：走停 / 跑停各一个状态，各自写死自己的曲线；机动停（Dash / Sprint）共用一个 `MechaManeuverStoppingState`。曲线、媒介（GroundFloat / DashGate）、可取消性都由类声明，不引入数据包，也不引入参数通道。后摇窗口（`MotionControlEndTime`）等 P2 有消费者时再加。
 - **Dash 是状态**：拓扑不同——只能从油门上升沿进入、进入后不可打断、结束分流 Sprint 或机动停步态。
-- **介质是状态划分**：Grounded / Flight / Fall；依据是玩法事实（Flight 取代 Jump）。停步自成一个模块：`State/Stopping/` 与 `Grounded/`、`Aerial/`、`Maneuver/` 平级，里面是骨架 `MechaStoppingState` + 走停 / 跑停 / 机动停三个具体状态；贴地用 `GroundFloat`、机动用 `DashGate`，终局都按 `IsGrounded` 分流。
+- **介质是状态划分**：Grounded / Flight / Fall；依据是玩法事实（Flight 取代 Jump）。停步自成一个模块：`State/Stopping/` 与 `Grounded/`、`Airborne/`、`Maneuver/` 平级，里面是骨架 `MechaStoppingState` + 走停 / 跑停 / 机动停三个具体状态；贴地用 `GroundFloat`、机动用 `DashGate`，终局都按 `IsGrounded` 分流。
+- **数据按状态归位**（照 ARPG）：状态的数据类镜像状态树（`Data/States/…`），走 / 跑的速度与循环动画进各自 Data、停步曲线进 `MechaStopData`、着陆分级进 `MechaLandingData`；跨状态与按政策消费的参数留成轴数据（`MechaVerticalData` 给 Thruster、`MechaRotationData` 给基类阻尼、`MechaInputData` 给输入读取器）。
 - **曲线相＝状态生命周期**：同一时刻曲线只被一个状态持有；`Begin` 带起始进度，故「激活但无进度」不可构造，曲线段不会静默空转。
 - **曲线两模式**：锁定方向＝只给速度、方向由入口锁定；曲线驱动＝速度与偏航都归曲线。生产代码当前只用前者，后者与 `MotionDriver` 对等保留。
 

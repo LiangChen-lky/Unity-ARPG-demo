@@ -22,12 +22,19 @@ public class MechaMotionCurveTests
     }
 
     [Test]
-    public void TrySampleFailsBeforeNormalizedTime()
+    public void TrySampleFailsBeforeBegin()
     {
-        AnimationMotionData data = ConfigureMotionData(AnimationCurve.Constant(0f, 1f, 5f), 1f);
-        curve.Begin(data, Vector3.forward);
-
         Assert.That(curve.TrySample(Quaternion.identity, out _), Is.False);
+    }
+
+    [Test]
+    public void BeginCarriesStartProgressSoTheFirstSampleSucceeds()
+    {
+        AnimationMotionData data = ConfigureMotionData(AnimationCurve.Linear(0f, 1f, 2f, 5f), 2f);
+        curve.Begin(data, Vector3.forward, 0.5f);
+
+        Assert.That(curve.TrySample(Quaternion.identity, out MechaHorizontalSample sample), Is.True);
+        Assert.That(sample.VelocityXZ.z, Is.EqualTo(3f).Within(0.001f));
     }
 
     [Test]
@@ -36,7 +43,7 @@ public class MechaMotionCurveTests
         AnimationMotionData data = ConfigureMotionData(AnimationCurve.Constant(0f, 1f, 1f), 1f);
 
         Assert.That(curve.IsActive, Is.False);
-        curve.Begin(data, Vector3.forward);
+        curve.Begin(data, Vector3.forward, 0f);
         Assert.That(curve.IsActive, Is.True);
         curve.Stop();
         Assert.That(curve.IsActive, Is.False);
@@ -46,7 +53,7 @@ public class MechaMotionCurveTests
     public void LockedModeMapsNormalizedTimeToSpeedAlongDirection()
     {
         AnimationMotionData data = ConfigureMotionData(AnimationCurve.Linear(0f, 1f, 2f, 5f), 2f);
-        curve.Begin(data, Vector3.right * 3f);
+        curve.Begin(data, Vector3.right * 3f, 0f);
         curve.SetNormalizedTime(0.5f);
 
         Assert.That(curve.TrySample(Quaternion.identity, out MechaHorizontalSample sample), Is.True);
@@ -60,7 +67,7 @@ public class MechaMotionCurveTests
     public void LockedModeSupportsSignedBackwardSpeed()
     {
         AnimationMotionData data = ConfigureMotionData(AnimationCurve.Constant(0f, 1f, -2f), 1f);
-        curve.Begin(data, Vector3.forward);
+        curve.Begin(data, Vector3.forward, 0f);
         curve.SetNormalizedTime(0.5f);
 
         Assert.That(curve.TrySample(Quaternion.identity, out MechaHorizontalSample sample), Is.True);
@@ -71,7 +78,7 @@ public class MechaMotionCurveTests
     public void StopMakesTrySampleFail()
     {
         AnimationMotionData data = ConfigureMotionData(AnimationCurve.Constant(0f, 1f, 5f), 1f);
-        curve.Begin(data, Vector3.forward);
+        curve.Begin(data, Vector3.forward, 0f);
         curve.SetNormalizedTime(0.5f);
         curve.Stop();
 
@@ -82,14 +89,14 @@ public class MechaMotionCurveTests
     public void BeginWithNonPositiveDurationThrows()
     {
         AnimationMotionData data = ConfigureMotionData(AnimationCurve.Constant(0f, 1f, 1f), 0f);
-        Assert.Throws<InvalidOperationException>(() => curve.Begin(data, Vector3.forward));
+        Assert.Throws<InvalidOperationException>(() => curve.Begin(data, Vector3.forward, 0f));
     }
 
     [Test]
     public void BeginWithZeroDirectionThrows()
     {
         AnimationMotionData data = ConfigureMotionData(AnimationCurve.Constant(0f, 1f, 1f), 1f);
-        Assert.Throws<InvalidOperationException>(() => curve.Begin(data, Vector3.zero));
+        Assert.Throws<InvalidOperationException>(() => curve.Begin(data, Vector3.zero, 0f));
     }
 
     [Test]
@@ -99,7 +106,7 @@ public class MechaMotionCurveTests
             AnimationCurve.Constant(0f, 1f, 1f),
             1f,
             AnimationCurve.Linear(0f, 0f, 1f, 90f));
-        curve.Begin(data);
+        curve.Begin(data, 0f);
         curve.SetNormalizedTime(1f);
 
         Assert.That(curve.TrySample(Quaternion.identity, out MechaHorizontalSample sample), Is.True);
@@ -116,12 +123,12 @@ public class MechaMotionCurveTests
             1f,
             AnimationCurve.Linear(0f, 0f, 1f, 90f));
 
-        curve.Begin(data);
+        curve.Begin(data, 0f);
         curve.SetNormalizedTime(0.5f);
         Assert.That(curve.TrySample(Quaternion.identity, out MechaHorizontalSample first), Is.True);
         Assert.That(first.DeltaYaw, Is.EqualTo(45f).Within(0.001f));
 
-        curve.Begin(data);
+        curve.Begin(data, 0f);
         curve.SetNormalizedTime(1f);
         Assert.That(curve.TrySample(Quaternion.identity, out MechaHorizontalSample second), Is.True);
         Assert.That(second.DeltaYaw, Is.EqualTo(90f).Within(0.001f));

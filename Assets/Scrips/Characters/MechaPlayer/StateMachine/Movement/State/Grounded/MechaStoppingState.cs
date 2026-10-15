@@ -22,7 +22,7 @@ public class MechaStoppingState : MechaGroundedState
             direction.y = 0f;
         }
 
-        stateMachine.MechaPlayer.MotionCurve.Begin(motionData, direction);
+        stateMachine.MechaPlayer.MotionCurve.Begin(motionData, direction, stoppingAnimationState.NormalizedTime);
 
         stoppingAnimationState.Events(this).OnEnd = OnStoppingAnimationEnded;
     }

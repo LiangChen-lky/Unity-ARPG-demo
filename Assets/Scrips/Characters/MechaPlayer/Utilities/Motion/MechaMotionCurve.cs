@@ -14,13 +14,13 @@ public sealed class MechaMotionCurve
     private Vector3 motionDirection;
     private float normalizedTime;
     private bool isActive;
-    private bool hasNormalizedTime;
     private Mode mode;
     private float lastCurveYaw;
 
     public bool IsActive => isActive;
 
-    public void Begin(AnimationMotionData data, Vector3 direction)
+    // 起始进度与激活一并声明：激活即有进度，调用方造不出「激活但无进度」。
+    public void Begin(AnimationMotionData data, Vector3 direction, float startNormalizedTime)
     {
         ValidateData(data);
         motionData = data;
@@ -32,27 +32,25 @@ public sealed class MechaMotionCurve
 
         motionDirection = direction.normalized;
         mode = Mode.LockedDirection;
-        ResetRuntimeState();
+        ResetRuntimeState(startNormalizedTime);
     }
 
-    public void Begin(AnimationMotionData data)
+    public void Begin(AnimationMotionData data, float startNormalizedTime)
     {
         ValidateData(data);
         motionData = data;
         mode = Mode.CurveDriven;
-        ResetRuntimeState();
+        ResetRuntimeState(startNormalizedTime);
     }
 
     public void SetNormalizedTime(float time)
     {
         normalizedTime = time;
-        hasNormalizedTime = true;
     }
 
     public void Stop()
     {
         motionData = null;
-        hasNormalizedTime = false;
         isActive = false;
         mode = Mode.None;
         lastCurveYaw = 0f;
@@ -61,7 +59,7 @@ public sealed class MechaMotionCurve
     public bool TrySample(Quaternion bodyRotation, out MechaHorizontalSample sample)
     {
         sample = default;
-        if (!isActive || !hasNormalizedTime)
+        if (!isActive)
         {
             return false;
         }
@@ -109,10 +107,9 @@ public sealed class MechaMotionCurve
         }
     }
 
-    private void ResetRuntimeState()
+    private void ResetRuntimeState(float startNormalizedTime)
     {
-        normalizedTime = 0f;
-        hasNormalizedTime = false;
+        normalizedTime = startNormalizedTime;
         isActive = true;
         lastCurveYaw = 0f;
     }

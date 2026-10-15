@@ -26,6 +26,13 @@ public class MechaFlightState : MechaMovementState
     {
         base.Update();
 
+        // 空中也可点火冲刺。
+        if (ThrottleEdge)
+        {
+            stateMachine.ChangeState(stateMachine.DashState);
+            return;
+        }
+
         VerticalIntent vertical = stateMachine.ReusableData.Intent.Vertical;
         if (vertical == VerticalIntent.None)
         {

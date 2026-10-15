@@ -13,6 +13,13 @@ public class MechaFallingState : MechaMovementState
     {
         base.Update();
 
+        // 下落中也可点火冲刺。
+        if (ThrottleEdge)
+        {
+            stateMachine.ChangeState(stateMachine.DashState);
+            return;
+        }
+
         if (stateMachine.ReusableData.Intent.Vertical == VerticalIntent.Ascend)
         {
             stateMachine.ChangeState(stateMachine.FlightState);
@@ -24,14 +31,13 @@ public class MechaFallingState : MechaMovementState
             return;
         }
 
-        // 软着陆：有水平输入回走跑，否则待机。
+        // 软着陆：有水平输入按请求档回走跑，否则待机。
         if (HasMovementInput())
         {
-            stateMachine.ChangeState(stateMachine.LocomotionState);
+            stateMachine.ChangeState(stateMachine.GetLocomotionState(stateMachine.ReusableData.Intent.Gear));
+            return;
         }
-        else
-        {
-            stateMachine.ChangeState(stateMachine.IdlingState);
-        }
+
+        stateMachine.ChangeState(stateMachine.IdlingState);
     }
 }

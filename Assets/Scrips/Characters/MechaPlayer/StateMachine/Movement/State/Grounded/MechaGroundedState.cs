@@ -12,6 +12,13 @@ public class MechaGroundedState : MechaMovementState
     {
         base.Update();
 
+        // 贴地状态油门边沿优先：可直接点火冲刺。
+        if (ThrottleEdge)
+        {
+            stateMachine.ChangeState(stateMachine.DashState);
+            return;
+        }
+
         // Space 优先于掉落判定。
         if (TrySwitchToFlightFromAscend())
         {
@@ -28,26 +35,4 @@ public class MechaGroundedState : MechaMovementState
     }
 
     protected virtual void OnGroundedUpdate() { }
-
-    protected bool TrySwitchToFlightFromAscend()
-    {
-        if (stateMachine.ReusableData.Intent.Vertical != VerticalIntent.Ascend)
-        {
-            return false;
-        }
-
-        stateMachine.ChangeState(stateMachine.FlightState);
-        return true;
-    }
-
-    protected bool TrySwitchToFallIfAirborne()
-    {
-        if (stateMachine.MechaPlayer.Thruster.IsGrounded)
-        {
-            return false;
-        }
-
-        stateMachine.ChangeState(stateMachine.FallingState);
-        return true;
-    }
 }

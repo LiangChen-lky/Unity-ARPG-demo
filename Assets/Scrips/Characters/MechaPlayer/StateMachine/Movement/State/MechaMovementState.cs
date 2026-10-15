@@ -13,6 +13,9 @@ public class MechaMovementState : IState
 
     protected MechaAnimData AnimData => stateMachine.MechaPlayer.Data.AnimData;
 
+    // 本帧刚按下的油门边沿，由允许源状态在 Update 开头消费。
+    protected bool ThrottleEdge { get; private set; }
+
     #region IState Methods
 
     public virtual void Enter() { }
@@ -22,6 +25,11 @@ public class MechaMovementState : IState
     public virtual void HandleInput()
     {
         ReadIntent();
+
+        // 边沿由消费者自算：先比较上一帧电平再写回，避免每帧覆盖吃不到边沿。
+        ThrottleEdge = stateMachine.ReusableData.Intent.ThrottleHeld
+            && !stateMachine.ReusableData.WasThrottleHeld;
+        stateMachine.ReusableData.WasThrottleHeld = stateMachine.ReusableData.Intent.ThrottleHeld;
     }
 
     public virtual void Update() { }
@@ -48,7 +56,7 @@ public class MechaMovementState : IState
         stateMachine.ReusableData.Intent = stateMachine.IntentReader.Read();
     }
 
-    private void Move()
+    protected void Move()
     {
         if (!HasMovementInput())
         {
@@ -67,7 +75,7 @@ public class MechaMovementState : IState
     }
 
     // 有输入才刷新目标角，阻尼推进无条件执行。
-    private void Rotate()
+    protected void Rotate()
     {
         if (HasMovementInput())
         {
@@ -223,6 +231,42 @@ public class MechaMovementState : IState
         }
 
         return PlayAnimation(motionData.Animation);
+    }
+
+    // 锁定入场方向；几乎静止时退回机头前向（Begin 不接受零方向）。
+    protected Vector3 GetEntryDirection()
+    {
+        Vector3 direction = GetHorizontalVelocity();
+        if (direction.sqrMagnitude > Mathf.Epsilon)
+        {
+            return direction;
+        }
+
+        direction = stateMachine.MechaPlayer.Rigidbody.rotation * Vector3.forward;
+        direction.y = 0f;
+        return direction;
+    }
+
+    protected bool TrySwitchToFlightFromAscend()
+    {
+        if (stateMachine.ReusableData.Intent.Vertical != VerticalIntent.Ascend)
+        {
+            return false;
+        }
+
+        stateMachine.ChangeState(stateMachine.FlightState);
+        return true;
+    }
+
+    protected bool TrySwitchToFallIfAirborne()
+    {
+        if (stateMachine.MechaPlayer.Thruster.IsGrounded)
+        {
+            return false;
+        }
+
+        stateMachine.ChangeState(stateMachine.FallingState);
+        return true;
     }
 
     #endregion

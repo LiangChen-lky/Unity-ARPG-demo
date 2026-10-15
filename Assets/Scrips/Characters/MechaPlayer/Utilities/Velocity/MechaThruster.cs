@@ -40,6 +40,12 @@ public class MechaThruster
         body.linearVelocity = velocity;
     }
 
+    // 进 Dash 族时清一次垂速，高度交由 DashGate 政策接管。
+    public void ClearVerticalVelocity()
+    {
+        SetVerticalVelocity(0f);
+    }
+
     public void PhysicsUpdate(MechaVerticalPolicy policy, VerticalIntent vertical)
     {
         // 每步探测一次地面，结果供本步其余分支读。

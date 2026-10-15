@@ -23,7 +23,7 @@ public class MechaPlayer : MonoBehaviour
 
     public MechaThruster Thruster { get; private set; }
 
-    public MechaMotionCurve MotionCurve { get; private set; }
+    public MechaCurveSampler CurveSampler { get; private set; }
 
     private void Awake()
     {
@@ -38,7 +38,7 @@ public class MechaPlayer : MonoBehaviour
             Rigidbody,
             new MechaGrounding(capsule, Rigidbody, GroundingData),
             Data.VerticalData);
-        MotionCurve = new MechaMotionCurve();
+        CurveSampler = new MechaCurveSampler();
 
         MovementStateMachine = new MechaMovementStateMachine(this);
     }

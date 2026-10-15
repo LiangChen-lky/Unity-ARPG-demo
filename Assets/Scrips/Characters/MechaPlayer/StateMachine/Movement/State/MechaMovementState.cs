@@ -29,7 +29,7 @@ public class MechaMovementState : IState
     public virtual void PhysicsUpdate()
     {
         // 按“曲线是否激活”分派，而不是本步采样成败。
-        if (stateMachine.MechaPlayer.MotionCurve.IsActive)
+        if (stateMachine.MechaPlayer.CurveSampler.IsActive)
         {
             PhysicsUpdateCurveSegment();
         }
@@ -131,7 +131,7 @@ public class MechaMovementState : IState
     {
         Rigidbody body = stateMachine.MechaPlayer.Rigidbody;
 
-        if (!stateMachine.MechaPlayer.MotionCurve.TrySample(body.rotation, out MechaHorizontalSample sample))
+        if (!stateMachine.MechaPlayer.CurveSampler.TrySample(body.rotation, out MechaCurveSample sample))
         {
             return;
         }

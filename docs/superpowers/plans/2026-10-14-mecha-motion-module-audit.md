@@ -19,7 +19,7 @@
 | 4 | 转向 | `CurrentTargetRotation.y` + `TimeToReachTargetRotation.y`，物理步里用 `Time.deltaTime` | 阻尼目标角在 `ReusableData`，`fixedDeltaTime`，曲线激活时让位 | ② | 保留机娘 |
 | 5 | 水平写入 | `AddForce(VelocityChange)`，同步内不可见、两次写入相加 | 状态只提交候选，`MechaThruster` 在状态机后写一次 | ②已证伪 ARPG | 保留机娘 |
 | 6 | 站立 / 浮动 | 长在 `PlayerGroundedState` 内（Float / OverlapBox / Raycast） | `MechaGrounding` + `MechaVerticalPolicy`，Thruster 单点写 Y | ② | 保留机娘 |
-| 7 | 曲线回放 | `MotionDriver` 持 Rigidbody 直接写 | `MechaMotionCurve` 只采样，状态喂进度 | ② | 保留机娘 |
+| 7 | 曲线回放 | `MotionDriver` 持 Rigidbody 直接写 | `MechaCurveSampler` 只采样，状态喂进度 | ② | 保留机娘 |
 | 8 | 动作进度源 | 统一 Animancer `NormalizedTime` + `OnEnd` | Stopping 用 Animancer，机动停步用 timer 占位 | ② | 照 ARPG 改（P2 真烘焙时统一） |
 | 9 | 停步分档 | 由入口状态身份决定（Walking→Light、Running→Medium、Sprinting/Dashing→Hard） | 状态内按 `(WalkSpeed+RunSpeed)/2` 反推 | ②（残件 3） | 照 ARPG 改 |
 | 10 | 停步状态数 | 3 个 Stopping 状态，各自只选曲线 | `Stopping` + `DashStop` + `SprintStop`，三者 Enter/Exit/进度近乎重复 | ②结构 | 合一（见 §2-B） |
@@ -41,7 +41,7 @@
 
 ### Task 0: 曲线进度契约（前置小修）
 
-**Files:** `Utilities/Motion/MechaMotionCurve.cs`、`State/Grounded/MechaStoppingState.cs`、`Assets/Tests/Editor/MechaMotionCurveTests.cs`
+**Files:** `Utilities/Motion/MechaCurveSampler.cs`、`State/Grounded/MechaStoppingState.cs`、`Assets/Tests/Editor/MechaCurveSamplerTests.cs`
 
 - [x] Step 1: `Begin` 并入起始进度（`Begin(data, direction, startNormalizedTime)` / `Begin(data, startNormalizedTime)`），删 `hasNormalizedTime`——「激活但无进度」不可构造
 - [x] Step 2: `MechaStoppingState.Enter` 传 `stoppingAnimationState.NormalizedTime`
@@ -52,6 +52,8 @@
 **来源：** 09-16 设计（`specs/2026-09-16-mecha-oneshot-motion-curve-design.md` §3.1）已写明 `TrySample` 失败时「调用方不得静默当零速」，实现只做了「返回 false」而基类静默 `return`；Task 0 是该契约的落地。
 
 **原因：** `StateMachine.Update()` 只调当前状态的 `Update`，而 `ChangeState` 是在旧状态的 `Update` 内完成 Exit→Enter 的，新状态的 `Update` 当帧不再运行；Unity 顺序又是 FixedUpdate → Update。故进入曲线状态后的**第一个物理步必然没有进度**，旧实现 `TrySample` 返回 false 后静默 `return`（速度与旋转都不写）。曲线泄漏（忘 `Stop`）更会让后续状态永久走曲线段。
+
+**命名（2026-10-14）：** `MechaMotionCurve`→`MechaCurveSampler`、`MechaHorizontalSample`→`MechaCurveSample`（连同 `.meta` `git mv`，GUID 不变）；不叫 `MotionDriver`（那名意味着写刚体），也不用裸 `Sampler`（与烘焙器 `AnimationMotionSampler` 撞词）。
 
 **后续调用方：** Task 2 与重建的 Maneuver 四态必须按 `Begin(..., startNormalizedTime)` 调用（`git stash@{0}` 里的旧四态仍是旧签名，重建时改）。
 
@@ -99,7 +101,7 @@
 
 ### Task 4: 护栏与文档
 
-- [ ] Step 1: `MechaArchitectureTests` 补两条：只有 `MechaMovementState` 分派 `PhysicsUpdate`；凡调用 `MotionCurve.Begin` 的文件必须调用 `MotionCurve.Stop`
+- [ ] Step 1: `MechaArchitectureTests` 补两条：只有 `MechaMovementState` 分派 `PhysicsUpdate`；凡调用 `CurveSampler.Begin` 的文件必须调用 `CurveSampler.Stop`
 - [ ] Step 2: `AGENTS.md` 同步：Mecha 段指向模型文档；删掉 `SpeedTier` / `GetMovementSpeed` 的旧描述
 - [ ] Step 3: 模型文档与本文交叉引用；P1 计划 `2026-09-17-mecha-p1-dash-sprint-land.md` 标注「Task3 已被本文取代」
 

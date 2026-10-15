@@ -22,7 +22,7 @@ public class MechaStoppingState : MechaGroundedState
             direction.y = 0f;
         }
 
-        stateMachine.MechaPlayer.MotionCurve.Begin(motionData, direction, stoppingAnimationState.NormalizedTime);
+        stateMachine.MechaPlayer.CurveSampler.Begin(motionData, direction, stoppingAnimationState.NormalizedTime);
 
         stoppingAnimationState.Events(this).OnEnd = OnStoppingAnimationEnded;
     }
@@ -35,7 +35,7 @@ public class MechaStoppingState : MechaGroundedState
             stoppingAnimationState.Events(this).OnEnd = null;
         }
 
-        stateMachine.MechaPlayer.MotionCurve.Stop();
+        stateMachine.MechaPlayer.CurveSampler.Stop();
         stoppingAnimationState = null;
         base.Exit();
     }
@@ -50,7 +50,7 @@ public class MechaStoppingState : MechaGroundedState
 
         if (stoppingAnimationState != null)
         {
-            stateMachine.MechaPlayer.MotionCurve.SetNormalizedTime(stoppingAnimationState.NormalizedTime);
+            stateMachine.MechaPlayer.CurveSampler.SetNormalizedTime(stoppingAnimationState.NormalizedTime);
         }
     }
 

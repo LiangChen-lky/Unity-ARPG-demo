@@ -35,7 +35,7 @@ public class MechaArchitectureTests
     {
         Assert.That(
             FilesContaining("TrySample"),
-            Is.EquivalentTo(new[] { "MechaMotionCurve.cs", "MechaMovementState.cs" }));
+            Is.EquivalentTo(new[] { "MechaCurveSampler.cs", "MechaMovementState.cs" }));
     }
 
     // 逐个机娘脚本读源码，按「哪些文件出现了该 token」判定，新增违规文件会被抓住。

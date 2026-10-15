@@ -34,8 +34,8 @@
 | 水平速度（载体） | 状态声明 `SetMovementSpeed`：Locomotion 声明档速 / Flight·Fall 声明空速 / Idle 声明 0 | `MechaMovementState.GetMovementSpeed()` 只读，不替状态决定 |
 | 旋转 | `MechaMovementState`（`MoveRotation` 唯一调用点） | 状态只提供方向 |
 | 贴地 | `MechaGrounding.CheckGround`（每物理步一次 + 构造一次） | Thruster 与状态只读结果 |
-| 曲线采样 | `MechaMovementState`（每步一次） | `MechaMotionCurve` 只计算 |
-| 曲线段速度 | `MechaMotionCurve` 采样所得直接提交候选，不经载体 | 曲线类只计算，不写刚体 |
+| 曲线采样 | `MechaMovementState`（每步一次） | `MechaCurveSampler` 只计算 |
+| 曲线段速度 | `MechaCurveSampler` 采样所得直接提交候选，不经载体 | 曲线类只计算，不写刚体 |
 | 曲线进度 | 状态在 `Begin` 时一并给起始进度，之后每帧喂入（真烘焙后统一 Animancer `NormalizedTime`，占位期用 timer） | 曲线类不读时间源 |
 | 曲线生命周期 | `Begin`/`Stop` 与 `Enter`/`Exit` 同界，同一时刻只被一个状态持有 | 状态不得把曲线留给下一个状态 |
 | 油门边沿 | 基类 `HandleInput` 从电平跨帧派生，允许源状态在 `Update` 消费 | `MechaIntent` 只带电平 |

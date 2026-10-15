@@ -9,9 +9,9 @@
 
 **Goal:** 沙盒可走通「油门点火 → Dash → Sprint/DashStop →（空中）Fall」与「下落高度分 Light/Hard Land」；垂直门控 `DashGate` 落地；真烘焙与飞行碰撞体不做。
 
-**Architecture:** Dash/Sprint 族**不**挂 `MechaGroundedState`。脉冲与停步走 `MechaMotionCurve` + Thruster；Sprint 为连续水平 + `DashGate`。落地两态无位移：清速 +（Hard）硬直。油门边沿由状态比较「上一帧 `ThrottleHeld`」消费，不放进 `MechaIntent`。
+**Architecture:** Dash/Sprint 族**不**挂 `MechaGroundedState`。脉冲与停步走 `MechaCurveSampler` + Thruster；Sprint 为连续水平 + `DashGate`。落地两态无位移：清速 +（Hard）硬直。油门边沿由状态比较「上一帧 `ThrottleHeld`」消费，不放进 `MechaIntent`。
 
-**Tech Stack:** MechaPlayer / Thruster / MechaMotionCurve / AnimationMotionData（手写占位）/ Animancer（可选）/ EditMode 护栏。
+**Tech Stack:** MechaPlayer / Thruster / MechaCurveSampler / AnimationMotionData（手写占位）/ Animancer（可选）/ EditMode 护栏。
 
 ---
 
@@ -30,7 +30,7 @@
 | 9 | Dash 脉冲打断 | **不可打断**（再边沿 / Move / Space 都不切态） |
 | 10 | Sprint 水平 | `HorizontalData.BoostSpeed`；Move=0 时沿机头维持 BoostSpeed；Reader **不**产出 `SpeedTier.Boost` |
 | 11 | 占位结束信号 | 归一化时间按 `BakedDuration` 推进（有 clip 可跟 Animancer；无 clip 用 timer） |
-| 12 | 落地形态 | **LightLand + HardLand** 两态；均 **无位移**、**不走** `MechaMotionCurve` |
+| 12 | 落地形态 | **LightLand + HardLand** 两态；均 **无位移**、**不走** `MechaCurveSampler` |
 | 13 | Hard 硬直 | 锁 **Move**；**吞 Ascend**；**仅 Throttle 边沿 → Dash** 可打断；结束 → Idle |
 | 14 | Light | 清速；有 Move → Locomotion；可 Ascend→Flight；时长 `LightLandDuration` |
 | 15 | DashGate 行为 | 进态清一次垂速；重力项=0；仅 Ascend 给升力；未按 Space → 高度保持；四态贴地也不切 GroundFloat |
@@ -117,7 +117,7 @@ HardLand
    - Dash 内**不**消费 edge（忽略连按）。
 
 2. **Dash**  
-   - Enter：`VerticalPolicy = DashGate`；清垂速；`MotionCurve.Begin(dashMotion, dir)`；`Thruster.BindCurve`；dir = 有水平速则用水平速方向，否则机头 forward。  
+   - Enter：`VerticalPolicy = DashGate`；清垂速；`CurveSampler.Begin(dashMotion, dir, 起始进度)`；`Thruster.BindCurve`；dir = 有水平速则用水平速方向，否则机头 forward。  
    - Update：只推进归一化时间；**禁止**切 Flight/Fall/Locomotion。  
    - 结束（t≥1 或 OnEnd）：`ThrottleHeld` ? Sprint : DashStop。
 

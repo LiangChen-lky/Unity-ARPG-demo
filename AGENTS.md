@@ -62,7 +62,7 @@ construction, Unity lifecycle forwarding. No movement rules live there.
   (`useGravity = false`); vertical motion is owned by the thruster.
 - Movement HFSM: `MechaMovementState` is the root state. Each physics step it
   runs exactly one of two mutually exclusive segments: the **curve segment**
-  (while `MechaMotionCurve.IsActive`, so a one-shot action drives displacement
+  (while `MechaCurveSampler.IsActive`, so a one-shot action drives displacement
   and yaw) or the **input segment** (damping toward the input direction plus a
   tier-speed candidate).
   `MechaGroundedState` adds the ground-only states (Idle / Locomotion /
@@ -117,15 +117,15 @@ and the mecha would hover in place.
 **Single rotation writer.** `MechaMovementState` is the only caller of
 `Rigidbody.MoveRotation`: continuous movement damps toward a target yaw, and a
 curve-driven one-shot action applies the incremental yaw from the curve there.
-While `MechaMotionCurve.IsActive`, damping stands down — the switch is the curve
+While `MechaCurveSampler.IsActive`, damping stands down — the switch is the curve
 being *active*, not whether the current step produced a sample, so the first
 physics step of an action cannot be rotated twice. Every production curve
 action uses the locked-direction overload, so the curve supplies speed only; the
 curve-driven overload (incremental yaw) is kept as the `MotionDriver` twin and is
-covered by `MechaMotionCurveTests`.
+covered by `MechaCurveSamplerTests`.
 
-**Motion curves.** `MechaMotionCurve` (`Utilities/Motion/`) samples a baked
-`AnimationMotionData` into a `MechaHorizontalSample` and never touches the
+**Motion curves.** `MechaCurveSampler` (`Utilities/Motion/`) samples a baked
+`AnimationMotionData` into a `MechaCurveSample` and never touches the
 Rigidbody. Its `Begin` overloads mirror the legacy `MotionDriver`'s two modes, but take the
 starting normalized progress as well: an active curve always has progress, so the
 illegal "active without progress" state cannot be constructed. The split between
@@ -187,7 +187,7 @@ editor and runtime halves is the serialized `AnimationMotionData`.
   `Begin(data)` follows the current forward each physics step and replays
   `RotationCurve` as incremental yaw (rotation + velocity single write).
   `Stop()` intentionally does not zero velocity.
-- `MechaPlayer/Utilities/Motion/MechaMotionCurve.cs` is the mecha twin: same
+- `MechaPlayer/Utilities/Motion/MechaCurveSampler.cs` is the mecha twin: same
   sampling contract, but it never touches the Rigidbody. `MechaMovementState`
   samples it once per physics step and hands the velocity to `MechaThruster`
   while applying the yaw itself.
@@ -249,7 +249,7 @@ Runner in EditMode:
 - `AnimationMotionDataTests.cs`, `AnimationMotionBakerTests.cs`, and
   `MotionDriverTests.cs` cover the motion bake pipeline and the legacy runtime
   driver.
-- Mecha coverage: `MechaMotionCurveTests.cs`, `MechaThrusterHorizontalTests.cs`,
+- Mecha coverage: `MechaCurveSamplerTests.cs`, `MechaThrusterHorizontalTests.cs`,
   `MechaThrusterVerticalTests.cs`, `MechaCapsuleSizingTests.cs` are pure
   computation tests.
 - `MechaArchitectureTests.cs` guards the mecha authority split by scanning the

@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-public sealed class MechaMotionCurve
+public sealed class MechaCurveSampler
 {
     private enum Mode
     {
@@ -27,7 +27,7 @@ public sealed class MechaMotionCurve
         direction.y = 0f;
         if (direction.sqrMagnitude <= Mathf.Epsilon)
         {
-            throw new InvalidOperationException(nameof(MechaMotionCurve) + " 锁定方向不能为零。");
+            throw new InvalidOperationException(nameof(MechaCurveSampler) + " 锁定方向不能为零。");
         }
 
         motionDirection = direction.normalized;
@@ -56,7 +56,7 @@ public sealed class MechaMotionCurve
         lastCurveYaw = 0f;
     }
 
-    public bool TrySample(Quaternion bodyRotation, out MechaHorizontalSample sample)
+    public bool TrySample(Quaternion bodyRotation, out MechaCurveSample sample)
     {
         sample = default;
         if (!isActive)
@@ -85,11 +85,11 @@ public sealed class MechaMotionCurve
                 forward.Normalize();
             }
 
-            sample = new MechaHorizontalSample(forward * speed, deltaYaw);
+            sample = new MechaCurveSample(forward * speed, deltaYaw);
             return true;
         }
 
-        sample = new MechaHorizontalSample(motionDirection * speed, 0f);
+        sample = new MechaCurveSample(motionDirection * speed, 0f);
         return true;
     }
 
@@ -103,7 +103,7 @@ public sealed class MechaMotionCurve
         if (data.BakedDuration <= 0f)
         {
             throw new InvalidOperationException(
-                nameof(MechaMotionCurve) + " 需要 BakedDuration > 0（先烘焙 AnimationMotionData）。");
+                nameof(MechaCurveSampler) + " 需要 BakedDuration > 0（先烘焙 AnimationMotionData）。");
         }
     }
 

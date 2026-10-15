@@ -31,24 +31,25 @@
 | 事实 | 唯一权威 | 其它人 |
 |---|---|---|
 | `linearVelocity` | `MechaThruster`；`MechaGrounding.ApplyFloatForce` 仅在 GroundFloat 政策下写竖直分量 | 状态只提交候选 |
-| 水平速度（载体） | 状态声明 `SetMovementSpeed`：Locomotion 声明档速 / Flight·Fall 声明空速 / Idle 声明 0 | `MechaMovementState.GetMovementSpeed()` 只读，不替状态决定 |
+| 水平速度（载体） | 状态声明 `SetMovementSpeed`：Walking 声明走速 / Running 声明跑速 / Sprint 声明 BoostSpeed / Flight·Fall 声明空速 / Idle 声明 0 | `MechaMovementState.GetMovementSpeed()` 只读，不替状态决定 |
 | 旋转 | `MechaMovementState`（`MoveRotation` 唯一调用点） | 状态只提供方向 |
 | 贴地 | `MechaGrounding.CheckGround`（每物理步一次 + 构造一次） | Thruster 与状态只读结果 |
 | 曲线采样 | `MechaMovementState`（每步一次） | `MechaCurveSampler` 只计算 |
 | 曲线段速度 | `MechaCurveSampler` 采样所得直接提交候选，不经载体 | 曲线类只计算，不写刚体 |
 | 曲线进度 | 状态在 `Begin` 时一并给起始进度，之后每帧喂入（真烘焙后统一 Animancer `NormalizedTime`，占位期用 timer） | 曲线类不读时间源 |
 | 曲线生命周期 | `Begin`/`Stop` 与 `Enter`/`Exit` 同界，同一时刻只被一个状态持有 | 状态不得把曲线留给下一个状态 |
+| 停步曲线 | 每个停步态自带一条（走停 / 跑停 / 机动停），由子类声明 | 状态机与基类都不按当前速度反推 |
 | 油门边沿 | 基类 `HandleInput` 从电平跨帧派生，允许源状态在 `Update` 消费 | `MechaIntent` 只带电平 |
 
 ## 4. 状态职责边界与判断口诀
 
 > 差异是**数值 / 时刻** → 放进数据；差异是**行为策略** → 数据字段或最薄子类；差异是**拓扑**（谁能进、进了去哪）→ 才配一个状态。
 
-- **档位不是状态**：Walk / Run / Boost 是速度轴上的值，载体是数据。
-- **档位→值的选择住在状态**：唯一知道当前档位的是 `MechaLocomotionState`，所以「档→速度」的选择在那里；数据类只放字段，基类不持有映射。
-- **停步不是三个状态**：一个 `MechaStoppingState` + 每档 `MechaStopData`（曲线 / 后摇时刻 / 可取消性）；入口通过 `ReusableData.PendingStopGear` 显式传档，禁止按当前速度反推。
-- **Dash 是状态**：拓扑不同——只能从油门上升沿进入、进入后不可打断、结束分流 Sprint / DashStop。
-- **介质是状态划分**：Grounded / Flight / Fall；依据是玩法事实（Flight 取代 Jump）。
+- **档位是状态**（照 ARPG）：Walking / Running 各自一个状态，档位差异由状态表达；`MechaIntent.Gear` 只是请求，`MechaMovementStateMachine.GetLocomotionState` 是唯一把它映射成状态的地方。
+- **档位→值的选择住在各档状态**：Walking 在 Enter 声明走速与走循环，Running 声明跑速与跑循环；数据类只放字段，基类不持有映射。
+- **停步也是状态**（照 ARPG）：走停 / 跑停各一个状态，各自写死自己的曲线；机动停（Dash / Sprint）共用一个 `MechaManeuverStoppingState`。曲线、媒介（GroundFloat / DashGate）、可取消性都由类声明，不引入数据包，也不引入参数通道。后摇窗口（`MotionControlEndTime`）等 P2 有消费者时再加。
+- **Dash 是状态**：拓扑不同——只能从油门上升沿进入、进入后不可打断、结束分流 Sprint 或机动停步态。
+- **介质是状态划分**：Grounded / Flight / Fall；依据是玩法事实（Flight 取代 Jump）。停步自成一个模块：`State/Stopping/` 与 `Grounded/`、`Aerial/`、`Maneuver/` 平级，里面是骨架 `MechaStoppingState` + 走停 / 跑停 / 机动停三个具体状态；贴地用 `GroundFloat`、机动用 `DashGate`，终局都按 `IsGrounded` 分流。
 - **曲线相＝状态生命周期**：同一时刻曲线只被一个状态持有；`Begin` 带起始进度，故「激活但无进度」不可构造，曲线段不会静默空转。
 - **曲线两模式**：锁定方向＝只给速度、方向由入口锁定；曲线驱动＝速度与偏航都归曲线。生产代码当前只用前者，后者与 `MotionDriver` 对等保留。
 

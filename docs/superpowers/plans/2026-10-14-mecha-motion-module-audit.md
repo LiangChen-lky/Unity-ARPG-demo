@@ -1,7 +1,7 @@
 # 机娘运动模块审计：逐模块择优（ARPG vs 机娘）
 
 日期：2026-10-14
-状态：Task 1 已实现（待用户 Play 验收）；Task 0 前置小修已实现（未提交、未跑 EditMode）；Task 2 起未开工
+状态：Task 0 已提交（`1f7898b` / `61dbfea` / `31ae3e6`）且 EditMode 机娘 28/28 全绿；Task 1 已实现；**Task 2 经三次改判后按 ARPG 拆分落地**（未提交，待 Play 验收）；Task 3 起未开工
 承接：本文件是 `specs/2026-10-14-mecha-motion-model.md` 的判据附录——模型写「是什么」，本文件写「为什么机娘这样、ARPG 那样」。
 前置：P1 Task3（Maneuver 四态 + 基类签名 + 允许源接线）已撤销（`git stash@{0}`），按本文件重建。
 
@@ -14,15 +14,15 @@
 | # | 模块 | ARPG 做法 | 机娘做法 | 判据 | 结论 |
 |---|---|---|---|---|---|
 | 1 | 输入层 | 状态挂 `InputAction` 回调，边沿塞进状态 | `MechaInputReader` 采样成结构化 `MechaIntent`，只带电平 | ② | 保留机娘 |
-| 2 | 档位载体 | `ReusableData.MovementSpeedModifier`，状态 Enter 写、基类读 | `Intent.Tier` + `virtual GetMovementSpeed`，Sprint 再 override | ②（残件 1、2） | 照 ARPG 改 |
+| 2 | 档位载体 | `ReusableData.MovementSpeedModifier`，状态 Enter 写、基类读 | `SetMovementSpeed` 载体 + 各档状态在 Enter 声明（残件 1、2 已清） | ② | 已落地 |
 | 3 | 早退门 | `Modifier == 0 \|\| input == 0`，Move / Rotate 共用 | 只有 `HasMovementInput()` | ② | 照 ARPG 改 |
 | 4 | 转向 | `CurrentTargetRotation.y` + `TimeToReachTargetRotation.y`，物理步里用 `Time.deltaTime` | 阻尼目标角在 `ReusableData`，`fixedDeltaTime`，曲线激活时让位 | ② | 保留机娘 |
 | 5 | 水平写入 | `AddForce(VelocityChange)`，同步内不可见、两次写入相加 | 状态只提交候选，`MechaThruster` 在状态机后写一次 | ②已证伪 ARPG | 保留机娘 |
 | 6 | 站立 / 浮动 | 长在 `PlayerGroundedState` 内（Float / OverlapBox / Raycast） | `MechaGrounding` + `MechaVerticalPolicy`，Thruster 单点写 Y | ② | 保留机娘 |
 | 7 | 曲线回放 | `MotionDriver` 持 Rigidbody 直接写 | `MechaCurveSampler` 只采样，状态喂进度 | ② | 保留机娘 |
-| 8 | 动作进度源 | 统一 Animancer `NormalizedTime` + `OnEnd` | Stopping 用 Animancer，机动停步用 timer 占位 | ② | 照 ARPG 改（P2 真烘焙时统一） |
-| 9 | 停步分档 | 由入口状态身份决定（Walking→Light、Running→Medium、Sprinting/Dashing→Hard） | 状态内按 `(WalkSpeed+RunSpeed)/2` 反推 | ②（残件 3） | 照 ARPG 改 |
-| 10 | 停步状态数 | 3 个 Stopping 状态，各自只选曲线 | `Stopping` + `DashStop` + `SprintStop`，三者 Enter/Exit/进度近乎重复 | ②结构 | 合一（见 §2-B） |
+| 8 | 动作进度源 | 统一 Animancer `NormalizedTime` + `OnEnd` | 走停 / 跑停跟 Animancer，机动停步用 timer 占位 | ② | 走停跑停已一致；机动停 P2 真烘焙时统一 |
+| 9 | 停步分档 | 由入口状态身份决定（Walking→Light、Running→Medium、Sprinting/Dashing→Hard） | 已改为入口状态身份（Walking→走停、Running→跑停） | ②（残件 3） | 已落地 |
+| 10 | 停步状态数 | 3 个 Stopping 状态，各自只选曲线 | 抽象骨架 + 走停 + 跑停 + 机动停（Dash/Sprint 共用） | ②结构 | 照 ARPG 拆（见 §2-B 修订） |
 | 11 | 每档数据 | 每档一个 Data 对象（速度 + 动画 + 过渡时间同体） | `MechaHorizontalData` 三个 float + 一个共享转向时间 | ②（残件 4） | 照 ARPG 改 |
 | 12 | 介质划分 | `Grounded` / `Airborne` 双中间基类 | `Grounded` / `Flight` / `Fall`，Maneuver 地空共用不挂 Grounded | ① | 保留机娘 |
 | 13 | 着陆 | Light / Hard / Rolling 三态，`fallDistance` + 走冲意图 | P1b 未落地，规划 Light / Hard 两态 + `fallDistance` | ①（不需要 Rolling） | 保留机娘二态计划 |
@@ -34,8 +34,8 @@
 | 议题 | 结论 |
 |---|---|
 | A 输入层档位表达 | **2 值枚举**（走 / 跑请求）；不用 `ShouldWalk` bool，避免状态再反推；`SpeedTier.Boost` 退役 |
-| B 停步是否合一 | **合一**：一个 `MechaStoppingState` + 每档 `MechaStopData`；可取消性做成数据字段并留一个虚方法逃生口 |
-| C Locomotion 是否拆 Walk / Run | **不拆**：档位差异用每档 Data 表达，拆状态只会复制类 |
+| B 停步是否合一 | **合一**（2026-10-14 原裁决）。**2026-10-15 用户改判**：先否决 `MechaStopData`（数据类兼作行为开关不优雅），再要求照 ARPG 拆 —— 最终「走停 / 跑停各一个状态 + 机动停共用一个」，曲线与行为都由类声明 |
+| C Locomotion 是否拆 Walk / Run | **不拆**（2026-10-14 原裁决）。**2026-10-15 用户改判：拆** —— `MechaLocomotionState` 变抽象骨架 + `MechaWalkingState` / `MechaRunningState`，各自声明速度与循环动画（照 ARPG） |
 
 ## 3. 改造任务
 
@@ -47,7 +47,7 @@
 - [x] Step 2: `MechaStoppingState.Enter` 传 `stoppingAnimationState.NormalizedTime`
 - [x] Step 3: 测试改为 `TrySampleFailsBeforeBegin` + `BeginCarriesStartProgressSoTheFirstSampleSucceeds`，其余 `Begin` 调用点补起始进度
 - [x] Step 4: 两个程序集 `dotnet build` exit 0 / 0 error
-- [ ] Step 5: 机娘 EditMode 未跑；Play 时留意停步的第一个物理步现在就会写曲线速度（此前静默跳一步）
+- [x] Step 5: 机娘 EditMode 28/28 全绿（2026-10-15 全量 EditMode 162 例：158 passed / 3 failed / 1 skipped；3 failed 与 1 skipped 均为既有无关用例，清单见 DETAILS L.31）；Play 待用户验收——停步的第一个物理步现在就会写曲线速度（此前静默跳一步）
 
 **来源：** 09-16 设计（`specs/2026-09-16-mecha-oneshot-motion-curve-design.md` §3.1）已写明 `TrySample` 失败时「调用方不得静默当零速」，实现只做了「返回 false」而基类静默 `return`；Task 0 是该契约的落地。
 
@@ -80,16 +80,24 @@
 4. `MoveGear` 保留 `Idle`：无输入必须可表达。
 5. Sprint 态随 P1 Task3 一起撤销（`git stash@{0}`），Task 2 / P1 重做时按单载体形状建。
 
-### Task 2: 停步合一（含后摇数据结构）
+### Task 2: 停步拆分（2026-10-15 第三次定稿：照 ARPG）
 
-**Files:** `Data/MechaStopData.cs`（新建）、`Data/MechaAnimData.cs`、`State/Grounded/MechaStoppingState.cs`、`State/Maneuver/MechaDashState.cs`、删除 `MechaDashStopState.cs` / `MechaSprintStopState.cs`
+**Files:** `State/Stopping/`（新目录，与 `Grounded/`、`Aerial/`、`Maneuver/` 平级）= `MechaStoppingState.cs`（抽象骨架）、`MechaWalkStoppingState.cs`、`MechaRunStoppingState.cs`、`MechaManeuverStoppingState.cs`；另有 `State/Grounded/MechaLocomotionState.cs`（改抽象）、`MechaWalkingState.cs`、`MechaRunningState.cs`（新建）、`Data/MechaAnimData.cs`、`Mecha.asset`
 
-- [ ] Step 1: 新增 `MechaStopData`：`Motion`（曲线 / 动画）、`MotionControlEndTime`（后摇起点）、`CancellableByMovement`；每档一条
-- [ ] Step 2: `MechaStoppingState` 改为从 `ReusableData.PendingStopGear` 取值选曲线；删 `GetStopMotionForCurrentSpeed` 的阈值反推
-- [ ] Step 3: 合一 `DashStop` / `SprintStop`——Dash / Sprint 结束时写 `PendingStopGear` 再切停步态；`CanBeCancelledByMovement` 走数据字段 + 虚方法逃生口
-- [ ] Step 4: 出口按 `IsGrounded` 分支（贴地→Idle / Locomotion，空中→Fall）
-- [ ] Step 5: 后摇窗口本步只留字段与判定点，实装留 P2（P0 计划已把「Stop 打断窗」列为 P2）
-- [ ] Step 6: 机娘 EditMode 全绿
+- [x] Step 1: `MechaLocomotionState` 拆成抽象骨架 + `MechaWalkingState` / `MechaRunningState`（各自声明速度与循环动画）
+- [x] Step 2: 停步拆成 `MechaWalkStoppingState` / `MechaRunStoppingState`（曲线写死在类里）+ `MechaManeuverStoppingState`（Dash / Sprint 共用）
+- [x] Step 3: 删掉 `MechaStopData`、`ReusableData.PendingStop`、`GetStopMotionForCurrentSpeed` 阈值反推与所有档位 switch
+- [x] Step 4: 出口按 `IsGrounded` 分支（贴地→有输入回走 / 跑、无输入 Idle；空中→Fall）
+- [x] Step 5: 后摇窗口仍留 P2（没有消费者就不加字段）
+- [x] Step 6: 机娘 EditMode 28/28 全绿
+
+**三次定稿经过（全过程见 DETAILS L.32-L.35）：** v1「合一 + 每档 `MechaStopData`（曲线 + 可取消性 + 竖直政策）+ `PendingStop` 交接」→ 用户判定数据类兼作行为开关不优雅；v2「去数据包、行为回类（两个最薄停步类）」→ 用户进一步要求照 ARPG 拆 Walk / Run 与各自停步；**v3（本文）＝照 ARPG 拆状态**，`MechaStopData` 与 `PendingStop` 全部删除，Dash / Sprint 共用一个机动停步态。
+
+**落地形状：** `State/Stopping/MechaStoppingState.cs` 是抽象骨架（锁入场方向、`Begin`、推进、终局按 `IsGrounded` 分流；`StopMotion` 抽象，`StopPolicy` / `CancellableByMovement` / `IsAnimationDriven` 可覆写）；`MechaWalkStoppingState` / `MechaRunStoppingState` 各三行，`MechaManeuverStoppingState` 声明 DashGate + 不可取消 + timer 占位。`MechaAnimData` 回到四条平铺 `AnimationMotionData`（`WalkStopMotion` / `RunStopMotion` / `DashMotion` / `ManeuverStopMotion`）；Dash 与 Sprint 的两条占位曲线逐值相同（28/20/12/5/0、0.25s、无 Clip），故合并成一条。`MechaLocomotionState` 变抽象骨架，`MechaMovementStateMachine.GetLocomotionState(gear)` 是档位→状态的唯一映射点。
+
+**验证：** 两程序集 `dotnet build` 0 error；Unity console 0 error；EditMode 162 例 = 158 passed / 3 failed / 1 skipped、机娘 **28/28**（3 failed + 1 skipped 与基线相同）；资产反向迁移后逐项对齐（Walk 47+46=93、Run 42+41=83、ManeuverStop 5/0.25、`DashMotion` 的 Clip 保留）。
+
+**未做 / 待裁：** 机动停步曲线从 28 起，而 `DashMotion` 结束速度已收到 0 ⇒ dash→停步 会有一次 0→28 跳变（占位数据问题，P2 真烘焙时修）；`DashMotion` 已被用户分配 Clip 但 Dash 仍走 timer、不播动画（待裁）；`AGENTS.md` 的 Maneuver / 目录树 / 停步描述留 Task 4。
 
 ### Task 3: 每档数据形态
 
@@ -101,14 +109,14 @@
 
 ### Task 4: 护栏与文档
 
-- [ ] Step 1: `MechaArchitectureTests` 补两条：只有 `MechaMovementState` 分派 `PhysicsUpdate`；凡调用 `CurveSampler.Begin` 的文件必须调用 `CurveSampler.Stop`
+- [ ] Step 1: `MechaArchitectureTests` 补两条：只有 `MechaMovementState` 分派 `PhysicsUpdate`；凡调用 `CurveSampler.Begin` 的文件必须调用 `CurveSampler.Stop`（Task 2 后的调用点：`MechaStoppingState.cs` 骨架里 `Begin`/`Stop` 成对，`MechaDashState.cs` 同样成对）
 - [ ] Step 2: `AGENTS.md` 同步：Mecha 段指向模型文档；删掉 `SpeedTier` / `GetMovementSpeed` 的旧描述
 - [ ] Step 3: 模型文档与本文交叉引用；P1 计划 `2026-09-17-mecha-p1-dash-sprint-land.md` 标注「Task3 已被本文取代」
 
 ## 4. 验收
 
 1. 两个程序集编译 0 error。
-2. EditMode：机娘 27 条回归 + 新增护栏全绿；ARPG 92 条不受影响。
+2. EditMode：机娘 28 条回归 + 新增护栏全绿；ARPG 92 条不受影响。
 3. 用户 Play `MechaSandbox`：走 / 跑 / 停步、Space 进 Flight、Fall 触地、油门外沿 → Dash →（按住）Sprint /（松开）停步，Console 无错。
 
 ## 5. 不做 / backlog

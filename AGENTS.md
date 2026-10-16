@@ -203,8 +203,10 @@ editor and runtime halves is the serialized `AnimationMotionData`.
   awaiting PlayMode sign-off. P1 (Dash / Sprint / `DashGate` / Light and Hard
   landing) is planned in
   `docs/superpowers/plans/2026-09-17-mecha-p1-dash-sprint-land.md`.
-- Airborne states play no animation yet, and the P1 Dash / Sprint stop actions use
-  hand-written placeholder `AnimationMotionData` until real baking lands.
+- Airborne states play no animation yet. Dash is ARPG-shaped (constant-speed write
+  plus a clip that times it). All four stop motions are baked and animation-driven:
+  the stop skeleton plays the clip and feeds its `NormalizedTime` to the curve, so
+  displacement and animation cannot drift apart — a stop with no clip throws.
 - The legacy player deceleration-to-baked-curve migration is finished: no `TODO`
   markers and no `[Obsolete]` members remain.
 

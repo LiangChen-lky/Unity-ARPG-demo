@@ -1,7 +1,7 @@
 # 机娘运动模块审计：逐模块择优（ARPG vs 机娘）
 
 日期：2026-10-14
-状态：Task 0 已提交（`1f7898b` / `61dbfea` / `31ae3e6`）且 EditMode 机娘 28/28 全绿；Task 1 已实现；**Task 2 经三次改判后按 ARPG 拆分落地**（已提交 `e757d2f` / `51571f2`）；**Task 3 数据按状态分类已落地**（未提交）；Task 4 未开工
+状态：Task 0 已提交（`1f7898b` / `61dbfea` / `31ae3e6`）且 EditMode 机娘 28/28 全绿；Task 1 已实现；**Task 2 经三次改判后按 ARPG 拆分落地**（已提交 `e757d2f` / `51571f2`）；**Task 3 数据按状态分类已落地**（已提交 `1efef59` / `d35e2db`）；**Task 5 机动照 ARPG 已落地**（未提交）；Task 4 未开工
 承接：本文件是 `specs/2026-10-14-mecha-motion-model.md` 的判据附录——模型写「是什么」，本文件写「为什么机娘这样、ARPG 那样」。
 前置：P1 Task3（Maneuver 四态 + 基类签名 + 允许源接线）已撤销（`git stash@{0}`），按本文件重建。
 
@@ -115,6 +115,23 @@
 - [ ] Step 1: `MechaArchitectureTests` 补两条：只有 `MechaMovementState` 分派 `PhysicsUpdate`；凡调用 `CurveSampler.Begin` 的文件必须调用 `CurveSampler.Stop`（Task 2 后的调用点：`MechaStoppingState.cs` 骨架里 `Begin`/`Stop` 成对，`MechaDashState.cs` 同样成对）
 - [ ] Step 2: `AGENTS.md` 同步：Mecha 段指向模型文档；删掉 `SpeedTier` / `GetMovementSpeed` 的旧描述
 - [ ] Step 3: 模型文档与本文交叉引用；P1 计划 `2026-09-17-mecha-p1-dash-sprint-land.md` 标注「Task3 已被本文取代」
+
+### Task 5: 机动照 ARPG（Dash 常速 + Sprint 尾巴）
+
+**Files:** `Data/States/Maneuver/MechaDashData.cs`、`StateMachine/Movement/State/Maneuver/{MechaDashState, MechaSprintState}.cs`、`State/MechaMovementState.cs`、`Data/States/MechaReusableData.cs`、Grounded / Airborne / Stopping 四个允许源、`Mecha.asset`
+
+- [x] Step 1: `MechaDashData` 改为 `Animation` + `Speed` + 连冲三参数（`TimeToBeConsideredConsecutive` / `ConsecutiveDashesLimitAmount` / `DashLimitReachedCooldown`）；`DashMotion` 曲线退役并移出资产（Clip 移进 `Animation`）
+- [x] Step 2: `MechaDashState` 照 ARPG——常速写入（有输入跟输入、无输入机头前向补一次写入），播 `Animation`（FromStart）由 OnEnd 收尾，连冲超限写 `ReusableData.DashReadyTime` 冷却
+- [x] Step 3: 允许源统一走 `MechaMovementState.TryEnterDash()`（油门边沿 + 不在冷却）
+- [x] Step 4: `MechaSprintState` 只从 Dash 进入，维持 `SprintData.Speed` 直到移动输入清零 → 机动停步；期间油门边沿＝再冲
+- [x] Step 5: 资产迁移 `SerializedObject` 核对：Clip 保留、Speed 28、window 1、limit 2、cooldown 1.75、旧 `Motion` 已无、StopData 三条曲线不变
+- [x] Step 6: 两程序集 0 error；EditMode 机娘 28/28
+- [x] Step 8（用户实机反馈「加了 stop 动画还是滑步」后）：删掉 `MechaManeuverStoppingState.IsAnimationDriven => false` 这个占位期开关——它让停步**只跑曲线不播动画**（人滑动画不动＝滑步）。现在停步骨架一律 `PlayAnimation(StopMotion)` 并用动画 `NormalizedTime` 喂曲线，缺 Clip 直接抛；`IsAnimationDriven` / timer 分支整条删除。
+- [x] Step 7（用户实机反馈「飞好远」后）：Dash 改为**自持**——`PhysicsUpdate` 自己每物理步提交 `方向 × DashData.Speed`（有输入跟输入、无输入保持入场方向），不再借基类输入段与共享载体；`DashData.Speed` 由 28（借了 Sprint 量级）改为 **10**（＝2× 跑速，ARPG 比例）。
+
+**数值待定：** 机娘现在 run 5 / sprint 28 属两套量纲，Dash 10 只是照 ARPG 比例的起点；要么整机照 ARPG（sprint ≈ 8.5、dash 10），要么保留 sprint 28 另给 dash 一个值。时长仍由 `DashData.Animation`（当前是 ARPG 的 `Dash.anim`，1.333s）决定。
+
+**删除的旧语义：** `SprintToRunTime`（不实现时限）、`ShouldSprint` 独立进入路径、`keepSprint` 续期（ARPG 同键绑定下本就失效，见 DETAILS L.40-L.41 与更正）；Dash 的锁定方向曲线段退役。
 
 ## 4. 验收
 

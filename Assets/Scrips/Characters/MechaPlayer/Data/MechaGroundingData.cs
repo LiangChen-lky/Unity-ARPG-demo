@@ -9,7 +9,7 @@ public class MechaGroundingData
     [SerializeField] private LayerMask groundLayer = 1 << 6;
 
     [Tooltip("探针最远距离，也是「地面效应范围」：超出即视为离地，不再施加浮空力。")]
-    [SerializeField] private float groundRayDistance = 2f;
+    [SerializeField] private float groundRayDistance = 1.3f;
 
     [Header("胶囊尺寸（StepHeight）")]
     [Tooltip("未扣除迈步间隙时的全身胶囊高度。实际 height = (1 − StepHeightPercentage) × 本值。")]

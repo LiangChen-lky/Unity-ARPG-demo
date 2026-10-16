@@ -503,7 +503,7 @@ Transform:
   m_GameObject: {fileID: 330585543}
   serializedVersion: 2
   m_LocalRotation: {x: 2.980121e-10, y: 0.000000029802326, z: -8.881453e-18, w: 1}
-  m_LocalPosition: {x: 0.7303522, y: 1.2102354, z: -3}
+  m_LocalPosition: {x: 0.73440975, y: 1.2102354, z: -3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1917,6 +1917,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MechaPlayer
   <Data>k__BackingField: {fileID: 11400000, guid: e629cb6f025f9be4eb81a2d46f029484,
     type: 2}
+  <GroundingData>k__BackingField:
+    groundLayer:
+      serializedVersion: 2
+      m_Bits: 64
+    groundRayDistance: 1.3
+    defaultHeight: 1.6
+    defaultYCenter: 0.8
+    defaultRadius: 0.2
+    stepHeightPercentage: 0.25
+    groundReachForce: 25
 --- !u!114 &727762879
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5111,7 +5121,7 @@ Transform:
   m_GameObject: {fileID: 1957819533}
   serializedVersion: 2
   m_LocalRotation: {x: 2.980121e-10, y: 0.000000029802326, z: -1.2766743e-17, w: 1}
-  m_LocalPosition: {x: 0.7303522, y: 1.2102354, z: -3}
+  m_LocalPosition: {x: 0.73440975, y: 1.2102354, z: -3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:

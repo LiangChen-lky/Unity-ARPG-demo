@@ -73,9 +73,6 @@ MonoBehaviour:
         _Clip: {fileID: 7400000, guid: 83e482dc33341b5408ac992d317defe0, type: 2}
         _NormalizedStartTime: NaN
       <Speed>k__BackingField: 10
-      <TimeToBeConsideredConsecutive>k__BackingField: 1
-      <ConsecutiveDashesLimitAmount>k__BackingField: 2
-      <DashLimitReachedCooldown>k__BackingField: 1.75
     <SprintData>k__BackingField:
       <Speed>k__BackingField: 8.5
       <Animation>k__BackingField:

@@ -17,8 +17,5 @@ public class MechaReusableData
 
     public bool WasThrottleHeld { get; set; }
 
-    // 连冲超限后的解禁时刻，之前忽略油门边沿。
-    public float DashReadyTime { get; set; }
-
     public float FallEnterHeight { get; set; }
 }

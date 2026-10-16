@@ -243,10 +243,10 @@ public class MechaMovementState : IState
         return forward.normalized;
     }
 
-    // 油门边沿且不在连冲冷却里，才点火冲刺。
+    // 油门边沿才点火冲刺。
     protected bool TryEnterDash()
     {
-        if (!ThrottleEdge || Time.time < stateMachine.ReusableData.DashReadyTime)
+        if (!ThrottleEdge)
         {
             return false;
         }

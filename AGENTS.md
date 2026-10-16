@@ -69,7 +69,8 @@ construction, Unity lifecycle forwarding. No movement rules live there.
   `MechaLocomotionState` -> `MechaWalkingState` / `MechaRunningState`) and owns
   `Ascend -> Flight` plus "probe lost -> Fall". The stop family lives in
   `State/Stopping/` (`MechaStoppingState` skeleton + walk / run / maneuver
-  stops), a peer of `Grounded/`, `Airborne/` and `Maneuver/`. Flight and Fall
+  stops; all three may be interrupted on any frame), a peer of `Grounded/`,
+  `Airborne/` and `Maneuver/`. Flight and Fall
   are airborne states and do **not** inherit `MechaGroundedState`; Dash and
   Sprint are ground-and-air and must not either.
 - `MechaReusableData` survives state changes. Rotation-damping state must live
@@ -204,9 +205,12 @@ editor and runtime halves is the serialized `AnimationMotionData`.
   landing) is planned in
   `docs/superpowers/plans/2026-09-17-mecha-p1-dash-sprint-land.md`.
 - Airborne states play no animation yet. Dash is ARPG-shaped (constant-speed write
-  plus a clip that times it). All four stop motions are baked and animation-driven:
-  the stop skeleton plays the clip and feeds its `NormalizedTime` to the curve, so
-  displacement and animation cannot drift apart — a stop with no clip throws.
+  plus a clip that times it) but has no consecutive-dash limit: the clip's EndTime is
+  the only pacing knob, and a dash can only be re-entered after the state has handed
+  off. All four stop motions are baked and animation-driven: the stop skeleton plays
+  the clip and feeds its `NormalizedTime` to the curve, so displacement and animation
+  cannot drift apart — a stop with no clip throws. Every stop is interruptible on any
+  frame (ARPG parity): a throttle edge re-dashes, movement input returns to locomotion.
 - The legacy player deceleration-to-baked-curve migration is finished: no `TODO`
   markers and no `[Obsolete]` members remain.
 

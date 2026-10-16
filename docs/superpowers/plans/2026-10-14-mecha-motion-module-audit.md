@@ -146,3 +146,16 @@
 - 真烘焙与动作进度统一：P2。
 - Stop 打断窗实装：P2。
 - 飞行碰撞体、RunStart、配平、相机、战斗：不在本计划。
+
+### Task 6: 停步取消性归一 + 删 Dash 连冲限制（2026-10-15）
+
+**背景：** ARPG 的三个停步（Light / Medium / Hard）在基类就订阅 `Movement.started` / `Dash.started` / `Jump.started`，**第 0 帧起可被接管**，子类只差用哪条 motion；ARPG 表达「前段不可切换」的现成手法只有两种——数据时间点（`ComboConfig.RecoveryStartFrame`、`RunStartData.MotionControlEndTime`）与设备层关输入（HardLand 的 `Movement.Disable()`、连冲冷却的 `DisableActionFor`）。机娘不碰设备层，故停步一律取「任意帧可打断」，取消起点等有消费者时再加。
+
+**Files:** `State/Stopping/MechaStoppingState.cs`、`State/Stopping/MechaManeuverStoppingState.cs`、`State/MechaMovementState.cs`、`State/Maneuver/MechaDashState.cs`、`Data/States/MechaReusableData.cs`、`Data/States/Maneuver/MechaDashData.cs`、`Assets/ScriptableObjects/Characters/Mecha/Mecha.asset`
+
+- [x] Step 1: 删 `MechaStoppingState.CancellableByMovement`（含 `MechaManeuverStoppingState` 的 `false` override）⇒ 三个停步一律可在任意帧被打断
+- [x] Step 2: 删 Dash 连冲限制：`ReusableData.DashReadyTime`、`MechaDashData` 三个连冲参数、`MechaDashState` 的计数/计时字段与 `UpdateConsecutiveDashes()`；`TryEnterDash()` 只判油门边沿 ⇒ 节拍只由 Clip 的 EndTime 决定
+- [x] Step 3: `Mecha.asset` 删三个连冲标量；`MechaDashData` 只剩 `{ Animation, Speed }`（`Speed` 默认值同步为资产值 10）
+- [x] Step 4: 两个程序集 `dotnet build` exit 0
+- [ ] Step 5: 用户 Play 验收：连续按油门可连续冲刺（无冷却）；松手进机动停后按油门 / 移动输入能立即接管
+- [ ] Step 6（将来）: 「前段不可打断」的取消起点，形态照 ARPG `ComboConfig.RecoveryStartFrame`（帧号 → 归一化 + 越界抛）；移动窗口与冲刺窗口是否分开同批再定

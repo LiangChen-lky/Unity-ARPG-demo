@@ -97,7 +97,7 @@
 
 **验证：** 两程序集 `dotnet build` 0 error；Unity console 0 error；EditMode 162 例 = 158 passed / 3 failed / 1 skipped、机娘 **28/28**（3 failed + 1 skipped 与基线相同）；资产反向迁移后逐项对齐（Walk 47+46=93、Run 42+41=83、ManeuverStop 5/0.25、`DashMotion` 的 Clip 保留）。
 
-**未做 / 待裁：** 机动停步曲线从 28 起，而 `DashMotion` 结束速度已收到 0 ⇒ dash→停步 会有一次 0→28 跳变（占位数据问题，P2 真烘焙时修）；`DashMotion` 已被用户分配 Clip 但 Dash 仍走 timer、不播动画（待裁）；`AGENTS.md` 的 Maneuver / 目录树 / 停步描述留 Task 4。
+**未做 / 待裁：** 机动停步的 `ManeuverMotion` 仍是占位曲线（dash → 停步处会有一次速度跳变，P2 真烘焙时修）；Dash 已改为播 `DashData.Animation` 并由其 `OnEnd` 收尾（Task 5 Step 2/8，timer 分支已删）。
 
 ### Task 3: 数据按状态分类（2026-10-15 定稿：照 ARPG，含原「每档数据形态」）
 
@@ -129,7 +129,7 @@
 - [x] Step 8（用户实机反馈「加了 stop 动画还是滑步」后）：删掉 `MechaManeuverStoppingState.IsAnimationDriven => false` 这个占位期开关——它让停步**只跑曲线不播动画**（人滑动画不动＝滑步）。现在停步骨架一律 `PlayAnimation(StopMotion)` 并用动画 `NormalizedTime` 喂曲线，缺 Clip 直接抛；`IsAnimationDriven` / timer 分支整条删除。
 - [x] Step 7（用户实机反馈「飞好远」后）：Dash 改为**自持**——`PhysicsUpdate` 自己每物理步提交 `方向 × DashData.Speed`（有输入跟输入、无输入保持入场方向），不再借基类输入段与共享载体；`DashData.Speed` 由 28（借了 Sprint 量级）改为 **10**（＝2× 跑速，ARPG 比例）。
 
-**数值待定：** 机娘现在 run 5 / sprint 28 属两套量纲，Dash 10 只是照 ARPG 比例的起点；要么整机照 ARPG（sprint ≈ 8.5、dash 10），要么保留 sprint 28 另给 dash 一个值。时长仍由 `DashData.Animation`（当前是 ARPG 的 `Dash.anim`，1.333s）决定。
+**数值（2026-10-16 已定）：** 整机照 ARPG 量纲——run 5 / sprint 8.5 / dash 10。依据：ARPG `Player.asset` 实读 `BaseSpeed` 5 ×（Run 1 / Sprint 1.7 / Dash 2）；`Mecha.asset` 现值逐项一致（Walk 2 / Run 5 / Sprint 8.5 / Dash 10 / AirSpeed 5），原「run 5 与 sprint 28 两套量纲」的问题已不存在。时长仍由 `DashData.Animation`（ARPG `Dash.anim`，1.333s）决定。
 
 **删除的旧语义：** `SprintToRunTime`（不实现时限）、`ShouldSprint` 独立进入路径、`keepSprint` 续期（ARPG 同键绑定下本就失效，见 DETAILS L.40-L.41 与更正）；Dash 的锁定方向曲线段退役。
 

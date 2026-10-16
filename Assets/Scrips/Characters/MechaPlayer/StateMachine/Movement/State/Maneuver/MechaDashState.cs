@@ -18,6 +18,8 @@ public class MechaDashState : MechaMovementState
         MechaDashData dashData = Data.ManeuverData.DashData;
         dashSpeed = dashData.Speed;
         dashDirection = HasMovementInput() ? GetMovementDirection() : GetNoseDirection();
+        // 方向入场锁定，朝向同时对齐。
+        SnapRotationToDirection(dashDirection);
         stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(dashDirection * dashSpeed);
 
         dashingAnimationState = PlayAnimationFromStart(dashData.Animation);
@@ -34,10 +36,8 @@ public class MechaDashState : MechaMovementState
 
     public override void PhysicsUpdate()
     {
-        // 有输入跟输入转向，没输入保持入场方向。
-        Rotate();
-        Vector3 direction = HasMovementInput() ? GetMovementDirection() : dashDirection;
-        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(direction * dashSpeed);
+        // 每步按锁定方向提交水平速度，冲刺期间不受输入转向。
+        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(dashDirection * dashSpeed);
     }
 
     private void FinishDash()

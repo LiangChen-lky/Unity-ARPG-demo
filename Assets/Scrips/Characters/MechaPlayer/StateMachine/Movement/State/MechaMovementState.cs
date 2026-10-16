@@ -243,6 +243,16 @@ public class MechaMovementState : IState
         return forward.normalized;
     }
 
+    // 立即把朝向对齐到给定方向：写目标角、清阻尼进度与速度，再落笔旋转。
+    protected void SnapRotationToDirection(Vector3 direction)
+    {
+        UpdateTargetRotation(direction);
+        stateMachine.ReusableData.DampedTargetRotationPassedTime = 0f;
+        stateMachine.ReusableData.DampedTargetRotationVelocity = 0f;
+        stateMachine.MechaPlayer.Rigidbody.MoveRotation(
+            Quaternion.Euler(0f, stateMachine.ReusableData.TargetRotationAngle, 0f));
+    }
+
     // 油门边沿才点火冲刺。
     protected bool TryEnterDash()
     {

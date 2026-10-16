@@ -1,10 +1,14 @@
+using Animancer;
 using UnityEngine;
 
-// 冲刺脉冲：锁定入场方向回放 Dash 曲线，期间不可打断，结束接 Sprint 或停步。
+// 冲刺：用自己的速度沿入场方向推一段（有输入跟输入转），时长由 DashData.Animation 决定，结束按有无输入分流。
 public class MechaDashState : MechaMovementState
 {
-    private float normalizedTime;
-    private float bakedDuration;
+    private AnimancerState dashingAnimationState;
+    private Vector3 dashDirection;
+    private float dashSpeed;
+    private int consecutiveDashes;
+    private float startTime;
 
     public MechaDashState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
@@ -14,32 +18,56 @@ public class MechaDashState : MechaMovementState
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.DashGate;
         stateMachine.MechaPlayer.Thruster.ClearVerticalVelocity();
 
-        AnimationMotionData motionData = Data.ManeuverData.DashData.Motion;
-        stateMachine.MechaPlayer.CurveSampler.Begin(motionData, GetEntryDirection(), 0f);
-        bakedDuration = motionData.BakedDuration;
-        normalizedTime = 0f;
+        MechaDashData dashData = Data.ManeuverData.DashData;
+        dashSpeed = dashData.Speed;
+        dashDirection = HasMovementInput() ? GetMovementDirection() : GetNoseDirection();
+        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(dashDirection * dashSpeed);
+
+        dashingAnimationState = PlayAnimationFromStart(dashData.Animation);
+        dashingAnimationState.Events(this).OnEnd = FinishDash;
+
+        UpdateConsecutiveDashes();
+        startTime = Time.time;
     }
 
     public override void Exit()
     {
-        stateMachine.MechaPlayer.CurveSampler.Stop();
+        // 清掉 OnEnd，避免迟到回调再切状态。
+        dashingAnimationState.Events(this).OnEnd = null;
+        dashingAnimationState = null;
         base.Exit();
     }
 
-    public override void Update()
+    public override void PhysicsUpdate()
     {
-        base.Update();
+        // 自己推自己：有输入就跟着输入转向并换向，没输入保持入场方向。
+        Rotate();
+        Vector3 direction = HasMovementInput() ? GetMovementDirection() : dashDirection;
+        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(direction * dashSpeed);
+    }
 
-        // 占位曲线无动画：用 timer 推进归一化时间。
-        normalizedTime += Time.deltaTime / bakedDuration;
-        stateMachine.MechaPlayer.CurveSampler.SetNormalizedTime(normalizedTime);
+    private void UpdateConsecutiveDashes()
+    {
+        MechaDashData dashData = Data.ManeuverData.DashData;
 
-        if (normalizedTime < 1f)
+        if (Time.time - startTime >= dashData.TimeToBeConsideredConsecutive)
+        {
+            consecutiveDashes = 0;
+        }
+
+        consecutiveDashes++;
+        if (consecutiveDashes < dashData.ConsecutiveDashesLimitAmount)
         {
             return;
         }
 
-        if (stateMachine.ReusableData.Intent.ThrottleHeld)
+        consecutiveDashes = 0;
+        stateMachine.ReusableData.DashReadyTime = Time.time + dashData.DashLimitReachedCooldown;
+    }
+
+    private void FinishDash()
+    {
+        if (HasMovementInput())
         {
             stateMachine.ChangeState(stateMachine.SprintState);
             return;

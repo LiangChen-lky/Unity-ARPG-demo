@@ -14,9 +14,8 @@ public class MechaFallingState : MechaMovementState
         base.Update();
 
         // 下落中也可点火冲刺。
-        if (ThrottleEdge)
+        if (TryEnterDash())
         {
-            stateMachine.ChangeState(stateMachine.DashState);
             return;
         }
 

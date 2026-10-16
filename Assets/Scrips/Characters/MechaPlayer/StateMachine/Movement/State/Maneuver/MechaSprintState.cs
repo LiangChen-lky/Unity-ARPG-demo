@@ -1,6 +1,4 @@
-using UnityEngine;
-
-// 持续疾跑：有输入转向 + BoostSpeed，零输入沿机头维持；DashGate 高度保持。
+// 冲刺后的持续加速：只要还有移动输入就维持 SprintData.Speed，输入清零进机动停步。
 public class MechaSprintState : MechaMovementState
 {
     public MechaSprintState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
@@ -12,35 +10,22 @@ public class MechaSprintState : MechaMovementState
         stateMachine.MechaPlayer.Thruster.ClearVerticalVelocity();
         SetMovementSpeed(Data.ManeuverData.SprintData.Speed);
 
-        // 从 Dash 切来时停掉曲线，水平改由本态输入驱动。
-        stateMachine.MechaPlayer.CurveSampler.Stop();
+        // 冲刺循环：从 Dash 的动画接过来继续播。
+        PlayAnimation(Data.ManeuverData.SprintData.Animation);
     }
 
     public override void Update()
     {
         base.Update();
 
-        if (stateMachine.ReusableData.Intent.ThrottleHeld)
+        if (TryEnterDash())
         {
             return;
         }
 
-        stateMachine.ChangeState(stateMachine.ManeuverStoppingState);
-    }
-
-    public override void PhysicsUpdate()
-    {
-        if (HasMovementInput())
+        if (!HasMovementInput())
         {
-            Rotate();
-            Move();
-            return;
+            stateMachine.ChangeState(stateMachine.ManeuverStoppingState);
         }
-
-        // 零输入沿机头维持 Boost。
-        Vector3 forward = stateMachine.MechaPlayer.Rigidbody.rotation * Vector3.forward;
-        forward.y = 0f;
-        forward.Normalize();
-        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(forward * GetMovementSpeed());
     }
 }

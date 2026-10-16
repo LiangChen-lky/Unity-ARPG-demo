@@ -235,6 +235,37 @@ public class MechaMovementState : IState
         return PlayAnimation(motionData.Animation);
     }
 
+    // 机头前向（水平化）。
+    protected Vector3 GetNoseDirection()
+    {
+        Vector3 forward = stateMachine.MechaPlayer.Rigidbody.rotation * Vector3.forward;
+        forward.y = 0f;
+        return forward.normalized;
+    }
+
+    // 油门边沿且不在连冲冷却里，才点火冲刺。
+    protected bool TryEnterDash()
+    {
+        if (!ThrottleEdge || Time.time < stateMachine.ReusableData.DashReadyTime)
+        {
+            return false;
+        }
+
+        stateMachine.ChangeState(stateMachine.DashState);
+        return true;
+    }
+
+    protected AnimancerState PlayAnimationFromStart(ClipTransition transition)
+    {
+        if (transition == null || transition.Clip == null)
+        {
+            throw new InvalidOperationException(
+                nameof(MechaMovementState) + " 要播的 " + nameof(ClipTransition) + " 未指定 Clip。");
+        }
+
+        return stateMachine.MechaPlayer.Animancer.Play(transition, transition.FadeDuration, FadeMode.FromStart);
+    }
+
     // 锁定入场方向；几乎静止时退回机头前向（Begin 不接受零方向）。
     protected Vector3 GetEntryDirection()
     {

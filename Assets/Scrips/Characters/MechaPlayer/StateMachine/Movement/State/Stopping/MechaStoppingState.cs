@@ -1,12 +1,10 @@
 using Animancer;
 using UnityEngine;
 
-// 停步骨架：锁入场方向回放停步曲线，媒介、可取消性与进度源由子类声明。
+// 停步骨架：锁入场方向回放停步曲线与其动画，媒介与可取消性由子类声明。
 public abstract class MechaStoppingState : MechaMovementState
 {
     private AnimancerState stoppingAnimationState;
-    private float normalizedTime;
-    private float bakedDuration;
 
     public MechaStoppingState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
@@ -18,8 +16,6 @@ public abstract class MechaStoppingState : MechaMovementState
 
     protected virtual bool CancellableByMovement => true;
 
-    protected virtual bool IsAnimationDriven => true;
-
     // 贴地媒介才做 Space 进 Flight、探针打空进 Fall。
     private bool IsGroundedStop => StopPolicy == MechaVerticalPolicy.GroundFloat;
 
@@ -28,17 +24,12 @@ public abstract class MechaStoppingState : MechaMovementState
         base.Enter();
         stateMachine.ReusableData.VerticalPolicy = StopPolicy;
 
-        if (IsAnimationDriven)
-        {
-            stoppingAnimationState = PlayAnimation(StopMotion);
-            stoppingAnimationState.Events(this).OnEnd = FinishStop;
-        }
-        else
-        {
-            bakedDuration = StopMotion.BakedDuration;
-        }
+        // 停步一定要有动画：缺 Clip 会抛（配置错误不静默降级成"人滑动画不播"）。
+        stoppingAnimationState = PlayAnimation(StopMotion);
+        stoppingAnimationState.Events(this).OnEnd = FinishStop;
 
-        stateMachine.MechaPlayer.CurveSampler.Begin(StopMotion, GetEntryDirection(), GetStartNormalizedTime());
+        stateMachine.MechaPlayer.CurveSampler.Begin(
+            StopMotion, GetEntryDirection(), stoppingAnimationState.NormalizedTime);
     }
 
     public override void Exit()
@@ -59,9 +50,8 @@ public abstract class MechaStoppingState : MechaMovementState
         base.Update();
 
         // 可取消的停步允许直接点火冲刺。
-        if (CancellableByMovement && ThrottleEdge)
+        if (CancellableByMovement && TryEnterDash())
         {
-            stateMachine.ChangeState(stateMachine.DashState);
             return;
         }
 
@@ -84,29 +74,8 @@ public abstract class MechaStoppingState : MechaMovementState
             return;
         }
 
-        AdvanceProgress();
-    }
-
-    private float GetStartNormalizedTime()
-    {
-        return stoppingAnimationState == null ? 0f : stoppingAnimationState.NormalizedTime;
-    }
-
-    private void AdvanceProgress()
-    {
-        if (IsAnimationDriven)
-        {
-            stateMachine.MechaPlayer.CurveSampler.SetNormalizedTime(stoppingAnimationState.NormalizedTime);
-            return;
-        }
-
-        // 占位曲线无动画：用 timer 推进（P2 真烘焙后与动画同步）。
-        normalizedTime += Time.deltaTime / bakedDuration;
-        stateMachine.MechaPlayer.CurveSampler.SetNormalizedTime(normalizedTime);
-        if (normalizedTime >= 1f)
-        {
-            FinishStop();
-        }
+        // 位移进度跟动画：曲线与动画同源，才不会人滑动画不播。
+        stateMachine.MechaPlayer.CurveSampler.SetNormalizedTime(stoppingAnimationState.NormalizedTime);
     }
 
     private void FinishStop()

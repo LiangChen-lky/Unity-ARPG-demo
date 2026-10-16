@@ -27,9 +27,8 @@ public class MechaFlightState : MechaMovementState
         base.Update();
 
         // 空中也可点火冲刺。
-        if (ThrottleEdge)
+        if (TryEnterDash())
         {
-            stateMachine.ChangeState(stateMachine.DashState);
             return;
         }
 

@@ -15,9 +15,8 @@ public class MechaGroundedState : MechaMovementState
         base.Update();
 
         // 贴地状态油门边沿优先：可直接点火冲刺。
-        if (ThrottleEdge)
+        if (TryEnterDash())
         {
-            stateMachine.ChangeState(stateMachine.DashState);
             return;
         }
 

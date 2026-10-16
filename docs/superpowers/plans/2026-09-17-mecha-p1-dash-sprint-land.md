@@ -214,6 +214,8 @@ HardLand
 
 ### Task 3: 油门边沿 + Maneuver 四态（P1a 核心）
 
+> **已被 `2026-10-14-mecha-motion-module-audit.md` 取代**（2026-10-16 标注）：本 Task 的实现（Maneuver 四态 + 基类签名 + 允许源接线）曾落地后被 `git stash@{0}` 撤销，改由审计计划 Task 1-3、5-7 重建——四态改为「Dash / Sprint 两态 + 机动停步」，油门边沿 API 落在基类 `HandleInput`。以下内容保留为历史快照，不要按它施工。
+
 **Files:**
 - Modify: `MechaMovementState.cs`（`TryConsumeThrottleEdge()`、可选 `IsMovementLocked`）
 - Create: `State/Maneuver/MechaDashState.cs`

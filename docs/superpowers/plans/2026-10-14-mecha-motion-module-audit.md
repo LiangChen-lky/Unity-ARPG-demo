@@ -1,7 +1,7 @@
 # 机娘运动模块审计：逐模块择优（ARPG vs 机娘）
 
 日期：2026-10-14
-状态：Task 0 已提交（`1f7898b` / `61dbfea` / `31ae3e6`）且 EditMode 机娘 28/28 全绿；Task 1 已实现；**Task 2 经三次改判后按 ARPG 拆分落地**（已提交 `e757d2f` / `51571f2`）；**Task 3 数据按状态分类已落地**（已提交 `1efef59` / `d35e2db`）；**Task 5 机动照 ARPG 已落地**（未提交）；Task 4 未开工
+状态（2026-10-16）：Task 0-3、5、6、7 全部落地并提交（Task 0 `1f7898b` / `61dbfea` / `31ae3e6`；Task 1 `d286023`；Task 2 `e757d2f` / `51571f2`；Task 3 `1efef59` / `d35e2db`；Task 5 `deecd37` / `ea6d870`；Task 6 `73859c5` / `1108dc8`；Task 7 `6cbb80c`）；**Task 4 护栏与文档已落地**（见下）。唯一遗留是「数值待定」：run 5 / sprint 8.5 / dash 10 的量纲，以及 P1b 着陆（属旧 P1 计划 Task 4）。
 承接：本文件是 `specs/2026-10-14-mecha-motion-model.md` 的判据附录——模型写「是什么」，本文件写「为什么机娘这样、ARPG 那样」。
 前置：P1 Task3（Maneuver 四态 + 基类签名 + 允许源接线）已撤销（`git stash@{0}`），按本文件重建。
 
@@ -110,11 +110,11 @@
 
 **判断点（2026-10-15 用户批准）：** 重力 / 缓降 / 升降 / 加速度**不按状态拆**（`MechaVerticalData` 保留，Thruster 按政策一次读完；拆了会让 Thruster 从 1 个数据源变 3 个）；停步曲线集中在 `MechaStopData`（只放资产、行为在 `State/Stopping/` 的类里，等于 ARPG 的 `PlayerStopData`）；单字段状态（Idle / Flight）也建数据类，保持一状态一数据。`MechaGroundingData` 仍留在组件上。
 
-### Task 4: 护栏与文档
+### Task 4: 护栏与文档（2026-10-16 完成）
 
-- [ ] Step 1: `MechaArchitectureTests` 补两条：只有 `MechaMovementState` 分派 `PhysicsUpdate`；凡调用 `CurveSampler.Begin` 的文件必须调用 `CurveSampler.Stop`（Task 2 后的调用点：`MechaStoppingState.cs` 骨架里 `Begin`/`Stop` 成对，`MechaDashState.cs` 同样成对）
-- [ ] Step 2: `AGENTS.md` 同步：Mecha 段指向模型文档；删掉 `SpeedTier` / `GetMovementSpeed` 的旧描述
-- [ ] Step 3: 模型文档与本文交叉引用；P1 计划 `2026-09-17-mecha-p1-dash-sprint-land.md` 标注「Task3 已被本文取代」
+- [x] Step 1: `MechaArchitectureTests` 补两条：`OnlyMovementStateDispatchesPhysicsUpdate`（分派两段的方法名与 `CurveSampler.IsActive` 只允许出现在 `MechaMovementState.cs`）；`CurveSamplerBeginAndStopArePaired`（调用 `CurveSampler.Begin` 的文件集合必须等于调用 `CurveSampler.Stop` 的集合——Task 5 之后 Dash 的曲线已退役，两条现在只在 `MechaStoppingState.cs` 成对，故写集合相等而非写死文件名）
+- [x] Step 2: `AGENTS.md` 同步：Mecha 段指向模型文档并声明其权威；`SpeedTier` / `GetMovementSpeed` 旧描述确认无残留（全文已无这两个 token）；`### Mecha Work In Progress` 的状态改写为「P0 与 P1a 已落地、审计计划接管旧 P1 Task 3 且已完成、剩 P1b 与收尾」；同步 `.codebuddy/rules/mecha-status-and-data.md` 副本
+- [x] Step 3: 交叉引用落定：模型 §5 指向本文，本文头部写了状态；P1 计划 `2026-09-17-mecha-p1-dash-sprint-land.md` 的 Task 3 已标注「已被本文取代」
 
 ### Task 5: 机动照 ARPG（Dash 常速 + Sprint 尾巴）
 
@@ -159,3 +159,18 @@
 - [x] Step 4: 两个程序集 `dotnet build` exit 0
 - [ ] Step 5: 用户 Play 验收：连续按油门可连续冲刺（无冷却）；松手进机动停后按油门 / 移动输入能立即接管
 - [ ] Step 6（将来）: 「前段不可打断」的取消起点，形态照 ARPG `ComboConfig.RecoveryStartFrame`（帧号 → 归一化 + 越界抛）；移动窗口与冲刺窗口是否分开同批再定
+
+### Task 7: 冲刺方向入场锁定（2026-10-16）
+
+**背景：** A+B 实机验收报两个 bug——①原地 Dash 后立刻按移动键换向：位移朝入场方向、朝向朝输入方向；②按住 W 时 Dash 朝输入方向、角色仍面朝前方。代码定位为同一病根：`MechaDashState.PhysicsUpdate` 里朝向（`Rotate()` 读实时输入）与速度（`HasMovementInput() ? 输入方向 : 入场方向`）是**两个独立方向源**；`MechaMovementState` 的目标角是「粘住最后一次输入」（输入消失不清）而阻尼无条件推进，`TargetRotationReachTime = 0.14s`（`Mecha.asset`）才到位。于是输入一松开 / 一反向，位移与朝向各走各的。ARPG 在 `PlayerDashingState.Dash()`（`:94-99`）于 Enter 就 `UpdateTargetRotation(dashDirection, false)` 对齐朝向，机娘缺这一步。
+
+**裁决（用户 2026-10-16）：** 偏离 ARPG 的可转向 Dash，取「入场锁定方向 + 朝向同时对齐」；停步（曲线段）朝向继续按现状冻结，只修冲刺。
+
+**Files:** `State/MechaMovementState.cs`、`State/Maneuver/MechaDashState.cs`
+
+- [x] Step 1: 基类新增 `SnapRotationToDirection(Vector3)`（写目标角 + 清阻尼进度与速度 + 直接 `MoveRotation`），`MoveRotation` 仍只在基类
+- [x] Step 2: `MechaDashState.Enter` 锁方向后对齐朝向；`PhysicsUpdate` 只写 `dashDirection * dashSpeed`，删 `Rotate()` 与三分支方向选择
+- [x] Step 3: 两程序集 `dotnet build` 0 error；EditMode 162 = 158 passed / 3 failed / 1 skipped（与基线逐项一致）；实机复测原地 Dash → 按 A → 松开：全程「速度方向 − 朝向」= 0.0°（旧代码松手后退化 ~90°）
+- [x] Step 4: 提交 `6cbb80c`
+- [ ] Step 5: 用户 Play 验收（冲刺不再被中途输入带走）
+- **不修（用户裁决）：** 曲线动作（停步）整段不跑 `Rotate()`、朝向冻结——保留现状，与「锁定入场方向」的停步语义一致

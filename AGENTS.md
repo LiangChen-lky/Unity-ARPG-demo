@@ -56,7 +56,10 @@ mecha-owned module:
 ### Mecha Character
 
 `MechaPlayer` is a thin composition root: component lookup, state machine
-construction, Unity lifecycle forwarding. No movement rules live there.
+construction, Unity lifecycle forwarding. No movement rules live there. The
+movement model this stack implements is
+`docs/superpowers/specs/2026-10-14-mecha-motion-model.md` — that document is the
+authority and wins over any plan or spec.
 
 - `Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs` disables PhysX gravity
   (`useGravity = false`); vertical motion is owned by the thruster.
@@ -76,6 +79,10 @@ construction, Unity lifecycle forwarding. No movement rules live there.
 - `MechaReusableData` survives state changes. Rotation-damping state must live
   there, never in a field of a state — swapping states would reset the damping
   and visibly stutter.
+- Dash locks its direction on entry (`MechaDashState`): the direction is taken
+  once (movement input, else nose) and handed to `SnapRotationToDirection`, so
+  displacement and facing share one source and cannot disagree; a dash cannot be
+  steered while it runs.
 
 **Input intent.** `MechaInputReader` (`Utilities/Input/`) is the only code that
 touches `MechaActions`, and the only code that knows the device. It translates
@@ -200,9 +207,11 @@ editor and runtime halves is the serialized `AnimationMotionData`.
 
 ### Mecha Work In Progress
 
-- P0 (ground <-> air loop: `VerticalPolicy`, Flight, Fall) is implemented and
-  awaiting PlayMode sign-off. P1 (Dash / Sprint / `DashGate` / Light and Hard
-  landing) is planned in
+- P0 (ground <-> air loop: `VerticalPolicy`, Flight, Fall) and P1a (`Dash` /
+  `Sprint` / `DashGate`) are implemented. The per-module audit
+  (`docs/superpowers/plans/2026-10-14-mecha-motion-module-audit.md`) took over the
+  old P1 plan's Task 3 and is finished; what is left is its numbers pass plus the
+  old plan's Task 4 (P1b: LightLand / HardLand) and Task 5 wrap-up, in
   `docs/superpowers/plans/2026-09-17-mecha-p1-dash-sprint-land.md`.
 - Airborne states play no animation yet. Dash is ARPG-shaped (constant-speed write
   plus a clip that times it) but has no consecutive-dash limit: the clip's EndTime is

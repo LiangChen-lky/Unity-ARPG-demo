@@ -38,6 +38,28 @@ public class MechaArchitectureTests
             Is.EquivalentTo(new[] { "MechaCurveSampler.cs", "MechaMovementState.cs" }));
     }
 
+    [Test]
+    public void OnlyMovementStateDispatchesPhysicsUpdate()
+    {
+        Assert.That(
+            FilesContaining("PhysicsUpdateCurveSegment"),
+            Is.EquivalentTo(new[] { "MechaMovementState.cs" }));
+        Assert.That(
+            FilesContaining("PhysicsUpdateInputSegment"),
+            Is.EquivalentTo(new[] { "MechaMovementState.cs" }));
+        Assert.That(
+            FilesContaining("CurveSampler.IsActive"),
+            Is.EquivalentTo(new[] { "MechaMovementState.cs" }));
+    }
+
+    [Test]
+    public void CurveSamplerBeginAndStopArePaired()
+    {
+        Assert.That(
+            FilesContaining("CurveSampler.Begin"),
+            Is.EquivalentTo(FilesContaining("CurveSampler.Stop")));
+    }
+
     // 逐个机娘脚本读源码，按「哪些文件出现了该 token」判定，新增违规文件会被抓住。
     private static string[] FilesContaining(string token)
     {

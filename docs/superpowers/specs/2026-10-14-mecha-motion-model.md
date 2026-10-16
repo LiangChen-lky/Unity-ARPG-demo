@@ -1,7 +1,7 @@
 # 机娘运动模型（唯一权威）
 
 日期：2026-10-14
-状态：待用户批准
+状态：已生效（2026-10-15 起为本栈唯一权威；用户裁决）
 权威：本文件与任何 plan / spec 冲突时以本文件为准。plan 若要推翻本文件的条款，必须在 plan 内写明「推翻模型 §X，理由 Y」，否则视为 bug。
 
 ## 0. 本文件回答什么
@@ -33,6 +33,7 @@
 | `linearVelocity` | `MechaThruster`；`MechaGrounding.ApplyFloatForce` 仅在 GroundFloat 政策下写竖直分量 | 状态只提交候选 |
 | 水平速度（载体） | 状态声明 `SetMovementSpeed`：Walking 声明走速 / Running 声明跑速 / Sprint 声明 BoostSpeed / Flight·Fall 声明空速 / Idle 声明 0 | `MechaMovementState.GetMovementSpeed()` 只读，不替状态决定 |
 | 旋转 | `MechaMovementState`（`MoveRotation` 唯一调用点） | 状态只提供方向 |
+| 冲刺朝向 | 入场由 `MechaDashState` 锁方向并调基类 `SnapRotationToDirection` 一次性落笔；冲刺期间不再刷新目标角 | 基类仍是唯一 `MoveRotation` 调用点 |
 | 贴地 | `MechaGrounding.CheckGround`（每物理步一次 + 构造一次） | Thruster 与状态只读结果 |
 | 曲线采样 | `MechaMovementState`（每步一次） | `MechaCurveSampler` 只计算 |
 | 曲线段速度 | `MechaCurveSampler` 采样所得直接提交候选，不经载体 | 曲线类只计算，不写刚体 |
@@ -49,7 +50,7 @@
 - **档位是状态**（照 ARPG）：Walking / Running 各自一个状态，档位差异由状态表达；`MechaIntent.Gear` 只是请求，`MechaMovementStateMachine.GetLocomotionState` 是唯一把它映射成状态的地方。
 - **档位→值的选择住在各档状态**：Walking 在 Enter 声明走速与走循环，Running 声明跑速与跑循环；数据类只放字段，基类不持有映射。
 - **停步也是状态**（照 ARPG）：走停 / 跑停各一个状态，各自写死自己的曲线；机动停（Dash / Sprint）共用一个 `MechaManeuverStoppingState`。曲线与媒介（GroundFloat / DashGate）由类声明，不引入数据包，也不引入参数通道。三个停步一律可在任意帧被打断（照 ARPG 的停步：移动 / 冲刺 / 跳跃都从第 0 帧起可接管）；「前段不可打断」的取消起点等有消费者时再加，形态照 ARPG 的 `ComboConfig.RecoveryStartFrame`（帧号换算成归一化后与 `NormalizedTime` 比较）。
-- **Dash 是状态**（照 ARPG）：油门边沿进入（允许源＝贴地两态 / 空中两态 / 可取消的停步 / Sprint），速度＝常速写入 `方向 × DashData.Speed`（不再走曲线、不写共享速度载体，自己每物理步提交候选，位移不依赖其他状态），时长由 `DashData.Animation` 决定；方向有输入跟输入、无输入保持入场方向。不设连冲次数与冷却——节拍只由 Clip 的 EndTime 决定（Dash 状态内不查油门边沿，故一次 Clip 只能出一次冲刺）。
+- **Dash 是状态**（照 ARPG）：油门边沿进入（允许源＝贴地两态 / 空中两态 / 可取消的停步 / Sprint），速度＝常速写入 `方向 × DashData.Speed`（不再走曲线、不写共享速度载体，自己每物理步提交候选，位移不依赖其他状态），时长由 `DashData.Animation` 决定；**方向在入场一次性锁定**（有移动输入取输入方向、否则取机头前向）并同时把机体朝向对齐到它，冲刺期间位移与朝向同源、不受输入转向（2026-10-16 用户裁决，偏离 ARPG 的可转向，理由与证据见 `plans/2026-10-14-mecha-motion-module-audit.md` Task 7）。不设连冲次数与冷却——节拍只由 Clip 的 EndTime 决定（Dash 状态内不查油门边沿，故一次 Clip 只能出一次冲刺）。
 - **Sprint 是 Dash 的尾巴**（照 ARPG）：Dash 结束时有移动输入就进 Sprint（无输入进机动停步），只维持到移动输入清零——不设时长；期间油门边沿＝再冲（无冷却，节奏只受 Dash 的 Clip 时长限制）。
 - **介质是状态划分**：Grounded / Flight / Fall；依据是玩法事实（Flight 取代 Jump）。停步自成一个模块：`State/Stopping/` 与 `Grounded/`、`Airborne/`、`Maneuver/` 平级，里面是骨架 `MechaStoppingState` + 走停 / 跑停 / 机动停三个具体状态；贴地用 `GroundFloat`、机动用 `DashGate`，终局都按 `IsGrounded` 分流。
 - **数据按状态归位**（照 ARPG）：状态的数据类镜像状态树（`Data/States/…`），走 / 跑的速度与循环动画进各自 Data、停步曲线进 `MechaStopData`、着陆分级进 `MechaLandingData`；跨状态与按政策消费的参数留成轴数据（`MechaVerticalData` 给 Thruster、`MechaRotationData` 给基类阻尼、`MechaInputData` 给输入读取器）。

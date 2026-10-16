@@ -54,8 +54,24 @@ MonoBehaviour:
         _NormalizedStartTime: NaN
     <LandingData>k__BackingField:
       <HardFallDistance>k__BackingField: 3
-      <LightLandDuration>k__BackingField: 0.15
-      <HardLandDuration>k__BackingField: 0.45
+      <LightAnimation>k__BackingField:
+        _FadeDuration: 0.1
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: 7400000, guid: 10848563e9671be4981da78aba1e2671, type: 2}
+        _NormalizedStartTime: NaN
+      <HardAnimation>k__BackingField:
+        _FadeDuration: 0.1
+        _Speed: 1
+        _Events:
+          _NormalizedTimes: []
+          _Callbacks: []
+          _Names: []
+        _Clip: {fileID: 7400000, guid: 8143c4f3114e3274c85a8b2970be166d, type: 2}
+        _NormalizedStartTime: NaN
   <AirborneData>k__BackingField:
     <AirSpeed>k__BackingField: 5
     <FlightData>k__BackingField:

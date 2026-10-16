@@ -4,6 +4,9 @@ public class MechaGroundedState : MechaMovementState
 
     protected MechaGroundedData GroundedData => Data.GroundedData;
 
+    // 硬直态覆盖为 false 来吞掉 Space 起飞；默认贴地状态都能起飞。
+    protected virtual bool CanTakeOff => true;
+
     public override void Enter()
     {
         base.Enter();
@@ -21,7 +24,7 @@ public class MechaGroundedState : MechaMovementState
         }
 
         // Space 优先于掉落判定。
-        if (TrySwitchToFlightFromAscend())
+        if (CanTakeOff && TrySwitchToFlightFromAscend())
         {
             return;
         }

@@ -15,6 +15,8 @@ public class MechaMovementStateMachine : StateMachine
     public MechaRunStoppingState RunStoppingState { get; }
     public MechaFlightState FlightState { get; }
     public MechaFallingState FallingState { get; }
+    public MechaLightLandingState LightLandingState { get; }
+    public MechaHardLandingState HardLandingState { get; }
     public MechaDashState DashState { get; }
     public MechaSprintState SprintState { get; }
     public MechaManeuverStoppingState ManeuverStoppingState { get; }
@@ -34,6 +36,8 @@ public class MechaMovementStateMachine : StateMachine
         RunStoppingState = new MechaRunStoppingState(this);
         FlightState = new MechaFlightState(this);
         FallingState = new MechaFallingState(this);
+        LightLandingState = new MechaLightLandingState(this);
+        HardLandingState = new MechaHardLandingState(this);
         DashState = new MechaDashState(this);
         SprintState = new MechaSprintState(this);
         ManeuverStoppingState = new MechaManeuverStoppingState(this);

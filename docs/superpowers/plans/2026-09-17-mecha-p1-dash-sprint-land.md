@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 >
-> **状态：grill 已确认（2026-09-17），待授权开工。** 未授权不改代码、不 commit。
+> **状态（2026-10-16 更新）：P1a 已由 `2026-10-14-mecha-motion-module-audit.md` 落地并提交；P1b（落地两态）已按「与 ARPG 同形」实施——逻辑与动画都照 ARPG（含复用 ARPG 的 LightLand / HardLand 剪辑），待用户 Play 验收。** 改动未 commit。
 >
 > 承接：P0 高度轴闭环（`VerticalPolicy` + Flight + Fall）。  
 > 设计基准：`2026-09-17-mecha-ground-air-loop.md` §0 + 本文件 grill 决议；一次性曲线契约见 `2026-09-16-mecha-oneshot-motion-curve-design.md`（**Land 退出该契约**）。
@@ -31,8 +31,8 @@
 | 10 | Sprint 水平 | `HorizontalData.BoostSpeed`；Move=0 时沿机头维持 BoostSpeed；Reader **不**产出 `SpeedTier.Boost` |
 | 11 | 占位结束信号 | 归一化时间按 `BakedDuration` 推进（有 clip 可跟 Animancer；无 clip 用 timer） |
 | 12 | 落地形态 | **LightLand + HardLand** 两态；均 **无位移**、**不走** `MechaCurveSampler` |
-| 13 | Hard 硬直 | 锁 **Move**；**吞 Ascend**；**仅 Throttle 边沿 → Dash** 可打断；结束 → Idle |
-| 14 | Light | 清速；有 Move → Locomotion；可 Ascend→Flight；时长 `LightLandDuration` |
+| 13 | Hard 硬直 | 锁 **Move**；**吞 Ascend**；**仅 Throttle 边沿 → Dash** 可打断；结束 → Idle（形态照 ARPG 的 `PlayerHardLandingState`） |
+| 14 | Light | 清速；有 Move → Locomotion；可 Ascend→Flight；动画 `OnEnd` → Idle |
 | 15 | DashGate 行为 | 进态清一次垂速；重力项=0；仅 Ascend 给升力；未按 Space → 高度保持；四态贴地也不切 GroundFloat |
 
 ### 0.1 转移表（P1 增量）
@@ -59,11 +59,11 @@ Fall + 触地
 LightLand
   + Move                   → Locomotion
   + Ascend                 → Flight
-  + 时长/OnEnd 且无 Move   → Idle
+  + 动画 OnEnd 且无 Move   → Idle
 
 HardLand
   + 油门边沿               → Dash          （唯一打断）
-  + 时长/OnEnd             → Idle
+  + 动画 OnEnd             → Idle
   （Move 无效；Ascend 无效）
 ```
 
@@ -96,9 +96,10 @@ HardLand
 | `.../MechaDashStopState.cs` | 新建 | 停步曲线 |
 | `.../MechaSprintState.cs` | 新建 | 连续 Boost + DashGate |
 | `.../MechaSprintStopState.cs` | 新建 | 停步曲线 |
+| `Statemachine/.../State/Grounded/Landing/MechaLandingState.cs` | 新建 | 两态共用基类（抽象）：清速 + 播片 + 绑 / 解 `OnEnd` → Idle；子类只声明 `LandAnimation` |
 | `Statemachine/.../State/Grounded/Landing/MechaLightLandingState.cs` | 新建 | 无曲线 |
 | `.../MechaHardLandingState.cs` | 新建 | 硬直 |
-| `Statemachine/.../State/Aerial/MechaFallingState.cs` | 改 | 记高度；触地分 Light/Hard；可 Dash |
+| `Statemachine/.../State/Airborne/MechaFallingState.cs` | 改 | 记高度；触地分 Light/Hard；可 Dash |
 | `.../Grounded/MechaIdlingState.cs` 等 | 改 | 油门边沿 → Dash |
 | `.../Aerial/MechaFlightState.cs` | 改 | 油门边沿 → Dash |
 | `Utilities/Debug/MechaDebugHud.cs` | 改 | 显示状态 / Policy / fallDistance 候选 |
@@ -142,17 +143,23 @@ HardLand
 
 ---
 
-## 3. P1b 行为契约
+## 3. P1b 行为契约（2026-10-16 定稿：与 ARPG 同形）
 
-1. **Fall Enter**：`ReusableData.FallEnterHeight = transform.position.y`。  
-2. **触地**：`fallDistance = FallEnterHeight - position.y`。  
+1. **Fall Enter**：`ReusableData.FallEnterHeight = Rigidbody.position.y`（项目统一读刚体位置，不用 `transform.position`）。  
+2. **触地**：`fallDistance = FallEnterHeight - Rigidbody.position.y`。  
    - `< HardFallDistance` → LightLand  
    - `≥ HardFallDistance` → HardLand  
-3. **LightLand**：`GroundFloat`；`ClearHorizontalVelocity` + `SetVerticalVelocity(0)`；Move→Locomotion；Ascend→Flight；timer/`LightLandDuration` 或 OnEnd → Idle。  
-4. **HardLand**：`GroundFloat`；清速；**基类 Move/Rotate 早退**（或本态不调 Move）；忽略 Ascend；Throttle 边沿 → Dash；timer/`HardLandDuration` 或 OnEnd → Idle。  
-5. **不** BindCurve。
+   （机娘**不做** Rolling ⇒ ARPG「硬着陆 + 有输入 → Rolling」这一支不移植。）  
+3. **两态共用基类** `MechaLandingState`（抽象）：基类 `Enter` 一次做完「清速 + 播一次性动画（`PlayAnimationFromStart`，缺 Clip 即抛）+ 绑 `OnEnd`」，`Exit` 解绑，`OnEnd` → Idle；子类只声明 `protected override ClipTransition LandAnimation`（软 / 硬各一条）——形态与 `MechaStoppingState`（子类只声明 `StopMotion`）一致。  
+4. **LightLand**：只有 `OnGroundedUpdate`（有 Move → Locomotion）；Ascend → Flight、Dash → 由基类链给； `OnEnd` → Idle。  
+5. **HardLand**：`CanTakeOff => false` 吞掉 Space 起飞（基类钩子，取消顺序仍只有基类一处）；不接 `OnGroundedUpdate` ⇒ Move 无效；覆盖 `PhysicsUpdate` 不调 Move / 不刷朝向并每步清残余水平速度；Throttle 边沿 → Dash（基类链）。  
+6. **不** BindCurve。
 
-初值建议（可调）：`HardFallDistance = 3`（对齐 Player.asset）、`LightLandDuration = 0.15`、`HardLandDuration = 0.45`、`BoostSpeed = 28`。
+初值（已填 `Mecha.asset`）：`HardFallDistance = 3`（对齐 Player.asset）、`LightAnimation` = `LightLand.anim`、`HardAnimation` = `HardLand.anim`（与 `Player.asset` 指向**同一对剪辑**；两者 `isHumanMotion = true`，Humanoid 可跨骨架复用）、`FadeDuration = 0.1`（对齐 ARPG）。
+
+> 时长**由剪辑决定**（`LightLand` 1.03 s、`HardLand` 1.67 s）——原 `LightLandDuration` / `HardLandDuration` 两个 timer 字段已删除（照 `PlayerLandingData` 只有两条动画）。
+>
+> `BoostSpeed = 28` 一条早已过期：现行 sprint 8.5 / dash 10（数值量纲 2026-10-16 已统一）。
 
 ---
 
@@ -254,20 +261,23 @@ protected bool TryConsumeThrottleEdge()
 ### Task 4: LightLand / HardLand（P1b）
 
 **Files:**
+- Create: `State/Grounded/Landing/MechaLandingState.cs`（两态共用基类）
 - Create: `State/Grounded/Landing/MechaLightLandingState.cs`
 - Create: `State/Grounded/Landing/MechaHardLandingState.cs`
-- Modify: `MechaFallingState.cs`
+- Create: `Assets/Tests/Editor/MechaFallLandingTests.cs`（护栏：Mecha.asset 两条落地动画必须填）
+- Modify: `State/Airborne/MechaFallingState.cs`（原文写 `State/Aerial/`，路径已过期）
+- Modify: `State/Grounded/MechaGroundedState.cs`（`CanTakeOff` 钩子）
 - Modify: `MechaMovementStateMachine.cs`
+- Modify: `Data/States/Grounded/Landing/MechaLandingData.cs`（三字段早已由审计计划搬到此；本次把两个 timer 换成两条 `ClipTransition`）
+- Modify: `Assets/ScriptableObjects/Characters/Mecha/Mecha.asset`（填两条剪辑）
 
-- [ ] **Step 1: Fall Enter 记 `FallEnterHeight`**。
-
-- [ ] **Step 2: 触地分支改 Light/Hard**（替换 P0 直接 Idle/Locomotion）。
-
-- [ ] **Step 3: Light / Hard 态**（契约 §3）；Hard 仅 Dash 打断。
-
-- [ ] **Step 4: 用户 Play 按 P1b 验收句**（高台落下 vs 小跳）。
-
+- [x] **Step 1: Fall Enter 记 `FallEnterHeight`**（`Rigidbody.position.y`）。
+- [x] **Step 2: 触地分支改 Light/Hard**（替换 P0 直接 Idle/Locomotion）。
+- [x] **Step 3: Light / Hard 态**（契约 §3，与 ARPG 同形）；Hard 仅 Dash 打断。
+- [ ] **Step 4: 用户 Play 按 P1b 验收句**（高台落下 vs 小跳；小跳应见 LightLand，高台应见 HardLand 且硬直期间移动/起飞无效）。
 - [ ] **Step 5: 授权后 commit。**
+
+**已完成的核对**：`dotnet build` 0 error；机娘 EditMode 31/31 通过（含新增 `MechaFallLandingTests`）；运行时读回的场景机娘 SO 即 `Mecha.asset`，其 `LandingData` 解析出 `LightLand` / `HardLand`。
 
 ---
 

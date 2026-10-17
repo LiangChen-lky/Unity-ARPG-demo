@@ -67,7 +67,8 @@ MonoBehaviour:
         _FadeDuration: 0.1
         _Speed: 1
         _Events:
-          _NormalizedTimes: []
+          _NormalizedTimes:
+          - 0.65747124
           _Callbacks: []
           _Names: []
         _Clip: {fileID: 7400000, guid: 8143c4f3114e3274c85a8b2970be166d, type: 2}

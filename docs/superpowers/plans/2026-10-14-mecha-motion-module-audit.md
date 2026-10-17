@@ -1,7 +1,7 @@
 # 机娘运动模块审计：逐模块择优（ARPG vs 机娘）
 
 日期：2026-10-14
-状态（2026-10-16）：Task 0-3、5、6、7 全部落地并提交（Task 0 `1f7898b` / `61dbfea` / `31ae3e6`；Task 1 `d286023`；Task 2 `e757d2f` / `51571f2`；Task 3 `1efef59` / `d35e2db`；Task 5 `deecd37` / `ea6d870`；Task 6 `73859c5` / `1108dc8`；Task 7 `6cbb80c`）；**Task 4 护栏与文档已落地**（见下）。唯一遗留是「数值待定」：run 5 / sprint 8.5 / dash 10 的量纲，以及 P1b 着陆（属旧 P1 计划 Task 4）。
+状态（2026-10-17）：Task 0-7 全部落地并提交（Task 0 `1f7898b` / `61dbfea` / `31ae3e6`；Task 1 `d286023`；Task 2 `e757d2f` / `51571f2`；Task 3 `1efef59` / `d35e2db`；Task 5 `deecd37` / `ea6d870`；Task 6 `73859c5` / `1108dc8`；Task 7 `6cbb80c`）；**Task 4 护栏与文档已落地**（见下）。数值量纲已定案（run 5 / sprint 8.5 / dash 10）；P1b 着陆已由旧 P1 计划落地并验收；三个 Play 验收项 2026-10-17 全部通过。唯一未开工项是 Task 6 Step 6（「前段不可打断」的取消起点，原文标「将来」，归 P2 backlog）。
 承接：本文件是 `specs/2026-10-14-mecha-motion-model.md` 的判据附录——模型写「是什么」，本文件写「为什么机娘这样、ARPG 那样」。
 前置：P1 Task3（Maneuver 四态 + 基类签名 + 允许源接线）已撤销（`git stash@{0}`），按本文件重建。
 
@@ -70,7 +70,7 @@
 - [x] Step 3: `Move()` 走读口 `GetMovementSpeed()`，「速度为 0」早退；档位→速度的选择在 `MechaLocomotionState.GetGearSpeed` 内（数据类回到纯字段、无行为）
 - [x] Step 4: **速度由状态声明**（`SetMovementSpeed`）：Locomotion 换档时声明档速、Flight / Fall 声明统一空速 `AirSpeed`、Idle 声明 0；基类只读、不再写载体
 - [x] Step 5: 两个程序集 `dotnet build` exit 0；Unity 强制 recompile 后 console error = 0（仅 2 条既有 CS0618 + 1 条 MCP WebSocket 警告）
-- [ ] Step 6: 用户 Play 验收：走 / 跑 / 停步不变；**空中水平移动改用统一空速 `AirSpeed`（默认 5，不再跟走行档）**——这是本次唯一的行为变化
+- [x] Step 6: 用户 Play 验收：走 / 跑 / 停步不变；**空中水平移动改用统一空速 `AirSpeed`（默认 5，不再跟走行档）**——这是本次唯一的行为变化（2026-10-17 用户验收通过）
 
 **设计修正记录（2026-10-14）：**
 
@@ -97,7 +97,7 @@
 
 **验证：** 两程序集 `dotnet build` 0 error；Unity console 0 error；EditMode 162 例 = 158 passed / 3 failed / 1 skipped、机娘 **28/28**（3 failed + 1 skipped 与基线相同）；资产反向迁移后逐项对齐（Walk 47+46=93、Run 42+41=83、ManeuverStop 5/0.25、`DashMotion` 的 Clip 保留）。
 
-**未做 / 待裁：** 机动停步的 `ManeuverMotion` 仍是占位曲线（dash → 停步处会有一次速度跳变，P2 真烘焙时修）；Dash 已改为播 `DashData.Animation` 并由其 `OnEnd` 收尾（Task 5 Step 2/8，timer 分支已删）。
+**未做 / 待裁：** 机动停步的 `ManeuverMotion` **已换真烘焙曲线**（2026-10-17 核对 `Mecha.asset:1745` 起：首帧 5.09 m/s、逐帧递减，不再是 28/20/12/5/0 的占位值）；但 dash 10 m/s → 停步首帧 5.09 仍有约 4.9 m/s 落差，属 P2 配平项。Dash 已改为播 `DashData.Animation` 并由其 `OnEnd` 收尾（Task 5 Step 2/8，timer 分支已删）。
 
 ### Task 3: 数据按状态分类（2026-10-15 定稿：照 ARPG，含原「每档数据形态」）
 
@@ -157,8 +157,8 @@
 - [x] Step 2: 删 Dash 连冲限制：`ReusableData.DashReadyTime`、`MechaDashData` 三个连冲参数、`MechaDashState` 的计数/计时字段与 `UpdateConsecutiveDashes()`；`TryEnterDash()` 只判油门边沿 ⇒ 节拍只由 Clip 的 EndTime 决定
 - [x] Step 3: `Mecha.asset` 删三个连冲标量；`MechaDashData` 只剩 `{ Animation, Speed }`（`Speed` 默认值同步为资产值 10）
 - [x] Step 4: 两个程序集 `dotnet build` exit 0
-- [ ] Step 5: 用户 Play 验收：连续按油门可连续冲刺（无冷却）；松手进机动停后按油门 / 移动输入能立即接管
-- [ ] Step 6（将来）: 「前段不可打断」的取消起点，形态照 ARPG `ComboConfig.RecoveryStartFrame`（帧号 → 归一化 + 越界抛）；移动窗口与冲刺窗口是否分开同批再定
+- [x] Step 5: 用户 Play 验收：连续按油门可连续冲刺（无冷却）；松手进机动停后按油门 / 移动输入能立即接管（2026-10-17 用户验收通过）
+> **取消起点（「前段不可打断」）不在本 Task**：属 P2，见 §5「Stop 打断窗实装：P2」。形态照 ARPG `ComboConfig.RecoveryStartFrame`（帧号 → 归一化 + 越界抛）；移动窗口与冲刺窗口是否分开，同批再定。
 
 ### Task 7: 冲刺方向入场锁定（2026-10-16）
 
@@ -172,5 +172,5 @@
 - [x] Step 2: `MechaDashState.Enter` 锁方向后对齐朝向；`PhysicsUpdate` 只写 `dashDirection * dashSpeed`，删 `Rotate()` 与三分支方向选择
 - [x] Step 3: 两程序集 `dotnet build` 0 error；EditMode 162 = 158 passed / 3 failed / 1 skipped（与基线逐项一致）；实机复测原地 Dash → 按 A → 松开：全程「速度方向 − 朝向」= 0.0°（旧代码松手后退化 ~90°）
 - [x] Step 4: 提交 `6cbb80c`
-- [ ] Step 5: 用户 Play 验收（冲刺不再被中途输入带走）
+- [x] Step 5: 用户 Play 验收（冲刺不再被中途输入带走）（2026-10-17 用户验收通过；实机失配 0.0° 见 Step 3）
 - **不修（用户裁决）：** 曲线动作（停步）整段不跑 `Rotate()`、朝向冻结——保留现状，与「锁定入场方向」的停步语义一致

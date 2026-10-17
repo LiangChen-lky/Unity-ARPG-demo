@@ -32,7 +32,7 @@ public class MechaThruster
         SetHorizontalVelocity(Vector3.zero);
     }
 
-    // 贴地起飞时给最小上升速度。
+    // 写入竖直速度，保留水平分量。
     public void SetVerticalVelocity(float y)
     {
         Vector3 velocity = body.linearVelocity;

@@ -224,17 +224,6 @@ public class MechaMovementState : IState
         return stateMachine.MechaPlayer.Animancer.Play(transition);
     }
 
-    protected AnimancerState PlayAnimation(AnimationMotionData motionData)
-    {
-        if (motionData == null)
-        {
-            throw new InvalidOperationException(
-                nameof(MechaMovementState) + " 要播的 " + nameof(AnimationMotionData) + " 为空。");
-        }
-
-        return PlayAnimation(motionData.Animation);
-    }
-
     // 机头前向（水平化）。
     protected Vector3 GetNoseDirection()
     {
@@ -280,14 +269,7 @@ public class MechaMovementState : IState
     protected Vector3 GetEntryDirection()
     {
         Vector3 direction = GetHorizontalVelocity();
-        if (direction.sqrMagnitude > Mathf.Epsilon)
-        {
-            return direction;
-        }
-
-        direction = stateMachine.MechaPlayer.Rigidbody.rotation * Vector3.forward;
-        direction.y = 0f;
-        return direction;
+        return direction.sqrMagnitude > Mathf.Epsilon ? direction : GetNoseDirection();
     }
 
     protected virtual bool TrySwitchToFlightFromAscend()

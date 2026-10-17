@@ -22,7 +22,7 @@ public abstract class MechaStoppingState : MechaMovementState
         stateMachine.ReusableData.VerticalPolicy = StopPolicy;
 
         // 停步一定要有动画：缺 Clip 会抛。
-        stoppingAnimationState = PlayAnimation(StopMotion);
+        stoppingAnimationState = PlayAnimation(StopMotion.Animation);
         stoppingAnimationState.Events(this).OnEnd = FinishStop;
 
         stateMachine.MechaPlayer.CurveSampler.Begin(

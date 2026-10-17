@@ -32,12 +32,9 @@ public class MechaFlightState : MechaMovementState
             return;
         }
 
-        VerticalIntent vertical = stateMachine.ReusableData.Intent.Vertical;
-        if (vertical == VerticalIntent.None)
+        if (stateMachine.ReusableData.Intent.Vertical == VerticalIntent.None)
         {
             stateMachine.ChangeState(stateMachine.FallingState);
-            return;
         }
-
     }
 }

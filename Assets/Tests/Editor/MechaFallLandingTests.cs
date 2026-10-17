@@ -2,8 +2,7 @@ using NUnit.Framework;
 using UnityEditor;
 
 /// <summary>
-/// 验证机娘落地分级的配置：Mecha.asset 必须填好软 / 硬两条着陆动画
-/// （PlayLandingAnimation 走 base.PlayAnimationFromStart，缺 Clip 会在运行时直接抛）。
+/// 验证 Mecha.asset 填好了软 / 硬两条着陆动画（缺 Clip 时落地播放即抛）。
 /// </summary>
 public class MechaFallLandingTests
 {

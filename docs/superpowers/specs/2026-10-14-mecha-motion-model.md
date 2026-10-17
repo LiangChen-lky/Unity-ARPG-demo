@@ -47,7 +47,7 @@
 
 > 差异是**数值 / 时刻** → 放进数据；差异是**行为策略** → 数据字段或最薄子类；差异是**拓扑**（谁能进、进了去哪）→ 才配一个状态。
 
-- **档位是状态**（照 ARPG）：Walking / Running 各自一个状态，档位差异由状态表达；`MechaIntent.Gear` 只是请求，`MechaMovementStateMachine.GetLocomotionState` 是唯一把它映射成状态的地方。
+- **档位是状态**（照 ARPG）：Walking / Running 各自一个状态，档位差异由状态表达；`MechaIntent.Gear` 只是请求，`MechaMovementState.OnMove` 是唯一把它映射成状态的地方（照 ARPG 的 `PlayerGroundedState.OnMove`；住 `MechaMovementState` 而非 `MechaGroundedState`，因为停步不是贴地子类）。
 - **档位→值的选择住在各档状态**：Walking 在 Enter 声明走速与走循环，Running 声明跑速与跑循环；数据类只放字段，基类不持有映射。
 - **停步也是状态**（照 ARPG）：走停 / 跑停各一个状态，各自写死自己的曲线；机动停（Dash / Sprint）共用一个 `MechaManeuverStoppingState`。曲线与媒介（GroundFloat / DashGate）由类声明，不引入数据包，也不引入参数通道。三个停步一律可在任意帧被打断（照 ARPG 的停步：移动 / 冲刺 / 跳跃都从第 0 帧起可接管）；「前段不可打断」的取消起点等有消费者时再加，形态照 ARPG 的 `ComboConfig.RecoveryStartFrame`（帧号换算成归一化后与 `NormalizedTime` 比较）。
 - **Dash 是状态**（照 ARPG）：油门边沿进入（允许源＝贴地两态 / 空中两态 / 可取消的停步 / Sprint），速度＝常速写入 `方向 × DashData.Speed`（不再走曲线、不写共享速度载体，自己每物理步提交候选，位移不依赖其他状态），时长由 `DashData.Animation` 决定；**方向在入场一次性锁定**（有移动输入取输入方向、否则取机头前向）并同时把机体朝向对齐到它，冲刺期间位移与朝向同源、不受输入转向（2026-10-16 用户裁决，偏离 ARPG 的可转向，理由与证据见 `plans/2026-10-14-mecha-motion-module-audit.md` Task 7）。不设连冲次数与冷却——节拍只由 Clip 的 EndTime 决定（Dash 状态内不查油门边沿，故一次 Clip 只能出一次冲刺）。

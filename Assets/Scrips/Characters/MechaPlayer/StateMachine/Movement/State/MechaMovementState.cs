@@ -290,7 +290,7 @@ public class MechaMovementState : IState
         return direction;
     }
 
-    protected bool TrySwitchToFlightFromAscend()
+    protected virtual bool TrySwitchToFlightFromAscend()
     {
         if (stateMachine.ReusableData.Intent.Vertical != VerticalIntent.Ascend)
         {

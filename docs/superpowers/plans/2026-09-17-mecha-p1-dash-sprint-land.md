@@ -152,12 +152,12 @@ HardLand
    （机娘**不做** Rolling ⇒ ARPG「硬着陆 + 有输入 → Rolling」这一支不移植。）  
 3. **两态共用基类** `MechaLandingState`（抽象）：基类 `Enter` 一次做完「清速 + 播一次性动画（`PlayAnimationFromStart`，缺 Clip 即抛）+ 绑 `OnEnd`」，`Exit` 解绑，`OnEnd` → Idle；子类只声明 `protected override ClipTransition LandAnimation`（软 / 硬各一条）——形态与 `MechaStoppingState`（子类只声明 `StopMotion`）一致。  
 4. **LightLand**：只有 `OnGroundedUpdate`（有 Move → Locomotion）；Ascend → Flight、Dash → 由基类链给； `OnEnd` → Idle。  
-5. **HardLand**：`CanTakeOff => false` 吞掉 Space 起飞（基类钩子，取消顺序仍只有基类一处）；不接 `OnGroundedUpdate` ⇒ Move 无效；覆盖 `PhysicsUpdate` 不调 Move / 不刷朝向并每步清残余水平速度；Throttle 边沿 → Dash（基类链）。  
+5. **HardLand**：覆盖 `TrySwitchToFlightFromAscend` 使其返回 `false` 来吞掉 Space 起飞（不再用 `CanTakeOff` 谓词；取消顺序仍只有基类一处）；不接 `OnGroundedUpdate` ⇒ Move 无效；覆盖 `PhysicsUpdate` 不调 Move / 不刷朝向并每步清残余水平速度；Throttle 边沿 → Dash（基类链）。  
 6. **不** BindCurve。
 
 初值（已填 `Mecha.asset`）：`HardFallDistance = 3`（对齐 Player.asset）、`LightAnimation` = `LightLand.anim`、`HardAnimation` = `HardLand.anim`（与 `Player.asset` 指向**同一对剪辑**；两者 `isHumanMotion = true`，Humanoid 可跨骨架复用）、`FadeDuration = 0.1`（对齐 ARPG）。
 
-> 时长**由剪辑决定**（`LightLand` 1.03 s、`HardLand` 1.67 s）——原 `LightLandDuration` / `HardLandDuration` 两个 timer 字段已删除（照 `PlayerLandingData` 只有两条动画）。
+> 时长**由剪辑决定**（= 该 `ClipTransition` 的 End 事件，未设即片尾）——`LightLand` 1.03 s；`HardLand` 全片 1.67 s，当前 End 事件设在 0.657 ⇒ 硬直 **1.10 s**（可在 Inspector 调；改回片尾即 1.67 s）。原 `LightLandDuration` / `HardLandDuration` 两个 timer 字段已删除（照 `PlayerLandingData` 只有两条动画）。
 >
 > `BoostSpeed = 28` 一条早已过期：现行 sprint 8.5 / dash 10（数值量纲 2026-10-16 已统一）。
 
@@ -266,7 +266,8 @@ protected bool TryConsumeThrottleEdge()
 - Create: `State/Grounded/Landing/MechaHardLandingState.cs`
 - Create: `Assets/Tests/Editor/MechaFallLandingTests.cs`（护栏：Mecha.asset 两条落地动画必须填）
 - Modify: `State/Airborne/MechaFallingState.cs`（原文写 `State/Aerial/`，路径已过期）
-- Modify: `State/Grounded/MechaGroundedState.cs`（`CanTakeOff` 钩子）
+- Modify: `State/Grounded/MechaGroundedState.cs`（删 `CanTakeOff` 守卫，起飞这一支直接调 `TrySwitchToFlightFromAscend`）
+- Modify: `State/MechaMovementState.cs`（`TrySwitchToFlightFromAscend` 转 `virtual`，供硬直态吞掉起飞）
 - Modify: `MechaMovementStateMachine.cs`
 - Modify: `Data/States/Grounded/Landing/MechaLandingData.cs`（三字段早已由审计计划搬到此；本次把两个 timer 换成两条 `ClipTransition`）
 - Modify: `Assets/ScriptableObjects/Characters/Mecha/Mecha.asset`（填两条剪辑）

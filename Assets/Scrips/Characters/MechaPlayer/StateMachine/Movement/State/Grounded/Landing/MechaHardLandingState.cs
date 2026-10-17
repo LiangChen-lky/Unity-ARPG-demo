@@ -6,12 +6,12 @@ public class MechaHardLandingState : MechaLandingState
 
     protected override ClipTransition LandAnimation => GroundedData.LandingData.HardAnimation;
 
-    // 硬直：吞掉 Space 起飞；移动由零速 + 不接 OnGroundedUpdate 一并锁住。
-    protected override bool CanTakeOff => false;
+    // 硬直期间吞掉 Space 起飞。
+    protected override bool TrySwitchToFlightFromAscend() => false;
 
     public override void PhysicsUpdate()
     {
-        // 硬直期间不提交 Move、也不刷新朝向；每步清掉残余水平速度，避免带着入场惯性滑出去。
+        // 硬直期间不跑输入段，每步清掉残余水平速度。
         stateMachine.MechaPlayer.Thruster.ClearHorizontalVelocity();
     }
 }

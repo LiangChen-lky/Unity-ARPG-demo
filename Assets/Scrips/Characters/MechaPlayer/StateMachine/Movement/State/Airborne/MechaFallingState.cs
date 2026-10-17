@@ -10,7 +10,7 @@ public class MechaFallingState : MechaMovementState
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.Ballistic;
         SetMovementSpeed(Data.AirborneData.AirSpeed);
 
-        // 落地分级的基准高度：每次进 Fall 都重新记（照 ARPG）。
+        // 记落地分级的基准高度。
         stateMachine.ReusableData.FallEnterHeight = stateMachine.MechaPlayer.Rigidbody.position.y;
     }
 
@@ -24,9 +24,8 @@ public class MechaFallingState : MechaMovementState
             return;
         }
 
-        if (stateMachine.ReusableData.Intent.Vertical == VerticalIntent.Ascend)
+        if (TrySwitchToFlightFromAscend())
         {
-            stateMachine.ChangeState(stateMachine.FlightState);
             return;
         }
 
@@ -35,7 +34,7 @@ public class MechaFallingState : MechaMovementState
             return;
         }
 
-        // 触地按下落高度分软硬着陆（照 ARPG 的判据；机娘不做 Rolling）。
+        // 触地按下落高度分软硬着陆。
         float fallDistance = stateMachine.ReusableData.FallEnterHeight
             - stateMachine.MechaPlayer.Rigidbody.position.y;
 

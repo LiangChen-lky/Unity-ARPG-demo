@@ -6,7 +6,7 @@ public class MechaLightLandingState : MechaLandingState
 
     protected override ClipTransition LandAnimation => GroundedData.LandingData.LightAnimation;
 
-    // 软着陆随时可被移动取消（照 ARPG 的 LightLand）。
+    // 软着陆可被移动取消。
     protected override void OnGroundedUpdate()
     {
         if (HasMovementInput())

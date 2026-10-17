@@ -12,19 +12,19 @@ public abstract class MechaLandingState : MechaGroundedState
     {
         base.Enter();
 
-        // 落地即收速：水平归零，竖直交给 GroundFloat。
+        // 落地即收速。
         SetMovementSpeed(0f);
         stateMachine.MechaPlayer.Thruster.ClearHorizontalVelocity();
         stateMachine.MechaPlayer.Thruster.ClearVerticalVelocity();
 
-        // 落地动画可重复触发（连续跳跃、Dash 接落地），每次进入状态都必须从头播放。
+        // 每次进态都从头播落地动画。
         landingAnimationState = PlayAnimationFromStart(LandAnimation);
         landingAnimationState.Events(this).OnEnd = OnLandingAnimationEnded;
     }
 
     public override void Exit()
     {
-        // 落地动画被其他状态提前打断时，旧动画不得在淡出结束后再次切换 HFSM。
+        // 解绑旧动画的 OnEnd。
         if (landingAnimationState != null)
         {
             landingAnimationState.Events(this).OnEnd = null;

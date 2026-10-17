@@ -1,5 +1,3 @@
-using System;
-
 public class MechaMovementStateMachine : StateMachine
 {
     public MechaPlayer MechaPlayer { get; }
@@ -41,22 +39,5 @@ public class MechaMovementStateMachine : StateMachine
         DashState = new MechaDashState(this);
         SprintState = new MechaSprintState(this);
         ManeuverStoppingState = new MechaManeuverStoppingState(this);
-    }
-
-    // 贴地且有输入时按请求档选状态：档位只在状态机里映射成状态。
-    public IState GetLocomotionState(MoveGear gear)
-    {
-        switch (gear)
-        {
-            case MoveGear.Walk:
-                return WalkingState;
-
-            case MoveGear.Run:
-                return RunningState;
-
-            default:
-                throw new InvalidOperationException(
-                    nameof(MechaMovementStateMachine) + " 在没有移动请求时不该选移动状态。");
-        }
     }
 }

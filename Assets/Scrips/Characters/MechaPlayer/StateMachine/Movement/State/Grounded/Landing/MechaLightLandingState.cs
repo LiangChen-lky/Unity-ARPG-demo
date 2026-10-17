@@ -11,7 +11,7 @@ public class MechaLightLandingState : MechaLandingState
     {
         if (HasMovementInput())
         {
-            stateMachine.ChangeState(stateMachine.GetLocomotionState(stateMachine.ReusableData.Intent.Gear));
+            OnMove();
         }
     }
 }

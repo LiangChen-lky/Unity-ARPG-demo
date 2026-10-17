@@ -14,7 +14,7 @@ public class MechaIdlingState : MechaGroundedState
     {
         if (HasMovementInput())
         {
-            stateMachine.ChangeState(stateMachine.GetLocomotionState(stateMachine.ReusableData.Intent.Gear));
+            OnMove();
         }
     }
 }

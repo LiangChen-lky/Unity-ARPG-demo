@@ -17,7 +17,7 @@ public abstract class MechaLocomotionState : MechaGroundedState
 
         if (stateMachine.ReusableData.Intent.Gear != Gear)
         {
-            stateMachine.ChangeState(stateMachine.GetLocomotionState(stateMachine.ReusableData.Intent.Gear));
+            OnMove();
         }
     }
 }

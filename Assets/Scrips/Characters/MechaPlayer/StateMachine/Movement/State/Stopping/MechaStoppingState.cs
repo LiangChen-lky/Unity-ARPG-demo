@@ -66,7 +66,16 @@ public abstract class MechaStoppingState : MechaMovementState
 
         if (HasMovementInput())
         {
-            stateMachine.ChangeState(stateMachine.GetLocomotionState(stateMachine.ReusableData.Intent.Gear));
+            // 空中被打断按弹道落下。
+            if (stateMachine.MechaPlayer.Thruster.IsGrounded)
+            {
+                OnMove();
+            }
+            else
+            {
+                stateMachine.ChangeState(stateMachine.FallingState);
+            }
+
             return;
         }
 
@@ -84,7 +93,7 @@ public abstract class MechaStoppingState : MechaMovementState
 
         if (HasMovementInput())
         {
-            stateMachine.ChangeState(stateMachine.GetLocomotionState(stateMachine.ReusableData.Intent.Gear));
+            OnMove();
             return;
         }
 

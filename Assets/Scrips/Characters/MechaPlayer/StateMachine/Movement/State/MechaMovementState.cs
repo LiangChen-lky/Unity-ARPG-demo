@@ -169,6 +169,31 @@ public class MechaMovementState : IState
         return stateMachine.ReusableData.Intent.Move != Vector2.zero;
     }
 
+    // 贴地且有输入时按请求档进走/跑。
+    protected void OnMove()
+    {
+        if (!stateMachine.MechaPlayer.Thruster.IsGrounded)
+        {
+            throw new InvalidOperationException(
+                nameof(MechaMovementState) + " 在空中不该进走/跑状态。");
+        }
+
+        switch (stateMachine.ReusableData.Intent.Gear)
+        {
+            case MoveGear.Walk:
+                stateMachine.ChangeState(stateMachine.WalkingState);
+                return;
+
+            case MoveGear.Run:
+                stateMachine.ChangeState(stateMachine.RunningState);
+                return;
+
+            default:
+                throw new InvalidOperationException(
+                    nameof(MechaMovementState) + " 在没有移动请求时不该进走/跑状态。");
+        }
+    }
+
     // 水平速度由状态声明：地面按请求档，空中用统一空速；基类只读，不替状态决定。
     protected void SetMovementSpeed(float speed)
     {

@@ -37,6 +37,7 @@ Assets/
 |   |   |-- Enemy/
 |   |   |-- MechaPlayer/                # target stack (final form)
 |   |   |   |-- Data/                   # Mecha*Data, States/, ScriptableObject/MechaSO
+|   |   |   |-- Editor/                 # CharacterModelSwitcher (character swap tool)
 |   |   |   |-- MechaPlayer.cs
 |   |   |   |-- StateMachine/Movement/  # State/, State/{Grounded, Airborne, Maneuver, Stopping}
 |   |   |   `-- Utilities/              # Input, Motion, Velocity, Colliders, Debug

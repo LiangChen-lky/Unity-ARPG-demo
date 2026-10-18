@@ -242,3 +242,42 @@
 - `dotnet build Assembly-CSharp-Editor.csproj --no-restore` → **0 error**（10 个既有警告，含 `Unity6MigrationBehaviorTests` 里已存在的 `FindObjectsByType(..., FindObjectsSortMode)` CS0618）。
 - Unity 侧**干净重新编译**后，控制台 `error+warning` 查询返回 **0 条**（顺带清掉了 `Unity6MigrationBehaviorTests.cs(150,17)` 与 `(148,41)` 两条 CS0618——它们此前就有，重编译后不再复现，属编译器增量缓存差异，非本次引入或消除）。
 - EditMode 全量：见本轮回归结果（基线 132 用例；`CharacterModelSwitcherSettingsTests` 的 `ScriptableSingleton already exists` 与 `ForwardPlusToonShaderTests` 的 Forward+ 增亮为**既有环境性失败**，与本次清理无关）。
+
+---
+
+## 现状变更：武器挂点处理已移除（2026-10-18）
+
+机娘栈（`MechaPlayer`）不挂载武器，用户据此裁定本工具不再处理武器挂点。前面「2 条跨边界引用」中的武器那一条已作废，现只有 `_Animator` 与 `Player.Data` 两条。
+
+| 文件 | 删除内容 |
+|---|---|
+| `CharacterModelSwitcherApplier` | `WeaponAttackingPositionPath`、`ReadWeaponControllerSource`、`RebindWeaponAttackingAnchor` 及 `Apply` 里的调用 |
+| `CharacterModelSwitcherValidator` | `WeaponAttackingAnchorName`、`ValidateWeaponAnchor`、`FindDescendant`（仅被前两者使用）；硬失败由 3 条降为 2 条 |
+| `CharacterModelSwitcherWindow` | 帮助框里「重指武器的攻击挂点」表述 |
+| `CharacterModelSwitcherValidatorTests` | `ValidatorRejectsPrefabWithoutWeaponAnchor`，以及夹具的 `withWeaponAnchor` 开关；`ValidatorAcceptsCompleteCharacterModel` 更名 |
+
+保留：胶囊三个数、`CameraLookAt.localPosition.y`、`GroundCheck` 的 BoxCollider、Animancer `_Animator`、`PlayerSO`。
+
+**连带影响**：本工具只服务 legacy `Player`。`SampleScene` 里 `Weapon` 的 `<WeaponAttackingPosition>` 仍指向角色预制件内的 `WeaponAttacking`，切角色后该引用随旧模型销毁变空，`Sword` 会打 `WeaponAttackingPosition is not set` 并跳过攻击姿态——需要手工重指。机娘栈不受影响，它本来就没有武器接线。
+
+**验证**：`dotnet build Assembly-CSharp-Editor.csproj --no-restore` → 0 error（10 条既有 MSB3277/CS0618 警告）。
+
+---
+
+## 现状变更：改为机娘专用（2026-10-18）
+
+`MechaSandbox` 的角色根对象名为 `Player`，组件是 `MechaPlayer`，本计划原先的 `FindPlayer()` 在机娘场景必抛「找不到 Player 组件」。用户裁定**工具只服务机娘**，legacy 侧不再使用。
+
+| 面 | 改动 |
+|---|---|
+| 目录 | 整体 `git mv` 到 `Assets/Scrips/Characters/MechaPlayer/Editor/CharacterModelSwitcher/`（5 个 `.cs` + 5 个 `.meta`，GUID 不变） |
+| 条目数据类型 | `PlayerSO Data` → `MechaSO Data`；删 `GroundCheckSize` / `GroundCheckCenter` 及对应基线常量 |
+| Applier | `FindPlayer` → `FindMecha`（`FindAnyObjectByType<MechaPlayer>`）；删 `ReadGroundCheckCollider`；`WriteBodySize` 改写 `<GroundingData>k__BackingField.{defaultHeight, defaultYCenter, defaultRadius}` + `CameraLookAt.localPosition.y` |
+| 校验 | 硬失败仍为 2 条（Animator + Humanoid Avatar；SMR + UV0），文案改 MechaSO；`ValidatorRejectsEntryWithoutPlayerSo` → `...WithoutMechaSo` |
+| 数据迁移 | `ProjectSettings/CharacterModelSwitcherSettings.asset` 三条 entry 的 `Data` 统一指向 `Assets/ScriptableObjects/Characters/Mecha/Mecha.asset`（沿用"共用一套配置"的旧决定），`GroundCheck*` 键删除 |
+| 影响 | `SampleScene`（legacy）此后不能用本工具换角色；`GroundCheck` 的 BoxCollider 在机娘场景本就是无引用死数据，不再被写 |
+
+**为什么胶囊写 `GroundingData` 而不是 `CapsuleCollider`**：`MechaSandbox` 里 `m_Height: 1.2` 是 `defaultHeight 1.6 × (1 − stepHeightPercentage 0.25)` 的派生值，`MechaPlayer.OnValidate` / `Awake` 都会用 `MechaCapsuleSizing.Apply` 重算，直接写实体胶囊会被覆盖。
+
+**验证（2026-10-18）**：`dotnet build Assembly-CSharp-Editor.csproj` 0 error；Unity 重编后控制台 **0 error / 0 warning**（迁移前那条 `Serialized reference type mismatch` 已消除）；EditMode `CharacterModelSwitcherValidatorTests` + `SettingsTests` **16/16**；只读探针在 MechaSandbox 上确认 `mecha=Player`、`Data=Mecha`、`Grounding=1.6/0.8/0.2`、`Animator=七实_无装甲`、`CameraLookAt=True`、`prefabInstanceChildren=1`（唯一当前角色）。真实切换动作未执行（会改动用户正在编辑的场景），留给用户点一次验收。
+

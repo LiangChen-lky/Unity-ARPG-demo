@@ -4,7 +4,7 @@ using UnityEngine;
 
 /// <summary>
 /// 角色条目契约校验器的 EditMode 测试，分两层：
-/// 组装层在真实模型实例上增删组件（覆盖 Animator / Avatar / 挂点三条硬失败，外加条目自身的两条），
+/// 组装层在真实模型实例上增删组件（覆盖 Animator / Avatar 两条硬失败，外加条目自身的两条），
 /// 纯函数层用合成网格与材质数组直接打校验分支（不触碰模型资产）。
 /// </summary>
 public class CharacterModelSwitcherValidatorTests
@@ -13,9 +13,9 @@ public class CharacterModelSwitcherValidatorTests
     private const string PlayerModelPath =
         "Assets/Model/Characters/Player/七实 芒星之迹/七实_无装甲.fbx";
 
-    // 条目必填的 PlayerSO：直接用项目里在用的那一份。
-    private const string PlayerSoPath =
-        "Assets/ScriptableObjects/Characters/Player/Player.asset";
+    // 条目必填的 MechaSO：直接用项目里在用的那一份。
+    private const string MechaSoPath =
+        "Assets/ScriptableObjects/Characters/Mecha/Mecha.asset";
 
     // 纯函数层需要"一个非空材质"，直接借项目里已有的材质资产，避免 Shader.Find 在不同渲染管线下取不到。
     private const string SampleMaterialPath = "Assets/Model/Characters/Player/七实 芒星之迹/Mat/肌2.mat";
@@ -35,7 +35,7 @@ public class CharacterModelSwitcherValidatorTests
     // ---- 组装层：真实模型实例 ----
 
     [Test]
-    public void ValidatorAcceptsCharacterModelWithWeaponAnchorAndPlayerSo()
+    public void ValidatorAcceptsCompleteCharacterModel()
     {
         CharacterModelSwitcherValidator.Report report =
             CharacterModelSwitcherValidator.Validate(CreateEntry());
@@ -68,20 +68,7 @@ public class CharacterModelSwitcherValidatorTests
     }
 
     [Test]
-    public void ValidatorRejectsPrefabWithoutWeaponAnchor()
-    {
-        GameObject character = CreateCharacterInstance(withWeaponAnchor: false);
-
-        CharacterModelSwitcherValidator.Report report =
-            CharacterModelSwitcherValidator.Validate(CreateEntry(character));
-
-        Assert.That(
-            report.HardFailures,
-            Has.Some.Contains(CharacterModelSwitcherValidator.WeaponAttackingAnchorName));
-    }
-
-    [Test]
-    public void ValidatorRejectsEntryWithoutPlayerSo()
+    public void ValidatorRejectsEntryWithoutMechaSo()
     {
         CharacterModelSwitcherEntry entry = CreateEntry();
         entry.Data = null;
@@ -89,7 +76,7 @@ public class CharacterModelSwitcherValidatorTests
         CharacterModelSwitcherValidator.Report report =
             CharacterModelSwitcherValidator.Validate(entry);
 
-        Assert.That(report.HardFailures, Has.Some.Contains("没有指定 PlayerSO"));
+        Assert.That(report.HardFailures, Has.Some.Contains("没有指定 MechaSO"));
     }
 
     [Test]
@@ -176,18 +163,18 @@ public class CharacterModelSwitcherValidatorTests
     // ---- 夹具 ----
 
     /// <summary>
-    /// 构造一个条目：默认在真实的七实模型实例与真实的 Player.asset 基础上组装，
+    /// 构造一个条目：默认在真实的七实模型实例与真实的 Mecha.asset 基础上组装，
     /// 个别用例再破坏其中一项来命中对应的硬失败。传入 characterPrefab 时复用调用方已建好的实例。
     /// </summary>
     private CharacterModelSwitcherEntry CreateEntry(GameObject characterPrefab = null)
     {
-        PlayerSO playerSo = AssetDatabase.LoadAssetAtPath<PlayerSO>(PlayerSoPath);
-        Assert.That(playerSo, Is.Not.Null, $"测试夹具缺失：{PlayerSoPath}");
+        MechaSO mechaSo = AssetDatabase.LoadAssetAtPath<MechaSO>(MechaSoPath);
+        Assert.That(mechaSo, Is.Not.Null, $"测试夹具缺失：{MechaSoPath}");
 
         return new CharacterModelSwitcherEntry
         {
             CharacterPrefab = characterPrefab != null ? characterPrefab : CreateCharacterInstance(),
-            Data = playerSo
+            Data = mechaSo
         };
     }
 
@@ -195,18 +182,12 @@ public class CharacterModelSwitcherValidatorTests
     /// 用 Object.Instantiate 而不是 PrefabUtility.InstantiatePrefab：测试要就地破坏组件，
     /// 在 prefab 实例上破坏会变成 override 并污染资产，普通副本则随 TearDown 一起销毁。
     /// </summary>
-    private GameObject CreateCharacterInstance(bool withWeaponAnchor = true)
+    private GameObject CreateCharacterInstance()
     {
         GameObject modelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerModelPath);
         Assert.That(modelPrefab, Is.Not.Null, $"测试夹具缺失：{PlayerModelPath}");
 
         characterInstance = Object.Instantiate(modelPrefab);
-
-        if (withWeaponAnchor)
-        {
-            new GameObject(CharacterModelSwitcherValidator.WeaponAttackingAnchorName)
-                .transform.SetParent(characterInstance.transform, false);
-        }
 
         return characterInstance;
     }

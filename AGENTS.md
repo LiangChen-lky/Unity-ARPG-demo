@@ -241,6 +241,12 @@ editor and runtime halves is the serialized `AnimationMotionData`.
   instance and drives the `CapsuleCollider` through `MechaCapsuleSizing`. Do not
   move it back into `MechaSO`: a shared asset cannot reach the scene objects that
   reference it, which is what forced the removed `ApplyToPlayersUsing` scene scan.
+- `Characters/MechaPlayer/Editor/CharacterModelSwitcher/` (Tools -> Characters ->
+  Character Model Switcher) is the mecha-only character swap tool: it replaces the
+  prefab instance under `Player`, rebinds `_Animator` and `MechaSO`, and writes
+  `GroundingData`'s default capsule numbers plus `CameraLookAt.localPosition.y`.
+  It looks up `MechaPlayer`, so it does nothing in the legacy scene; the
+  `CapsuleCollider` is left to `MechaCapsuleSizing`, and weapons are not involved.
 - Legacy player data: `Assets/Scrips/Characters/Player/Data/` (`Animation/`,
   `States/`, `Layers/`, `Colliders/`).
 - Combo assets: `Assets/ScriptableObjects/Characters/Player/CombatSO/`
@@ -340,6 +346,7 @@ Assets/
 |   |   |-- Enemy/
 |   |   |-- MechaPlayer/                # target stack (final form)
 |   |   |   |-- Data/                   # Mecha*Data, States/, ScriptableObject/MechaSO
+|   |   |   |-- Editor/                 # CharacterModelSwitcher (character swap tool)
 |   |   |   |-- MechaPlayer.cs
 |   |   |   |-- StateMachine/Movement/  # State/, State/{Grounded, Airborne, Maneuver, Stopping}
 |   |   |   `-- Utilities/              # Input, Motion, Velocity, Colliders, Debug

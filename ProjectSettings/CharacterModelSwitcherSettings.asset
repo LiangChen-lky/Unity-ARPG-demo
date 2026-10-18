@@ -15,31 +15,25 @@ MonoBehaviour:
   entries:
   - CharacterPrefab: {fileID: 5264219227384249828, guid: bbb1c09d8d2f06540bd23a514a0a7f6f,
       type: 3}
-    Data: {fileID: 11400000, guid: 17b5273a5c92f634faeaa6aa6d82e79b, type: 2}
+    Data: {fileID: 11400000, guid: e629cb6f025f9be4eb81a2d46f029484, type: 2}
     DisplayName: 
     CapsuleHeight: 1.6136471
     CapsuleYCenter: 0.80682355
     CapsuleRadius: 0.2
-    GroundCheckSize: {x: 0.25213236, y: 0.20170589, z: 0.25213236}
-    GroundCheckCenter: {x: 0, y: 0.100852944, z: 0}
     CameraLookAtHeight: 1.2102354
   - CharacterPrefab: {fileID: 8718341440935743061, guid: 98c68feb8ad135145bf8369f9bdec797,
       type: 3}
-    Data: {fileID: 11400000, guid: 17b5273a5c92f634faeaa6aa6d82e79b, type: 2}
+    Data: {fileID: 11400000, guid: e629cb6f025f9be4eb81a2d46f029484, type: 2}
     DisplayName: 
     CapsuleHeight: 1.8758467
     CapsuleYCenter: 0.9379234
     CapsuleRadius: 0.2
-    GroundCheckSize: {x: 0.29310104, y: 0.23448084, z: 0.29310104}
-    GroundCheckCenter: {x: 0, y: 0.11724042, z: 0}
     CameraLookAtHeight: 1.406885
   - CharacterPrefab: {fileID: 5154717231682885385, guid: d8a8c90533cffc442877e1a6e5267ddc,
       type: 3}
-    Data: {fileID: 11400000, guid: 17b5273a5c92f634faeaa6aa6d82e79b, type: 2}
+    Data: {fileID: 11400000, guid: e629cb6f025f9be4eb81a2d46f029484, type: 2}
     DisplayName: 
     CapsuleHeight: 1.6730695
     CapsuleYCenter: 0.83653474
     CapsuleRadius: 0.2
-    GroundCheckSize: {x: 0.2614171, y: 0.20913367, z: 0.2614171}
-    GroundCheckCenter: {x: 0, y: 0.104566835, z: 0}
     CameraLookAtHeight: 1.2548021

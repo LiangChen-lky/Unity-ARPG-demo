@@ -25,8 +25,6 @@ public class CharacterModelSwitcherSettingsTests
         Assert.That(entry.CapsuleHeight, Is.EqualTo(1.6f));
         Assert.That(entry.CapsuleYCenter, Is.EqualTo(0.8f));
         Assert.That(entry.CameraLookAtHeight, Is.EqualTo(1.2f));
-        Assert.That(entry.GroundCheckSize, Is.EqualTo(new Vector3(0.25f, 0.2f, 0.25f)));
-        Assert.That(entry.GroundCheckCenter, Is.EqualTo(new Vector3(0f, 0.1f, 0f)));
     }
 
     [Test]
@@ -128,7 +126,6 @@ public class CharacterModelSwitcherSettingsTests
         Assert.That(settings.Entries[0].CapsuleRadius, Is.EqualTo(0.18f));
         Assert.That(settings.Entries[0].CapsuleHeight, Is.EqualTo(entry.CapsuleHeight));
         Assert.That(settings.Entries[0].CameraLookAtHeight, Is.EqualTo(entry.CameraLookAtHeight));
-        Assert.That(settings.Entries[0].GroundCheckSize, Is.EqualTo(entry.GroundCheckSize));
         Assert.That(settings.Entries[0].CharacterPrefab, Is.Not.Null);
         Assert.That(
             AssetDatabase.GetAssetPath(settings.Entries[0].CharacterPrefab),

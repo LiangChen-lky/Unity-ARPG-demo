@@ -22,6 +22,12 @@ public class MechaSprintState : MechaMovementState
             return;
         }
 
+        // Space 优先于停步判定，与 GroundedState 同序。
+        if (TrySwitchToFlightFromAscend())
+        {
+            return;
+        }
+
         if (!HasMovementInput())
         {
             stateMachine.ChangeState(stateMachine.ManeuverStoppingState);

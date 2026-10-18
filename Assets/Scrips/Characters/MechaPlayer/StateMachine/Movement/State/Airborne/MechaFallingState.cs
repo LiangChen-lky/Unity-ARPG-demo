@@ -9,6 +9,7 @@ public class MechaFallingState : MechaMovementState
         base.Enter();
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.Ballistic;
         SetMovementSpeed(Data.AirborneData.AirSpeed);
+        PlayAnimationFromStart(Data.AirborneData.FallData.Animation);
 
         // 记落地分级的基准高度。
         stateMachine.ReusableData.FallEnterHeight = stateMachine.MechaPlayer.Rigidbody.position.y;

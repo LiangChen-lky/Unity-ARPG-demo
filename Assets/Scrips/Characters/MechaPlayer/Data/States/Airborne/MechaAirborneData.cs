@@ -9,4 +9,6 @@ public class MechaAirborneData
     public float AirSpeed { get; private set; } = 5f;
 
     [field: SerializeField] public MechaFlightData FlightData { get; private set; } = new MechaFlightData();
+
+    [field: SerializeField] public MechaFallData FallData { get; private set; } = new MechaFallData();
 }

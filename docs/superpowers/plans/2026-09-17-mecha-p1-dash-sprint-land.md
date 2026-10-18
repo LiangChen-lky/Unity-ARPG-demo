@@ -67,6 +67,8 @@ HardLand
   （Move 无效；Ascend 无效）
 ```
 
+> 2026-10-18 增补：① Fall 触地改为「有移动输入直接进 Sprint，否则才按 fallDistance 分软硬」（硬着陆硬直不参与）；② Flight 贴地且非 Ascend 即捕获，受控着陆一律软着陆（有输入同样进 Sprint）；③ Sprint 增补贴地/空中按住 Space 转 Flight；④ 空中两态提取 `MechaAirborneState` 基类（点火 + 触地分流）。权威表述见模型 §4。
+
 ### 0.2 验收句
 
 **P1a：**  
@@ -88,7 +90,7 @@ HardLand
 | `Utilities/Velocity/MechaThruster.cs` | 改 | 实装 `DashGate`；进 Dash 族时由状态调一次清垂速 API（或 Thruster 方法） |
 | `Data/MechaHorizontalData.cs` | 改 | 新增 `BoostSpeed` |
 | `Data/MechaVerticalData.cs` | 未改 | 不含着陆字段——三字段落在 `Data/States/Grounded/Landing/MechaLandingData.cs`（`HardFallDistance` + 两条 `ClipTransition`，两个 duration 已删）；DashGate 复用既有 Ascend 参数 |
-| `Data/MechaReusableData.cs` | 改 | `WasThrottleHeld`（边沿）；`FallEnterHeight`（Fall Enter 写入） |
+| `Data/MechaReusableData.cs` | 改 | `WasThrottleHeld`（边沿）（`FallEnterHeight` 已于 2026-10-18 移出，见 §3 修正注） |
 | `Data/MechaAnimData.cs`（由 `MechaLocomotionAnimData` 改名） | 改 | 新增 `DashMotion` / `DashStopMotion` / `SprintStopMotion` 三个 `AnimationMotionData` 字段（内联，同 WalkStop/RunStop 模式） |
 | `Data/ScriptableObject/MechaSO.cs` | 改 | 类型 `MechaAnimData`、属性 `LocomotionAnimData`→`AnimData`、加 `FormerlySerializedAs` 无损迁移 |
 | `Mecha.asset` | 改 | 迁移保存；Inspector 手填三条占位曲线 |
@@ -154,6 +156,8 @@ HardLand
    - `< HardFallDistance` → LightLand  
    - `≥ HardFallDistance` → HardLand  
    （机娘**不做** Rolling ⇒ ARPG「硬着陆 + 有输入 → Rolling」这一支不移植。）  
+
+> 2026-10-18 修正：`FallEnterHeight` 已移出 `MechaReusableData`，改为 `MechaFallingState` 的私有字段 `fallEnterHeight`（Enter 记快照，不跨状态存活）；空中基类的触地分流收紧为「有移动输入 → Sprint，否则各自落地」，Flight 不参与分级、触地即软着陆。见模型 §4。
 3. **两态共用基类** `MechaLandingState`（抽象）：基类 `Enter` 一次做完「清速 + 播一次性动画（`PlayAnimationFromStart`，缺 Clip 即抛）+ 绑 `OnEnd`」，`Exit` 解绑，`OnEnd` → Idle；子类只声明 `protected override ClipTransition LandAnimation`（软 / 硬各一条）——形态与 `MechaStoppingState`（子类只声明 `StopMotion`）一致。  
 4. **LightLand**：只有 `OnGroundedUpdate`（有 Move → Locomotion）；Ascend → Flight、Dash → 由基类链给； `OnEnd` → Idle。  
 5. **HardLand**：覆盖 `TrySwitchToFlightFromAscend` 使其返回 `false` 来吞掉 Space 起飞（不再用 `CanTakeOff` 谓词；取消顺序仍只有基类一处）；不接 `OnGroundedUpdate` ⇒ Move 无效；覆盖 `PhysicsUpdate` 不调 Move / 不刷朝向并每步清残余水平速度；Throttle 边沿 → Dash（基类链）。  

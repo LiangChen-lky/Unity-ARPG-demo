@@ -70,8 +70,12 @@ authority and wins over any plan or spec.
   tier-speed candidate).
   `MechaGroundedState` adds the ground-only states (`MechaIdlingState` and
   `MechaLocomotionState` -> `MechaWalkingState` / `MechaRunningState`) and owns
-  `Ascend -> Flight` plus "probe lost -> Fall". The stop family lives in
-  `State/Stopping/` (`MechaStoppingState` skeleton + walk / run / maneuver
+  `Ascend -> Flight` plus "probe lost -> Fall". `MechaAirborneState` is its
+  airborne peer: it owns the throttle-edge dash and the landing rule (movement
+  input at touchdown -> `Sprint`, held until input clears). Each airborne state
+  decides when to look: Fall classifies soft / hard from the height it snapshots
+  in `Enter`, Flight never classifies and always lands soft. The stop family
+  lives in `State/Stopping/` (`MechaStoppingState` skeleton + walk / run / maneuver
   stops; all three may be interrupted on any frame), a peer of `Grounded/`,
   `Airborne/` and `Maneuver/`. Flight and Fall
   are airborne states and do **not** inherit `MechaGroundedState`; Dash and
@@ -213,7 +217,8 @@ editor and runtime halves is the serialized `AnimationMotionData`.
   old P1 plan's Task 3 and is finished; what is left is its numbers pass plus the
   old plan's Task 4 (P1b: LightLand / HardLand) and Task 5 wrap-up, in
   `docs/superpowers/plans/2026-09-17-mecha-p1-dash-sprint-land.md`.
-- Airborne states play no animation yet. Dash is ARPG-shaped (constant-speed write
+- Airborne states play their own loops (`MechaFlightData.Animation` /
+  `MechaFallData.Animation`). Dash is ARPG-shaped (constant-speed write
   plus a clip that times it) but has no consecutive-dash limit: the clip's EndTime is
   the only pacing knob, and a dash can only be re-entered after the state has handed
   off. All four stop motions are baked and animation-driven: the stop skeleton plays

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class MechaFlightState : MechaMovementState
+public class MechaFlightState : MechaAirborneState
 {
     public MechaFlightState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
@@ -23,13 +23,19 @@ public class MechaFlightState : MechaMovementState
         }
     }
 
-    public override void Update()
+    protected override void OnAirborneUpdate()
     {
-        base.Update();
-
-        // 空中也可点火冲刺。
-        if (TryEnterDash())
+        // 贴地且不在爬升即捕获（按住 Space 起飞/爬升不捕，否则起飞首帧会被探针抓回）。
+        if (stateMachine.MechaPlayer.Thruster.IsGrounded
+            && stateMachine.ReusableData.Intent.Vertical != VerticalIntent.Ascend)
         {
+            if (TrySwitchToSprintOnLanding())
+            {
+                return;
+            }
+
+            // 受控下降一律软着陆。
+            stateMachine.ChangeState(stateMachine.LightLandingState);
             return;
         }
 

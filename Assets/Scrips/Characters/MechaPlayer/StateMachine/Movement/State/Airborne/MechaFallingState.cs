@@ -1,5 +1,7 @@
-public class MechaFallingState : MechaMovementState
+public class MechaFallingState : MechaAirborneState
 {
+    private float fallEnterHeight;
+
     public MechaFallingState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
     private MechaLandingData LandingData => Data.GroundedData.LandingData;
@@ -12,19 +14,11 @@ public class MechaFallingState : MechaMovementState
         PlayAnimationFromStart(Data.AirborneData.FallData.Animation);
 
         // 记落地分级的基准高度。
-        stateMachine.ReusableData.FallEnterHeight = stateMachine.MechaPlayer.Rigidbody.position.y;
+        fallEnterHeight = stateMachine.MechaPlayer.Rigidbody.position.y;
     }
 
-    public override void Update()
+    protected override void OnAirborneUpdate()
     {
-        base.Update();
-
-        // 下落中也可点火冲刺。
-        if (TryEnterDash())
-        {
-            return;
-        }
-
         if (TrySwitchToFlightFromAscend())
         {
             return;
@@ -35,9 +29,13 @@ public class MechaFallingState : MechaMovementState
             return;
         }
 
-        // 触地按下落高度分软硬着陆。
-        float fallDistance = stateMachine.ReusableData.FallEnterHeight
-            - stateMachine.MechaPlayer.Rigidbody.position.y;
+        if (TrySwitchToSprintOnLanding())
+        {
+            return;
+        }
+
+        // 失控下落速度随高度累积，距离分级即撞击速度分级。
+        float fallDistance = fallEnterHeight - stateMachine.MechaPlayer.Rigidbody.position.y;
 
         stateMachine.ChangeState(fallDistance < LandingData.HardFallDistance
             ? stateMachine.LightLandingState

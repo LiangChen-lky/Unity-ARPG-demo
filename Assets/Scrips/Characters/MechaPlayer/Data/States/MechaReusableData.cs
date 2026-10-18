@@ -16,6 +16,4 @@ public class MechaReusableData
     public ref float DampedTargetRotationVelocity => ref dampedTargetRotationVelocity;
 
     public bool WasThrottleHeld { get; set; }
-
-    public float FallEnterHeight { get; set; }
 }

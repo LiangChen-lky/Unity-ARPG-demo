@@ -29,6 +29,8 @@
 | fly 键 | **Space = Ascend** |
 | flyStart oneshot | **暂不考虑**；「起飞」= 按住 Space 进入/维持 Flight |
 
+> 2026-10-18 修正：「中间层」一行的「不建」已被推翻——`MechaGroundedState` 于 Task 8 建立，`MechaAirborneState` 于 Task 17 建立（油门点火 + 落地有移动进 Sprint）。权威表述见模型 §4。
+
 ### 0.2 `VerticalPolicy`（初值表）
 
 | 政策 | 谁设置 | 行为 |

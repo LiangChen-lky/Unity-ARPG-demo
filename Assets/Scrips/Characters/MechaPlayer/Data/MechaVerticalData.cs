@@ -4,12 +4,12 @@ using UnityEngine;
 [Serializable]
 public class MechaVerticalData
 {
-    [field: Header("重力与缓降（仅 Fall / Ballistic）")]
-    [field: Tooltip("Fall 时 Thruster 施加的等效重力（负值向下）。不影响 Flight 的 Ascend/Descend。PhysX useGravity 保持关闭。")]
+    [field: Header("重力与缓降（Fall / Ballistic；机动族离地同用）")]
+    [field: Tooltip("Fall 时 Thruster 施加的等效重力（负值向下）。不影响 Flight 的 Ascend/Descend。机动族（Dash / Sprint / 机动停）离地时同用这一项。PhysX useGravity 保持关闭。")]
     [field: SerializeField]
     public float Gravity { get; private set; } = -9.81f;
 
-    [field: Tooltip("Fall 终端下落速度幅度（更负会被钳住）。下落手感主要调这个，不是 Gravity。")]
+    [field: Tooltip("Fall 终端下落速度幅度（更负会被钳住），同时是机动族离地后的终端速度。下落手感主要调这个，不是 Gravity。")]
     [field: SerializeField]
     public float GlideSpeed { get; private set; } = 12f;
 

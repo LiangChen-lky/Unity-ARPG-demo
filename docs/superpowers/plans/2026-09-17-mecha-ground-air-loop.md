@@ -39,6 +39,8 @@
 | `DashGate` | Dash（P1） | **重力项=0**；仅 Ascend 按住时加上升推力；进 Dash 时清一次垂速。未按 Space → 高度保持；按住 → 可抬升。状态仍是 Dash |
 | （Sprint 政策） | Sprint（P1） | 与 Dash 门控同构或另表；P1 文件级再定 |
 
+> 2026-10-18 修正：`DashGate` 非 Ascend 时不再是「重力项=0 高度保持」——离地按弹道下落（复用 `Ballistic` 的 `Gravity` / `GlideSpeed`），贴地仍 `vy = 0`。权威表述见模型 §4。
+
 ### 0.3 全量状态愿景
 
 | 状态 | 介质 | 备注 |

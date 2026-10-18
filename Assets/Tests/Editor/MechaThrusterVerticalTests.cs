@@ -4,6 +4,7 @@ using UnityEngine;
 public class MechaThrusterVerticalTests
 {
     private GameObject go;
+    private GameObject ground;
     private Rigidbody body;
     private CapsuleCollider capsule;
     private MechaThruster thruster;
@@ -30,6 +31,11 @@ public class MechaThrusterVerticalTests
     [TearDown]
     public void TearDown()
     {
+        if (ground != null)
+        {
+            UnityEngine.Object.DestroyImmediate(ground);
+        }
+
         UnityEngine.Object.DestroyImmediate(go);
     }
 
@@ -75,9 +81,30 @@ public class MechaThrusterVerticalTests
     }
 
     [Test]
-    public void DashGateNoneHoldsAltitudeWithoutGravity()
+    public void DashGateAppliesGravityWhenAirborne()
     {
         body.linearVelocity = Vector3.zero;
+        thruster.PhysicsUpdate(MechaVerticalPolicy.DashGate, VerticalIntent.None);
+
+        Assert.That(
+            body.linearVelocity.y,
+            Is.EqualTo(verticalData.Gravity * Time.fixedDeltaTime).Within(0.001f));
+    }
+
+    [Test]
+    public void DashGateClampsFallSpeedToGlideLimitWhenAirborne()
+    {
+        body.linearVelocity = new Vector3(0f, -100f, 0f);
+        thruster.PhysicsUpdate(MechaVerticalPolicy.DashGate, VerticalIntent.None);
+
+        Assert.That(body.linearVelocity.y, Is.EqualTo(-verticalData.GlideSpeed).Within(0.001f));
+    }
+
+    [Test]
+    public void DashGateHoldsAltitudeWhenGrounded()
+    {
+        CreateGroundAndRebuildThruster();
+        body.linearVelocity = new Vector3(0f, -5f, 0f);
         thruster.PhysicsUpdate(MechaVerticalPolicy.DashGate, VerticalIntent.None);
 
         Assert.That(body.linearVelocity.y, Is.EqualTo(0f).Within(0.001f));
@@ -92,5 +119,19 @@ public class MechaThrusterVerticalTests
         Assert.That(body.linearVelocity.x, Is.EqualTo(1f).Within(0.001f));
         Assert.That(body.linearVelocity.z, Is.EqualTo(2f).Within(0.001f));
         Assert.That(body.linearVelocity.y, Is.EqualTo(5f).Within(0.001f));
+    }
+
+    // 铺一块地面（与 MechaGroundingData 默认 GroundLayer 同层）再重建 Thruster，使其探针能命中。
+    private void CreateGroundAndRebuildThruster()
+    {
+        ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        ground.layer = 6;
+        ground.transform.position = Vector3.zero;
+        Physics.SyncTransforms();
+
+        thruster = new MechaThruster(
+            body,
+            new MechaGrounding(capsule, body, new MechaGroundingData()),
+            verticalData);
     }
 }

@@ -33,7 +33,7 @@
 | 12 | 落地形态 | **LightLand + HardLand** 两态；均 **无位移**、**不走** `MechaCurveSampler` |
 | 13 | Hard 硬直 | 锁 **Move**；**吞 Ascend**；**仅 Throttle 边沿 → Dash** 可打断；结束 → Idle（形态照 ARPG 的 `PlayerHardLandingState`） |
 | 14 | Light | 清速；有 Move → Locomotion；可 Ascend→Flight；动画 `OnEnd` → Idle |
-| 15 | DashGate 行为 | 进态清一次垂速；重力项=0；仅 Ascend 给升力；未按 Space → 高度保持；四态贴地也不切 GroundFloat |
+| 15 | DashGate 行为 | 进态清一次垂速；重力项=0（2026-10-18 修正：仅贴地保高，离地改按弹道下落）；仅 Ascend 给升力；四态贴地也不切 GroundFloat |
 
 ### 0.1 转移表（P1 增量）
 
@@ -142,6 +142,8 @@ HardLand
      否则   → vy = 0                                   // 高度保持，不积分 Gravity
      Descend 忽略
    ```
+
+   > 2026-10-18 修正：「否则」分支拆为贴地 / 离地两支——贴地仍 `vy = 0`（与本块一致）；离地改为积分 `Gravity` 并受 `GlideSpeed` 钳制（复用 `ApplyBallistic`）。
 
 ---
 

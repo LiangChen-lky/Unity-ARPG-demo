@@ -40,7 +40,7 @@ public class MechaThruster
         body.linearVelocity = velocity;
     }
 
-    // 进 Dash 族时清一次垂速，高度交由 DashGate 政策接管。
+    // 进 Dash 族时清一次垂速；之后贴地保高、离地按重力下落。
     public void ClearVerticalVelocity()
     {
         SetVerticalVelocity(0f);
@@ -82,7 +82,7 @@ public class MechaThruster
                 break;
 
             case MechaVerticalPolicy.DashGate:
-                ApplyDashGate(vertical);
+                ApplyDashGate(vertical, grounded);
                 break;
 
             default:
@@ -91,7 +91,7 @@ public class MechaThruster
         }
     }
 
-    private void ApplyDashGate(VerticalIntent vertical)
+    private void ApplyDashGate(VerticalIntent vertical, bool grounded)
     {
         float dt = Time.fixedDeltaTime;
         Vector3 velocity = body.linearVelocity;
@@ -102,12 +102,18 @@ public class MechaThruster
                 velocity.y,
                 verticalData.AscendSpeed,
                 verticalData.VerticalAcceleration * dt);
-        }
-        else
-        {
-            velocity.y = 0f;
+            body.linearVelocity = velocity;
+            return;
         }
 
+        // 离地按弹道下落，贴地保高。
+        if (!grounded)
+        {
+            ApplyBallistic();
+            return;
+        }
+
+        velocity.y = 0f;
         body.linearVelocity = velocity;
     }
 

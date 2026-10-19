@@ -1,3 +1,5 @@
+using System;
+
 public class MechaMovementStateMachine : StateMachine
 {
     public MechaPlayer MechaPlayer { get; }
@@ -21,6 +23,9 @@ public class MechaMovementStateMachine : StateMachine
 
     public string CurrentStateName => currentState == null ? "-" : currentState.GetType().Name;
 
+    // 进入状态后对外通知，订阅者按状态身份决定做什么。
+    public event Action<IState> StateEntered;
+
     public MechaMovementStateMachine(MechaPlayer player)
     {
         MechaPlayer = player;
@@ -39,5 +44,15 @@ public class MechaMovementStateMachine : StateMachine
         DashState = new MechaDashState(this);
         SprintState = new MechaSprintState(this);
         ManeuverStoppingState = new MechaManeuverStoppingState(this);
+    }
+
+    public override void ChangeState(IState newState)
+    {
+        base.ChangeState(newState);
+
+        if (newState != null)
+        {
+            StateEntered?.Invoke(newState);
+        }
     }
 }

@@ -18,7 +18,7 @@ public abstract class StateMachine
     }
 
     
-    public void ChangeState(IState newState)
+    public virtual void ChangeState(IState newState)
     {
         if (newState != null)
         {

@@ -73,6 +73,20 @@ MonoBehaviour:
           _Names: []
         _Clip: {fileID: 7400000, guid: 8143c4f3114e3274c85a8b2970be166d, type: 2}
         _NormalizedStartTime: NaN
+      <LightEffect>k__BackingField:
+        <Prefab>k__BackingField: {fileID: 0}
+        <PositionOffset>k__BackingField: {x: 0, y: 0, z: 0}
+        <EulerOffset>k__BackingField: {x: 0, y: 0, z: 0}
+        <Scale>k__BackingField: 1
+        <FollowAnchor>k__BackingField: 0
+        <Lifetime>k__BackingField: 2
+      <HardEffect>k__BackingField:
+        <Prefab>k__BackingField: {fileID: 0}
+        <PositionOffset>k__BackingField: {x: 0, y: 0, z: 0}
+        <EulerOffset>k__BackingField: {x: 0, y: 0, z: 0}
+        <Scale>k__BackingField: 1
+        <FollowAnchor>k__BackingField: 0
+        <Lifetime>k__BackingField: 2
   <AirborneData>k__BackingField:
     <AirSpeed>k__BackingField: 5
     <FlightData>k__BackingField:
@@ -108,7 +122,17 @@ MonoBehaviour:
           _Names: []
         _Clip: {fileID: 7400000, guid: 17b09b4475c9d714f8b2ef04b6795e26, type: 2}
         _NormalizedStartTime: NaN
-      <Speed>k__BackingField: 10
+      <PeakSpeed>k__BackingField: 25
+      <AccelDuration>k__BackingField: 0.08
+      <DecelDuration>k__BackingField: 0.09
+      <Effect>k__BackingField:
+        <Prefab>k__BackingField: {fileID: 4580325160271238322, guid: d614ecdb5cd94a54fa2571c5ba2ebacd,
+          type: 3}
+        <PositionOffset>k__BackingField: {x: 0, y: 0.7, z: -0.4}
+        <EulerOffset>k__BackingField: {x: -90, y: 0, z: 0}
+        <Scale>k__BackingField: 0.5
+        <FollowAnchor>k__BackingField: 1
+        <Lifetime>k__BackingField: 2
     <SprintData>k__BackingField:
       <Speed>k__BackingField: 8.5
       <Animation>k__BackingField:

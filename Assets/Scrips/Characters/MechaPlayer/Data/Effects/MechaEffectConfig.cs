@@ -12,5 +12,7 @@ public class MechaEffectConfig
 
     [field: SerializeField] public float Scale { get; private set; } = 1f;
 
-    [field: SerializeField] public bool FollowAnchor { get; private set; }
+    [field: SerializeField] public bool FollowAnchor { get; private set; } = true;
+
+    [field: SerializeField] public float Lifetime { get; private set; } = 2f;
 }

@@ -87,17 +87,29 @@ public class MechaEffectController : MonoBehaviour
             return;
         }
 
+        Quaternion offsetRotation = Quaternion.Euler(effect.EulerOffset);
+        GameObject instance = effect.FollowAnchor
+            ? Instantiate(effect.Prefab, EffectRoot)
+            : Instantiate(effect.Prefab, EffectRoot.position, EffectRoot.rotation);
+
+        // 跟随的按局部坐标摆，留世界空间的按世界坐标摆。
         if (effect.FollowAnchor)
         {
-            GameObject attached = Instantiate(effect.Prefab, EffectRoot);
-            attached.transform.SetLocalPositionAndRotation(effect.PositionOffset, Quaternion.Euler(effect.EulerOffset));
-            attached.transform.localScale = Vector3.one * effect.Scale;
-            return;
+            instance.transform.SetLocalPositionAndRotation(effect.PositionOffset, offsetRotation);
+        }
+        else
+        {
+            instance.transform.SetPositionAndRotation(
+                EffectRoot.position + EffectRoot.rotation * effect.PositionOffset,
+                EffectRoot.rotation * offsetRotation);
         }
 
-        Vector3 position = EffectRoot.position + EffectRoot.rotation * effect.PositionOffset;
-        Quaternion rotation = EffectRoot.rotation * Quaternion.Euler(effect.EulerOffset);
-        GameObject spawned = Instantiate(effect.Prefab, position, rotation);
-        spawned.transform.localScale = Vector3.one * effect.Scale;
+        instance.transform.localScale = Vector3.one * effect.Scale;
+
+        // 生命周期由这里兜底，不依赖 prefab 自身的 stopAction；非正数表示常驻。
+        if (effect.Lifetime > 0f)
+        {
+            Destroy(instance, effect.Lifetime);
+        }
     }
 }

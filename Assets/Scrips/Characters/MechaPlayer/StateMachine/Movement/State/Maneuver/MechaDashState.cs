@@ -5,7 +5,11 @@ public class MechaDashState : MechaMovementState
 {
     private AnimancerState dashingAnimationState;
     private Vector3 dashDirection;
-    private float dashSpeed;
+    private MechaDashData dashData;
+    private float entrySpeed;
+    private float handoffSpeed;
+    private float accelDuration;
+    private float decelDuration;
 
     public MechaDashState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }
 
@@ -15,15 +19,16 @@ public class MechaDashState : MechaMovementState
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.DashGate;
         stateMachine.MechaPlayer.Thruster.ClearVerticalVelocity();
 
-        MechaDashData dashData = Data.ManeuverData.DashData;
-        dashSpeed = dashData.Speed;
+        dashData = Data.ManeuverData.DashData;
         dashDirection = HasMovementInput() ? GetMovementDirection() : GetNoseDirection();
         // 方向入场锁定，朝向同时对齐。
         SnapRotationToDirection(dashDirection);
-        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(dashDirection * dashSpeed);
+        entrySpeed = GetHorizontalVelocity().magnitude;
+        handoffSpeed = Data.ManeuverData.SprintData.Speed;
 
         dashingAnimationState = PlayAnimationFromStart(dashData.Animation);
         dashingAnimationState.Events(this).OnEnd = FinishDash;
+        ResolveRampDurations(dashingAnimationState.Length);
     }
 
     public override void Exit()
@@ -36,8 +41,50 @@ public class MechaDashState : MechaMovementState
 
     public override void PhysicsUpdate()
     {
-        // 每步按锁定方向提交水平速度，冲刺期间不受输入转向。
-        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(dashDirection * dashSpeed);
+        if (dashingAnimationState == null)
+        {
+            return;
+        }
+
+        float elapsed = dashingAnimationState.Time;
+        float clipLength = dashingAnimationState.Length;
+        float speed = dashData.PeakSpeed;
+
+        if (elapsed < accelDuration)
+        {
+            speed = Ramp(entrySpeed, dashData.PeakSpeed, accelDuration, elapsed);
+        }
+        else if (elapsed > clipLength - decelDuration)
+        {
+            speed = Ramp(dashData.PeakSpeed, handoffSpeed, decelDuration, elapsed - (clipLength - decelDuration));
+        }
+
+        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(dashDirection * speed);
+    }
+
+    // 两段斜坡装不进剪辑时按比例压缩，入状态时算一次。
+    private void ResolveRampDurations(float clipLength)
+    {
+        accelDuration = Mathf.Max(dashData.AccelDuration, 0f);
+        decelDuration = Mathf.Max(dashData.DecelDuration, 0f);
+
+        float total = accelDuration + decelDuration;
+        if (total > clipLength && total > 0f)
+        {
+            float scale = clipLength / total;
+            accelDuration *= scale;
+            decelDuration *= scale;
+        }
+    }
+
+    private static float Ramp(float from, float to, float duration, float elapsed)
+    {
+        if (duration <= 0f)
+        {
+            return to;
+        }
+
+        return Mathf.MoveTowards(from, to, Mathf.Abs(to - from) / duration * elapsed);
     }
 
     private void FinishDash()

@@ -8,10 +8,12 @@
   old P1 plan's Task 3 and is finished; what is left is its numbers pass plus the
   old plan's Task 4 (P1b: LightLand / HardLand) and Task 5 wrap-up, in
   `docs/superpowers/plans/2026-09-17-mecha-p1-dash-sprint-land.md`.
-- Airborne states play no animation yet. Dash is ARPG-shaped (constant-speed write
-  plus a clip that times it) but has no consecutive-dash limit: the clip's EndTime is
-  the only pacing knob, and a dash can only be re-entered after the state has handed
-  off. All four stop motions are baked and animation-driven: the stop skeleton plays
+- Airborne states play no animation yet. Dash takes its speed from a time profile
+  (`PeakSpeed` / `AccelDuration` / `DecelDuration` in `MechaDashData`): it starts at
+  the entry speed, ramps to the peak, then falls back to the sprint speed for the
+  hand-off, with the clip's timeline as the clock. It has no consecutive-dash limit:
+  the clip's EndTime is the only pacing knob, and a dash can only be re-entered after
+  the state has handed off. All four stop motions are baked and animation-driven: the stop skeleton plays
   the clip and feeds its `NormalizedTime` to the curve, so displacement and animation
   cannot drift apart — a stop with no clip throws. Every stop is interruptible on any
   frame (ARPG parity): a throttle edge re-dashes, movement input returns to locomotion.

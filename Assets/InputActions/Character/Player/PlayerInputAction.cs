@@ -379,6 +379,15 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
                     ""processors"": """",
                     ""interactions"": """",
                     ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""Fire"",
+                    ""type"": ""Button"",
+                    ""id"": ""3f7c1d92-5a44-4e21-9b8f-1c6d2e7a0b53"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
                 }
             ],
             ""bindings"": [
@@ -535,6 +544,17 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
                     ""action"": ""Descend"",
                     ""isComposite"": false,
                     ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""8b21c4e7-0d95-4f38-a6b2-7e3d9c1f5a84"",
+                    ""path"": ""<Mouse>/leftButton"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""Fire"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
                 }
             ]
         }
@@ -559,6 +579,7 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
         m_Mecha_Throttle = m_Mecha.FindAction("Throttle", throwIfNotFound: true);
         m_Mecha_Ascend = m_Mecha.FindAction("Ascend", throwIfNotFound: true);
         m_Mecha_Descend = m_Mecha.FindAction("Descend", throwIfNotFound: true);
+        m_Mecha_Fire = m_Mecha.FindAction("Fire", throwIfNotFound: true);
     }
 
     ~@PlayerInputAction()
@@ -829,6 +850,7 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
     private readonly InputAction m_Mecha_Throttle;
     private readonly InputAction m_Mecha_Ascend;
     private readonly InputAction m_Mecha_Descend;
+    private readonly InputAction m_Mecha_Fire;
     /// <summary>
     /// Provides access to input actions defined in input action map "Mecha".
     /// </summary>
@@ -860,6 +882,10 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Mecha/Descend".
         /// </summary>
         public InputAction @Descend => m_Wrapper.m_Mecha_Descend;
+        /// <summary>
+        /// Provides access to the underlying input action "Mecha/Fire".
+        /// </summary>
+        public InputAction @Fire => m_Wrapper.m_Mecha_Fire;
         /// <summary>
         /// Provides access to the underlying input action map instance.
         /// </summary>
@@ -901,6 +927,9 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
             @Descend.started += instance.OnDescend;
             @Descend.performed += instance.OnDescend;
             @Descend.canceled += instance.OnDescend;
+            @Fire.started += instance.OnFire;
+            @Fire.performed += instance.OnFire;
+            @Fire.canceled += instance.OnFire;
         }
 
         /// <summary>
@@ -927,6 +956,9 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
             @Descend.started -= instance.OnDescend;
             @Descend.performed -= instance.OnDescend;
             @Descend.canceled -= instance.OnDescend;
+            @Fire.started -= instance.OnFire;
+            @Fire.performed -= instance.OnFire;
+            @Fire.canceled -= instance.OnFire;
         }
 
         /// <summary>
@@ -1073,5 +1105,12 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnDescend(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "Fire" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnFire(InputAction.CallbackContext context);
     }
 }

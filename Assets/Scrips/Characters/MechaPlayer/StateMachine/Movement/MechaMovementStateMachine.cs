@@ -21,6 +21,8 @@ public class MechaMovementStateMachine : StateMachine
     public MechaSprintState SprintState { get; }
     public MechaManeuverStoppingState ManeuverStoppingState { get; }
 
+    public IState CurrentState => currentState;
+
     public string CurrentStateName => currentState == null ? "-" : currentState.GetType().Name;
 
     // 进入状态后对外通知，订阅者按状态身份决定做什么。

@@ -21,6 +21,8 @@ public class MechaPlayer : MonoBehaviour
 
     public MechaMovementStateMachine MovementStateMachine { get; private set; }
 
+    public MechaFiringStateMachine FiringStateMachine { get; private set; }
+
     public MechaThruster Thruster { get; private set; }
 
     public MechaCurveSampler CurveSampler { get; private set; }
@@ -41,6 +43,7 @@ public class MechaPlayer : MonoBehaviour
         CurveSampler = new MechaCurveSampler();
 
         MovementStateMachine = new MechaMovementStateMachine(this);
+        FiringStateMachine = new MechaFiringStateMachine(this);
     }
 
     private void OnValidate()
@@ -61,6 +64,7 @@ public class MechaPlayer : MonoBehaviour
     private void Start()
     {
         MovementStateMachine.ChangeState(MovementStateMachine.IdlingState);
+        FiringStateMachine.ChangeState(FiringStateMachine.IdlingState);
     }
 
     private void Update()

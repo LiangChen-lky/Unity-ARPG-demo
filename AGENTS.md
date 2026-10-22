@@ -87,6 +87,13 @@ authority and wins over any plan or spec.
   once (movement input, else nose) and handed to `SnapRotationToDirection`, so
   displacement and facing share one source and cannot disagree; a dash cannot be
   steered while it runs.
+- Firing is a peer state machine, not a movement state: `MechaFiringStateMachine`
+  owns Animancer layer 1 with `MechaFiringData.UpperBodyMask` and does nothing
+  else. `MechaFireIdlingState.Enter` fades that layer to zero and subscribes
+  `Fire.started`; `Exit` unsubscribes. `MechaFireShootingState.Exit` unbinds
+  `OnEnd` and fades the layer out. There is no cooldown timer: being in
+  `ShootingState` *is* the cooldown. Fire gating blocks only `MechaDashState` /
+  `MechaStoppingState`, read from `MechaMovementStateMachine.CurrentState`.
 
 **Input intent.** `MechaInputReader` (`Utilities/Input/`) is the only code that
 touches `MechaActions`, and the only code that knows the device. It translates
@@ -311,6 +318,10 @@ combat, input, motion, or scene structure.
   `Ascend`, `Descend`).
 - Regenerate the C# class from Unity after changing an `.inputactions` asset.
 - Input actions must be enabled and disabled in matching lifecycle methods.
+- Event-style inputs are subscribed by their consumer, not routed through
+  `MechaIntent`: `MechaFireIdlingState` subscribes `Fire.started` in its
+  `Enter` and unsubscribes in `Exit`, and `PlayerLockOnController` subscribes
+  `LockOn.started`. `MechaIntent` carries levels only.
 
 ## Conventions
 

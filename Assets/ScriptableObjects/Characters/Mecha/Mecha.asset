@@ -132,7 +132,7 @@ MonoBehaviour:
         <EulerOffset>k__BackingField: {x: -90, y: 0, z: 0}
         <Scale>k__BackingField: 0.5
         <FollowAnchor>k__BackingField: 1
-        <Lifetime>k__BackingField: 2
+        <Lifetime>k__BackingField: 0.5
     <SprintData>k__BackingField:
       <Speed>k__BackingField: 8.5
       <Animation>k__BackingField:
@@ -2191,6 +2191,19 @@ MonoBehaviour:
     <AscendSpeed>k__BackingField: 8
     <DescendSpeed>k__BackingField: 10
     <VerticalAcceleration>k__BackingField: 40
+  <FiringData>k__BackingField:
+    <Animation>k__BackingField:
+      _FadeDuration: 0.05
+      _Speed: 1
+      _Events:
+        _NormalizedTimes: []
+        _Callbacks: []
+        _Names: []
+      _Clip: {fileID: -3598713000321231547, guid: ac65e63fdfea8e94c8fbd4ff12a6bd55,
+        type: 3}
+      _NormalizedStartTime: NaN
+    <UpperBodyMask>k__BackingField: {fileID: 31900000, guid: bcbdee132c1b2904cacbd4358a99a4dd,
+      type: 2}
   references:
     version: 2
     RefIds: []

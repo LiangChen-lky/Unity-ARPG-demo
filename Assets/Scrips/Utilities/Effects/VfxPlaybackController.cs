@@ -1,11 +1,13 @@
+using System.Collections.Generic;
 using UnityEngine;
 
-// 整棵特效树的播放总控：统一缩放播放速度、整体推迟起播；放在特效 prefab 根节点上。
+// 整棵特效树的播放总控：统一缩放播放速度，并把开头一段整体裁掉；放在特效 prefab 根节点上。
 [DisallowMultipleComponent]
 public class VfxPlaybackController : MonoBehaviour
 {
     [field: SerializeField] public float SimulationSpeed { get; private set; } = 1f;
 
+    // 向前裁掉开头多少秒：原本排在这段时间之后的内容会提到第 0 秒。
     [field: SerializeField] public float StartDelay { get; private set; }
 
     private ParticleSystem[] systems;
@@ -30,12 +32,17 @@ public class VfxPlaybackController : MonoBehaviour
         for (int i = 0; i < systems.Length; i++)
         {
             ParticleSystem.MainModule main = systems[i].main;
-            main.simulationSpeed = baseSpeeds[i] * SimulationSpeed;
-            main.startDelay = baseStartDelays[i] + StartDelay;
+            float speed = baseSpeeds[i] * SimulationSpeed;
+            main.simulationSpeed = speed;
+
+            // startDelay 是模拟时间，会随 simulationSpeed 缩放，故乘回去才是真实秒数；
+            // 各系统按同一个裁切量前移，排得比裁切量还早的压到 0。
+            float trimmed = baseStartDelays[i] - StartDelay * speed;
+            main.startDelay = Mathf.Max(0f, trimmed);
         }
     }
 
-    // 清空后按当前参数重播；各系统自带的先后顺序（StartDelay）之上再叠加整体延迟。
+    // 清空后按当前参数重播。
     public void Restart()
     {
         Initialize();

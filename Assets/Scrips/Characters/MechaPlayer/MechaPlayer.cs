@@ -63,6 +63,8 @@ public class MechaPlayer : MonoBehaviour
 
     private void Start()
     {
+        FiringStateMachine.BuildAim();
+
         MovementStateMachine.ChangeState(MovementStateMachine.IdlingState);
         FiringStateMachine.ChangeState(FiringStateMachine.IdlingState);
     }
@@ -71,6 +73,7 @@ public class MechaPlayer : MonoBehaviour
     {
         MovementStateMachine.HandleInput();
         MovementStateMachine.Update();
+        FiringStateMachine.Update();
     }
 
     private void FixedUpdate()

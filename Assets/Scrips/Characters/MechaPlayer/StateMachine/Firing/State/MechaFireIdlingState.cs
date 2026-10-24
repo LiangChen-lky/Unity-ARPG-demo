@@ -7,7 +7,6 @@ public class MechaFireIdlingState : MechaFireState
     // 进待命即退订；不在待命状态时收不到开火回调，门限天然生效。
     public override void Enter()
     {
-        Layer.StartFade(0f, 0f);
         StateMachine.MechaPlayer.Input.MechaActions.Fire.started += OnFireStarted;
     }
 

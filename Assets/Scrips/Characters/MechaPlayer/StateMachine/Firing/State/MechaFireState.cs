@@ -19,7 +19,11 @@ public abstract class MechaFireState : IState
 
     public virtual void HandleInput() { }
 
-    public virtual void Update() { }
+    // 每帧让约束权重跟随开火层权重。
+    public virtual void Update()
+    {
+        StateMachine.FiringAim.Update();
+    }
 
     public virtual void PhysicsUpdate() { }
 }

@@ -88,6 +88,7 @@ authority and wins over any plan or spec.
   displacement and facing share one source and cannot disagree; a dash cannot be
   steered while it runs.
 - Firing is a peer state machine, not a movement state: `MechaFiringStateMachine`
+  lives in `StateMachine/Firing/`, a sibling of `StateMachine/Movement/`, and
   owns Animancer layer 1 with `MechaFiringData.UpperBodyMask` and does nothing
   else. `MechaFireIdlingState.Enter` fades that layer to zero and subscribes
   `Fire.started`; `Exit` unsubscribes. `MechaFireShootingState.Exit` unbinds
@@ -362,8 +363,10 @@ Assets/
 |   |   |   |-- Data/                   # Mecha*Data, States/, ScriptableObject/MechaSO
 |   |   |   |-- Editor/                 # CharacterModelSwitcher (character swap tool)
 |   |   |   |-- MechaPlayer.cs
-|   |   |   |-- StateMachine/Movement/  # State/, State/{Grounded, Airborne, Maneuver, Stopping}
-|   |   |   `-- Utilities/              # Input, Motion, Velocity, Colliders, Debug
+|   |   |   |-- StateMachine/
+|   |   |   |   |-- Movement/           # State/, State/{Grounded, Airborne, Maneuver, Stopping}
+|   |   |   |   `-- Firing/             # State/ (Idling, Shooting)
+|   |   |   `-- Utilities/              # Input, Motion, Velocity, Colliders, Effects, Firing, Debug
 |   |   `-- Player/                     # legacy stack + shared character infra
 |   |       |-- AttackSystem/           # CombatExecutor
 |   |       |-- Data/                   # Player*Data, Animation/AnimationMotionData

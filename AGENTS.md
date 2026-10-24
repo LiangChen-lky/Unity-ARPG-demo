@@ -243,9 +243,9 @@ editor and runtime halves is the serialized `AnimationMotionData`.
 
 - Mecha parameter assets: `Assets/ScriptableObjects/Characters/Mecha/`. `MechaSO`
   holds `InputData`, `RotationData`, `GroundedData`, `AirborneData`,
-  `ManeuverData`, `StopData` and `VerticalData`; each state's own data classes
-  live under `Data/States/`, mirroring the state tree. `Mecha.asset` carries the
-  live values.
+  `ManeuverData`, `StopData`, `VerticalData` and `FiringData`; each state machine's
+  own data classes live under `Data/States/{Movement,Firing}/`, mirroring
+  `StateMachine/{Movement,Firing}/`. `Mecha.asset` carries the live values.
 - Collision-shape parameters stay on the component, matching the legacy player:
   `MechaPlayer.GroundingData` (probe layer/distance, float force, and the capsule
   default height / centre / radius plus `StepHeightPercentage`) is serialized per
@@ -360,7 +360,7 @@ Assets/
 |   |   |-- Combat/                     # HitContract, HitReceiverBase, spawner
 |   |   |-- Enemy/
 |   |   |-- MechaPlayer/                # target stack (final form)
-|   |   |   |-- Data/                   # Mecha*Data, States/, ScriptableObject/MechaSO
+|   |   |   |-- Data/                   # Mecha*Data, States/{Movement,Firing}, ScriptableObject/MechaSO
 |   |   |   |-- Editor/                 # CharacterModelSwitcher (character swap tool)
 |   |   |   |-- MechaPlayer.cs
 |   |   |   |-- StateMachine/

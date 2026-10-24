@@ -1,6 +1,7 @@
 using System;
 using Animancer;
 using UnityEngine;
+using UnityEngine.Animations.Rigging;
 
 [Serializable]
 public class MechaFiringData
@@ -10,4 +11,16 @@ public class MechaFiringData
     [field: Tooltip("开火层只影响这些骨骼；留空会让开火剪辑覆盖移动动画的腿部。")]
     [field: SerializeField]
     public AvatarMask UpperBodyMask { get; private set; }
+
+    [field: Tooltip("无锁定时的瞄准点距摄像机的米数。")]
+    [field: SerializeField]
+    public float AimDistance { get; private set; } = 10f;
+
+    [field: Tooltip("对准轴：应选与发射手臂同侧的躯干侧向。")]
+    [field: SerializeField]
+    public MultiAimConstraintData.Axis AimAxis { get; private set; } = MultiAimConstraintData.Axis.X_NEG;
+
+    [field: Tooltip("腰部扭转限幅（度），防止目标跑到身后时拧成麻花。")]
+    [field: SerializeField]
+    public Vector2 TwistLimits { get; private set; } = new Vector2(-90f, 90f);
 }

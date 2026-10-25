@@ -95,6 +95,15 @@ authority and wins over any plan or spec.
   `OnEnd` and fades the layer out. There is no cooldown timer: being in
   `ShootingState` *is* the cooldown. Fire gating blocks only `MechaDashState` /
   `MechaStoppingState`, read from `MechaMovementStateMachine.CurrentState`.
+- Aiming is Fire-only and self-contained: `MechaFiringAim` (`Utilities/Firing/`)
+  builds a runtime rig at `MechaPlayer.Start` — Spine `MultiAimConstraint` plus a
+  left-arm `TwoBoneIKConstraint` — and both constraint weights follow
+  `AnimancerLayer.Weight`. The waist twist is clamped to
+  `MechaFiringData.TwistLimits`; beyond it the left arm IK covers the residual. The
+  clamp tracks the aim yaw continuously (unwrapped) and only then clamps the twist,
+  so the waist holds on one side instead of flipping. The firing clip is a side-on
+  stance (`AimAxis = X_NEG`), so the waist sits about 90° from the aim by design;
+  Movement and the input layer are never touched.
 
 **Input intent.** `MechaInputReader` (`Utilities/Input/`) is the only code that
 touches `MechaActions`, and the only code that knows the device. It translates

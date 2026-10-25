@@ -2205,7 +2205,8 @@ MonoBehaviour:
       type: 2}
     <AimDistance>k__BackingField: 10
     <AimAxis>k__BackingField: 1
-    <TwistLimits>k__BackingField: {x: -135, y: 135}
+    <TwistLimits>k__BackingField: {x: -90, y: 90}
+    <HandTargetDistance>k__BackingField: 1
   references:
     version: 2
     RefIds: []

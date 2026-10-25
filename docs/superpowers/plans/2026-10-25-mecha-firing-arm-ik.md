@@ -18,7 +18,10 @@
 |---|---|---|
 | Spine 轴掩码 | 只约束 Y | 纯水平 yaw，避免最短弧在侧向目标上把躯干掰出侧倾 |
 | worldUpType | None | up 修正在限幅之外再叠扭转（实测 135°→~160°），必须关闭 |
-| 钳制角 | TwistLimits = (-135, 135) | 用户定值；超出部分交给左臂 IK |
+| 钳制角 | TwistLimits = (-90, 90) | 用户 Play 后定的值（先试 90）；超出部分交给左臂 IK |
+| 钳制对象 | 腰部扭角 `appliedTwist`（相对剪辑姿态） | 钳「准星角」会让腰与准星差 90° 的站姿偏置把区间整体挪位，实测左右不对称 |
+| 连续展开 | `unwrappedAimYaw += DeltaAngle(unwrappedAimYaw, aimYaw)`，再算扭角 | 直接对「准星角 + 90 = 180°」做 `DeltaAngle` 有 ±180 分支歧义，会随机拧反 |
+| 约束自身限幅 | 放宽到 ±180 | 否则 MultiAim 会按「无符号 + 最短弧」二次截断，越界后翻边继续跟 |
 | 左臂 IK 目标距离 | HandTargetDistance = 1（可调） | 目标太远会把手臂拉直；1 m 保留一点弯肘 |
 | IK 目标点 | 肩 + 瞄准方向 × HandTargetDistance | 方向取自同一个瞄准点（相机前方 AimDistance），只有一处来源 |
 | 肘部 hint | 肩 + 瞄准方向×0.3 + 世界下×0.6，每帧写 | 目标不在动画层级下，避免被 Rebind 重置；固定偏移保证肘朝下不反关节 |
@@ -271,11 +274,11 @@ Expected: 两个程序集 `0 Error(s)`，Console 无 error。
 - Modify: `docs/superpowers/plans/2026-10-23-mecha-firing-ik-aim.md`（状态行加一句指向本计划）
 - Modify: `AGENTS.md`（`### Mecha Character` 的 Firing 段补一句：Spine 限幅 + 左臂 TwoBoneIK 补全、权重跟层）
 
-- [ ] **Step 1: 写文档**（内容见上）
+- [x] **Step 1: 写文档**（内容见上）
 
 ## Task 5: 提交（需用户单独授权）
 
-- [ ] **Step 1: 等用户明确说「提交」后再执行**
+- [x] **Step 1: 等用户明确说「提交」后再执行**
 
 ```bash
 git add Assets/Scrips/Characters/MechaPlayer/Utilities/Firing/MechaFiringAim.cs \
@@ -286,6 +289,13 @@ git commit -F <仓库外临时文件>
 ```
 
 ---
+
+## 实施记录（2026-10-25 完成）
+
+- **最终形态**：`AimAxis` 保持 `X_NEG`（侧身站姿）；`MechaFiringAim.Update` 每帧用「连续展开的准星角 + 90°」算腰部目标扭角，`Clamp` 到 `TwistLimits`（当前 ±90），再把钳制后的方向写成 Spine 的虚拟目标；左臂 `TwoBoneIK` 始终瞄准真实准星方向补残差。
+- **不开火**（`layer.Weight <= 0`）时提前返回，并清零 `appliedTwist` / `unwrappedAimYaw`。
+- **实测**（冻结采样，准星 0→180）：命令扭角 90/120/90… 到界后脊柱四元数逐位相同（不再跟转、不翻边）；左臂 vs 准星残差约 12°。
+- **已知限制**：开火剪辑是侧身站姿，腰扭与准星角天然差约 90°，所以「腰 ±90」对应的准星区间偏左；TwoBoneIK 无关节限位，瞄准接近垂直时 hint 退化、肘部可能翻转；右臂随躯干一起摆（躯干转动的必然结果）。
 
 ## 自检
 

@@ -8,7 +8,11 @@ public class MechaFiringAim
     private readonly MechaPlayer mecha;
     private readonly AnimancerLayer layer;
     private readonly Transform aimTarget;
-    private readonly MultiAimConstraint constraint;
+    private readonly Transform handTarget;
+    private readonly Transform elbowHint;
+    private MultiAimConstraint spineConstraint;
+    private TwoBoneIKConstraint armConstraint;
+    private Transform leftUpperArm;
 
     public MechaFiringAim(MechaPlayer mecha, AnimancerLayer layer)
     {
@@ -16,58 +20,72 @@ public class MechaFiringAim
         this.layer = layer;
 
         // 目标是世界空间里的点，挂 Rig 下会跟着角色转，瞄准方向就退化成角色局部固定方向。
-        GameObject aimTargetObject = new GameObject("AimTarget");
-        aimTargetObject.transform.SetParent(mecha.transform, false);
-        aimTarget = aimTargetObject.transform;
+        aimTarget = CreateTarget("AimTarget");
+        handTarget = CreateTarget("HandTarget");
+        elbowHint = CreateTarget("ElbowHint");
 
-        constraint = BuildRig(mecha.Animancer.Animator);
+        BuildRig(mecha.Animancer.Animator);
     }
 
-    // 每帧把目标点推到摄像机前方，并让约束权重跟随开火层权重。
+    // 每帧把目标点推到摄像机前方，并让两个约束的权重跟随开火层权重。
     public void Update()
     {
         Transform cameraTransform = mecha.MainCameraTransform;
-        aimTarget.position = cameraTransform.position + cameraTransform.forward * mecha.Data.FiringData.AimDistance;
+        Vector3 aimPoint = cameraTransform.position + cameraTransform.forward * mecha.Data.FiringData.AimDistance;
+        aimTarget.position = aimPoint;
 
-        constraint.weight = layer.Weight;
+        // 手臂 IK 用短距离目标保留弯肘；方向仍取自同一个瞄准点。
+        Vector3 aimDirection = (aimPoint - leftUpperArm.position).normalized;
+        handTarget.position = leftUpperArm.position + aimDirection * mecha.Data.FiringData.HandTargetDistance;
+        elbowHint.position = leftUpperArm.position + aimDirection * 0.3f + Vector3.down * 0.6f;
+
+        float weight = layer.Weight;
+        spineConstraint.weight = weight;
+        armConstraint.weight = weight;
     }
 
-    private MultiAimConstraint BuildRig(Animator animator)
+    private Transform CreateTarget(string name)
     {
-        Transform spine = ResolveSpine(animator);
-        Rig rig = CreateRig(animator);
-        MultiAimConstraint aimConstraint = CreateConstraint(rig, spine);
-
-        BuildGraph(animator, rig);
-        return aimConstraint;
+        GameObject targetObject = new GameObject(name);
+        targetObject.transform.SetParent(mecha.transform, false);
+        return targetObject.transform;
     }
 
-    // 模型是 Humanoid，按人形骨骼取骨，换模型后自动指向新骨架的 Spine。
-    private static Transform ResolveSpine(Animator animator)
+    private void BuildRig(Animator animator)
     {
         if (!animator.isHuman || !animator.avatar.isValid)
         {
-            throw new InvalidOperationException("机娘模型的 Avatar 不是有效的 Humanoid，无法按骨骼名取 Spine。");
+            throw new InvalidOperationException("机娘模型的 Avatar 不是有效的 Humanoid，无法按骨骼名取 Spine / 左臂。");
         }
 
-        Transform spine = animator.GetBoneTransform(HumanBodyBones.Spine);
-        if (spine == null)
-        {
-            throw new InvalidOperationException("模型没有映射 " + nameof(HumanBodyBones.Spine) + "，瞄准无处施力。");
-        }
+        Transform spine = GetBone(animator, HumanBodyBones.Spine);
+        leftUpperArm = GetBone(animator, HumanBodyBones.LeftUpperArm);
+        Transform leftLowerArm = GetBone(animator, HumanBodyBones.LeftLowerArm);
+        Transform leftHand = GetBone(animator, HumanBodyBones.LeftHand);
 
-        return spine;
-    }
-
-    // RigBuilder 要求同物体有 Animator，而 Animator 在模型子物体上。
-    private static Rig CreateRig(Animator animator)
-    {
         GameObject rigObject = new GameObject("UpperBodyAim");
         rigObject.transform.SetParent(animator.transform, false);
-        return rigObject.AddComponent<Rig>();
+        Rig rig = rigObject.AddComponent<Rig>();
+
+        // 先建躯干约束再建手臂约束：Rig 按层级顺序求值，手臂 IK 必须解在扭好的躯干上。
+        spineConstraint = CreateSpineConstraint(rig, spine);
+        armConstraint = CreateArmConstraint(rig, leftUpperArm, leftLowerArm, leftHand);
+
+        BuildGraph(animator, rig);
     }
 
-    private MultiAimConstraint CreateConstraint(Rig rig, Transform spine)
+    private static Transform GetBone(Animator animator, HumanBodyBones bone)
+    {
+        Transform transform = animator.GetBoneTransform(bone);
+        if (transform == null)
+        {
+            throw new InvalidOperationException("模型没有映射 " + bone + "，瞄准无处施力。");
+        }
+
+        return transform;
+    }
+
+    private MultiAimConstraint CreateSpineConstraint(Rig rig, Transform spine)
     {
         GameObject holder = new GameObject("SpineAim");
         holder.transform.SetParent(rig.transform, false);
@@ -94,6 +112,29 @@ public class MechaFiringAim
         aimConstraint.data = aimData;
         aimConstraint.weight = 0f;
         return aimConstraint;
+    }
+
+    // 腰部钳制到限幅后，剩余角度由左臂 IK 补全。
+    private TwoBoneIKConstraint CreateArmConstraint(Rig rig, Transform upperArm, Transform lowerArm, Transform hand)
+    {
+        GameObject holder = new GameObject("LeftArmAim");
+        holder.transform.SetParent(rig.transform, false);
+        TwoBoneIKConstraint arm = holder.AddComponent<TwoBoneIKConstraint>();
+
+        // 运行时 AddComponent 不走 Reset()，权重与目标都是默认零值，必须显式写。
+        TwoBoneIKConstraintData armData = arm.data;
+        armData.root = upperArm;
+        armData.mid = lowerArm;
+        armData.tip = hand;
+        armData.target = handTarget;
+        armData.hint = elbowHint;
+        armData.targetPositionWeight = 1f;
+        armData.targetRotationWeight = 0f;
+        armData.hintWeight = 1f;
+
+        arm.data = armData;
+        arm.weight = 0f;
+        return arm;
     }
 
     // source 必须在建图前绑好：job 在 Build 时创建，IsValid 要求 source 非空，否则约束被静默丢弃。

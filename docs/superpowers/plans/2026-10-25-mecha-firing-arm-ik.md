@@ -79,7 +79,7 @@ Expected: 两个程序集 `0 Error(s)`
 **Files:**
 - Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/Firing/MechaFiringAim.cs`
 
-- [ ] **Step 1: 整文件替换**
+- [x] **Step 1: 整文件替换**
 
 ```csharp
 using System;
@@ -235,7 +235,7 @@ public class MechaFiringAim
 }
 ```
 
-- [ ] **Step 2: 刷新并编译**
+- [x] **Step 2: 刷新并编译**
 
 Run（MCP）: `refresh_unity(mode="force", scope="assets", compile="request", wait_for_ready=true)`
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`

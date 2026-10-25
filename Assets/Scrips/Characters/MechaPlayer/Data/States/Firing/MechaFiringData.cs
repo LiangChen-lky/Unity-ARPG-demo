@@ -22,5 +22,5 @@ public class MechaFiringData
 
     [field: Tooltip("腰部扭转限幅（度），防止目标跑到身后时拧成麻花。")]
     [field: SerializeField]
-    public Vector2 TwistLimits { get; private set; } = new Vector2(-90f, 90f);
+    public Vector2 TwistLimits { get; private set; } = new Vector2(-135f, 135f);
 }

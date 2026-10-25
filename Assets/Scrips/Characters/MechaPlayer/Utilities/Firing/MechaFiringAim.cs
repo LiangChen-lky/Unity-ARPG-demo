@@ -76,8 +76,16 @@ public class MechaFiringAim
         MultiAimConstraintData aimData = aimConstraint.data;
         aimData.constrainedObject = spine;
         aimData.aimAxis = mecha.Data.FiringData.AimAxis;
-        aimData.worldUpType = MultiAimConstraintData.WorldUpType.SceneUp;
+        // up 修正会在限幅之外再叠加扭转，实测让 135° 限幅实际转到 ~160°，故关闭。
+        aimData.worldUpType = MultiAimConstraintData.WorldUpType.None;
         aimData.limits = mecha.Data.FiringData.TwistLimits;
+
+        // 运行时 AddComponent 不走编辑器的 Reset()，轴掩码与 upAxis 都是结构体默认值（全 false / X），必须显式写。
+        // 只约束 Y：躯干绕竖直轴转，避免最短弧在侧向目标上把身体掰歪。
+        aimData.constrainedXAxis = false;
+        aimData.constrainedYAxis = true;
+        aimData.constrainedZAxis = false;
+        aimData.upAxis = MultiAimConstraintData.Axis.Y;
 
         WeightedTransformArray sources = new WeightedTransformArray(1);
         sources[0] = new WeightedTransform(aimTarget, 1f);

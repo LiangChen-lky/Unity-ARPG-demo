@@ -253,15 +253,15 @@ Expected: 两个程序集 `0 Error(s)`，Console 无 error。
 | 停火后两个约束 weight | 回到 0，上半身回移动姿势 |
 | Console | 无 error |
 
-- [ ] **Step 1: 进 Play，量 5 个方向的左臂指向**
+- [x] **Step 1: 进 Play，量 5 个方向的左臂指向**
 
 用 `execute_code` 反射读 `MechaFiringAim` 的 `aimTarget` / `handTarget` / 两个 constraint，比较 `(LeftHand - LeftUpperArm)` 与 `camera.forward` 的夹角。相机方向用一个挂 Player 根的 dummy 覆盖 `MainCameraTransform`，绕 Y 转 0/45/90/135/180 分别采样；每次先 `Application.runInBackground = true` 再等 200 ms。
 
-- [ ] **Step 2: 量腰部扭转与根节点**
+- [x] **Step 2: 量腰部扭转与根节点**
 
 读 `Spine.localEulerAngles.y` 与 `Rigidbody.rotation.eulerAngles.y`，确认腰部 ≤135°、根节点不变。
 
-- [ ] **Step 3: 停火后归零**
+- [x] **Step 3: 停火后归零**
 
 等剪辑播完回到 Idling，读两个 `constraint.weight` 与 `layer.Weight`，应都为 0。
 

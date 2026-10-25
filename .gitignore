@@ -38,9 +38,10 @@
 /.workbuddy/
 
 # Local Unity screenshots and generated model sweep experiments
-/Assets/Screenshots/
+/Assets/Screenshots*
 /tools/
-/Assets/Model/Characters/Player/_sweep*/
+/Assets/Model/Characters/Player/_sweep*
 
 # Temporary external tool copied into the project for one-off avatar fixes
 /Assets/Editor/XzyHumanoidAvatarFix.cs
+/Assets/Editor/XzyHumanoidAvatarFix.cs.meta

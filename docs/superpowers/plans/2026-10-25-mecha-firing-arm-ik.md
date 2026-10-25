@@ -49,7 +49,7 @@
 - Modify: `Assets/Scrips/Characters/MechaPlayer/Data/States/Firing/MechaFiringData.cs`
 - Test: `Assets/Tests/Editor/MechaFiringTests.cs`
 
-- [ ] **Step 1: 先写断言（会因字段不存在而编译失败）**
+- [x] **Step 1: 先写断言（会因字段不存在而编译失败）**
 
 在 `MechaFiringTests.AimParametersAreConfigured` 末尾追加：
 
@@ -57,7 +57,7 @@
 Assert.That(mecha.FiringData.HandTargetDistance, Is.GreaterThan(0f), "手臂 IK 目标距离必须为正。");
 ```
 
-- [ ] **Step 2: 加字段**
+- [x] **Step 2: 加字段**
 
 追加在 `TwistLimits` 之后：
 
@@ -67,7 +67,7 @@ Assert.That(mecha.FiringData.HandTargetDistance, Is.GreaterThan(0f), "手臂 IK 
 public float HandTargetDistance { get; private set; } = 1f;
 ```
 
-- [ ] **Step 3: 刷新并编译**
+- [x] **Step 3: 刷新并编译**
 
 Run（MCP）: `refresh_unity(mode="force", scope="assets", compile="request", wait_for_ready=true)`
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`

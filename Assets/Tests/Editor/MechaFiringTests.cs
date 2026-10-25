@@ -52,6 +52,7 @@ public class MechaFiringTests
             mecha.FiringData.AimAxis,
             Is.EqualTo(MultiAimConstraintData.Axis.X_NEG),
             "Aim Axis 应取躯干左侧。");
+        Assert.That(mecha.FiringData.HandTargetDistance, Is.GreaterThan(0f), "手臂 IK 目标距离必须为正。");
     }
 
     [TestCase("Assets/Prefabs/Characters/Players/Y Bot.prefab")]

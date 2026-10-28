@@ -84,6 +84,8 @@ AGENTS.md                                            改（输入例外 + 锁定
 | 改 `.inputactions` / `.asset` / `.unity` 一律走 MCP `execute_code` + `AssetDatabase` / `EditorSceneManager` | 直接写文件绕过导入器：GUID 不补、子资产不同步、场景内存副本会回写覆盖 |
 | `execute_code` 调用要带 `action="execute"` 与 `code="…"` 两个参数 | `HandleCommand` 先取 `action`，缺了直接返回 `Required parameter 'action' is missing` |
 | `execute_code` 的代码是**方法体**，不能写 `using` 指令 | 包装器已预置 `System` / `Collections.Generic` / `Linq` / `Reflection` / `UnityEngine` / `UnityEditor`；其余类型写全限定名 |
+| `execute_code` 里**扩展方法语法不可用** | 无 `using` ⇒ 编译器找不到扩展方法。实测 `mecha.AddAction(...)` 报 `InputActionMap does not contain a definition for AddAction`，必须写 `InputActionSetupExtensions.AddAction(mecha, ...)` 并补全全部参数 |
+| 本机 Roslyn 未安装，`compiler:"roslyn"` 会直接失败 | 只能用默认 `auto`（回落 CodeDom，C# 6）；不要用 C# 7+ 语法（元组解构、`out var` 之外的模式匹配等） |
 | `execute_code` 有 50000 字符上限与黑名单（`AssetDatabase.DeleteAsset`、`Process.Start` 等） | 本计划所有脚本都远低于上限；需要批量删除时改用菜单或 `AssetDatabase` 之外的路径 |
 | 场景脚本必须先校验 `EditorSceneManager.GetActiveScene().name == "MechaSandbox"` | 防止在别的场景里执行后 `SaveScene` 存错文件 |
 | `Refresh` 之后编译**两个**程序集 | `Assembly-CSharp` 与 `Assembly-CSharp-Editor`（`Assets/Tests/Editor` 属后者） |
@@ -98,58 +100,48 @@ AGENTS.md                                            改（输入例外 + 锁定
 
 **为什么所有资产改动都走 MCP：** `.inputactions`、`Mecha.asset`、`MechaSandbox.unity` 都是 Unity 序列化资产。直接改文件绕过导入器与 `AssetDatabase`：GUID 不会被 `InputActionImporter.FixMissingGuids` 补齐（空 id 会让 action 在重新导入时被随机重排、`InputActionReference` 断链），`.meta` 与子资产不会同步，场景还要求关闭编辑器以免内存副本回写覆盖。所有资产步骤因此统一走 `execute_code`（MCP for Unity 的 C# 执行入口），代码用 `InputActionSetupExtensions` 的公开 API，由 Unity 自己序列化。
 
-- [ ] **Step 1: 用 MCP 执行编辑器代码，给 Mecha map 加两个动作与绑定**
+- [x] **Step 1: 用 MCP 执行编辑器代码，给 Mecha map 加两个动作与绑定**
 
-**注意：** `execute_code` 把代码包进一个方法体（预置 `System` / `System.Collections.Generic` / `System.Linq` / `System.Reflection` / `UnityEngine` / `UnityEditor`），因此**不能写 `using` 指令**——方法体内 `using` 只能当语句用。Input System 的类型一律写全限定名。
+**两个已实测的坑：**
 
-Run（MCP）: `execute_code`，代码内容如下：
+1. `execute_code` 把代码包进一个方法体（预置 `System` / `System.Collections.Generic` / `System.Linq` / `System.Reflection` / `UnityEngine` / `UnityEditor`），**不能写 `using` 指令**。
+2. 因此**扩展方法语法用不了**（`mecha.AddAction(...)` 会报 `InputActionMap does not contain a definition for AddAction`），必须显式写静态类全名并补全所有参数。本机 Roslyn 未安装，`execute_code` 实际走 CodeDom（C# 6），没有可选语法糖。
+
+Run（MCP）: `execute_code`，代码内容如下（**已实测通过**）：
 
 ```csharp
 string path = "Assets/InputActions/Character/Player/PlayerInputAction.inputactions";
 var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>(path);
-if (asset == null)
-{
-    throw new InvalidOperationException("找不到输入资产：" + path);
-}
-
-// AddAction 要求 map 未启用，否则 OnWantToChangeSetup 会抛。
+if (asset == null) throw new InvalidOperationException("asset not found: " + path);
 asset.Disable();
-var mecha = asset.FindActionMap("Mecha", throwIfNotFound: true);
-
-mecha.AddAction(
-    "Look",
-    UnityEngine.InputSystem.InputActionType.Value,
-    "<Mouse>/delta",
-    expectedControlLayout: "Vector2");
-
-mecha.AddAction(
-    "LockOn",
-    UnityEngine.InputSystem.InputActionType.Button,
-    "<Mouse>/middleButton");
-
-// 自己写盘再 ImportAsset：导入器会补 GUID、重建 InputActionReference 子资产并重生成 C# 包装。
+var mecha = asset.FindActionMap("Mecha", true);
+UnityEngine.InputSystem.InputActionSetupExtensions.AddAction(
+    mecha, "Look", UnityEngine.InputSystem.InputActionType.Value, "<Mouse>/delta", null, null, null, "Vector2");
+UnityEngine.InputSystem.InputActionSetupExtensions.AddAction(
+    mecha, "LockOn", UnityEngine.InputSystem.InputActionType.Button, "<Mouse>/middleButton", null, null, null, null);
 System.IO.File.WriteAllText(path, asset.ToJson());
 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
 Debug.Log("inputactions updated");
+return "ok";
 ```
 
-Expected: Console 出现 `inputactions updated` 且无 error；`PlayerInputAction.inputactions` 的 Mecha map 下多出 `Look`（`<Mouse>/delta`）与 `LockOn`（`<Mouse>/middleButton`），两条都带非空 `id`。
+Expected: 返回 `{"success":true,...,"result":"ok"}`；`PlayerInputAction.inputactions` 的 Mecha map 下多出 `Look`（`id 1db678cc-e41a-44f3-97a8-667f207f9941`、`<Mouse>/delta`）与 `LockOn`（`id 8cdf7349-936f-4ac3-8bff-4f18d752304e`、`<Mouse>/middleButton`）。
 
-> 不直接用 `EditorHelpers.WriteAsset`：它是 Input System 程序集里的 `internal` 成员，能否从 `execute_code` 编译通过取决于 `InternalsVisibleTo`，不可控。`File.WriteAllText` + `AssetDatabase.ImportAsset` 走的是同一套结果路径。
+> 不直接用 `EditorHelpers.WriteAsset`：它是 Input System 程序集里的 `internal` 成员，从 `execute_code` 编译不可控。`File.WriteAllText` + `AssetDatabase.ImportAsset` 走同一套结果路径，导入器照样补 GUID 与子资产。
 
-- [ ] **Step 2: 让 Unity 重新生成 C# 包装类**
+- [x] **Step 2: 让 Unity 重新生成 C# 包装类**
 
 Run（MCP）: `refresh_unity(mode="force", scope="assets", compile="request", wait_for_ready=true)`
 
 Expected: `PlayerInputAction.cs` 的 `MechaActions` 里出现 `public InputAction @Look` 与 `public InputAction @LockOn`，`IMechaActions` 里出现 `OnLook` / `OnLockOn`。
 
-- [ ] **Step 3: 编译**
+- [x] **Step 3: 编译**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 
 Expected: `0 Error(s)`（此时还没有代码引用新动作，编译只验证重新生成没坏）。
 
-- [ ] **Step 4: 回读确认（不要跳过）**
+- [x] **Step 4: 回读确认（不要跳过）**
 
 Run：读 `Assets/InputActions/Character/Player/PlayerInputAction.inputactions`，确认 `Look` 与 `LockOn` 两条 action 的 `id` 非空、且绑定的 `action` 字段指向正确名字。
 

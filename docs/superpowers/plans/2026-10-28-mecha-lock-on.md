@@ -86,6 +86,8 @@ AGENTS.md                                            改（输入例外 + 锁定
 | `execute_code` 的代码是**方法体**，不能写 `using` 指令 | 包装器已预置 `System` / `Collections.Generic` / `Linq` / `Reflection` / `UnityEngine` / `UnityEditor`；其余类型写全限定名 |
 | `execute_code` 里**扩展方法语法不可用** | 无 `using` ⇒ 编译器找不到扩展方法。实测 `mecha.AddAction(...)` 报 `InputActionMap does not contain a definition for AddAction`，必须写 `InputActionSetupExtensions.AddAction(mecha, ...)` 并补全全部参数 |
 | 本机 Roslyn 未安装，`compiler:"roslyn"` 会直接失败 | 只能用默认 `auto`（回落 CodeDom，C# 6）；不要用 C# 7+ 语法（元组解构、`out var` 之外的模式匹配等） |
+| 自动属性的序列化路径带 `<Name>k__BackingField` 后缀 | `SerializedProperty.FindPropertyRelative("TargetLayerMask")` 返回 null；必须写 `FindPropertyRelative("<TargetLayerMask>k__BackingField")`。实测报错 `TargetLayerMask missing` |
+| 新增字段首次写入前，`FindProperty` 可能已存在但子属性为空 | 先确认 `<LockOnData>k__BackingField` 段存在且 `Copy()`+`NextVisible` 能列出八个子字段，再写入 |
 | `execute_code` 有 50000 字符上限与黑名单（`AssetDatabase.DeleteAsset`、`Process.Start` 等） | 本计划所有脚本都远低于上限；需要批量删除时改用菜单或 `AssetDatabase` 之外的路径 |
 | 场景脚本必须先校验 `EditorSceneManager.GetActiveScene().name == "MechaSandbox"` | 防止在别的场景里执行后 `SaveScene` 存错文件 |
 | `Refresh` 之后编译**两个**程序集 | `Assembly-CSharp` 与 `Assembly-CSharp-Editor`（`Assets/Tests/Editor` 属后者） |
@@ -155,7 +157,7 @@ Expected: 两个 action 各有一条绑定，`isComposite: false`、`isPartOfCom
 - Create: `Assets/Scrips/Characters/MechaPlayer/Data/LockOn/MechaLockOnData.cs`
 - Modify: `Assets/Scrips/Characters/MechaPlayer/Data/ScriptableObject/MechaSO.cs`
 
-- [ ] **Step 1: 新建数据类**
+- [x] **Step 1: 新建数据类**
 
 ```csharp
 using System;
@@ -198,7 +200,7 @@ public class MechaLockOnData
 }
 ```
 
-- [ ] **Step 2: 挂进 MechaSO**
+- [x] **Step 2: 挂进 MechaSO**
 
 在 `FiringData` 之后追加：
 
@@ -206,7 +208,7 @@ public class MechaLockOnData
     [field: SerializeField] public MechaLockOnData LockOnData { get; private set; } = new MechaLockOnData();
 ```
 
-- [ ] **Step 3: 把默认值写进 Mecha.asset（MCP `execute_code`）**
+- [x] **Step 3: 把默认值写进 Mecha.asset（MCP `execute_code`）**
 
 代码默认值只在字段从未被序列化时生效；`Mecha.asset` 一旦保存就会写入当时的序列化值（`TargetLayerMask` 尤其危险：写成 0 等于锁定永不命中）。Run（MCP）: `execute_code`：
 
@@ -226,7 +228,14 @@ if (lockOn == null)
     throw new InvalidOperationException("Mecha.asset 里没有 LockOnData 段，先确认 MechaSO 已加字段并编译。");
 }
 
-lockOn.FindPropertyRelative("TargetLayerMask").intValue = 1 << 8;
+// 自动属性在序列化里叫 <TargetLayerMask>k__BackingField，不能只写字段名。
+var mask = lockOn.FindPropertyRelative("<TargetLayerMask>k__BackingField");
+if (mask == null)
+{
+    throw new InvalidOperationException("TargetLayerMask 序列化路径缺失，检查 MechaLockOnData 是否用了自动属性。");
+}
+
+mask.intValue = 1 << 8;
 so.ApplyModifiedProperties();
 EditorUtility.SetDirty(asset);
 AssetDatabase.SaveAssetIfDirty(asset);
@@ -234,13 +243,13 @@ AssetDatabase.SaveAssetIfDirty(asset);
 
 Expected: Console 无 error；`AssetDatabase.SaveAssetIfDirty` 只写这一个资产，不会连带把用户未保存的场景改动落盘。
 
-- [ ] **Step 3b: 回读确认**
+- [x] **Step 3b: 回读确认**
 
 读 `Mecha.asset`，确认 `<LockOnData>k__BackingField` 段存在、`TargetLayerMask` 非 0（`m_Bits: 256`）。
 
 Expected: 该段包含 `ViewportSize` / `MaximumDistance` / `TargetLayerMask` / `SwitchViewportAdvantage` / `FollowResumeDelay` / `LookMotionThreshold` / `FollowDeadZone` / `FollowSmoothTime` 八个字段。
 
-- [ ] **Step 4: 编译**
+- [x] **Step 4: 编译**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 

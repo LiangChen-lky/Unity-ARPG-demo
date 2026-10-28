@@ -2207,6 +2207,17 @@ MonoBehaviour:
     <AimAxis>k__BackingField: 1
     <TwistLimits>k__BackingField: {x: -90, y: 90}
     <HandTargetDistance>k__BackingField: 1
+  <LockOnData>k__BackingField:
+    <ViewportSize>k__BackingField: {x: 0.6, y: 0.5}
+    <MaximumDistance>k__BackingField: 30
+    <TargetLayerMask>k__BackingField:
+      serializedVersion: 2
+      m_Bits: 256
+    <SwitchViewportAdvantage>k__BackingField: 0.08
+    <FollowResumeDelay>k__BackingField: 0.15
+    <LookMotionThreshold>k__BackingField: 1
+    <FollowDeadZone>k__BackingField: 3
+    <FollowSmoothTime>k__BackingField: 0.25
   references:
     version: 2
     RefIds: []

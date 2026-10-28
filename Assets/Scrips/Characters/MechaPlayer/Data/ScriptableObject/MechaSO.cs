@@ -18,4 +18,6 @@ public class MechaSO : ScriptableObject
     [field: SerializeField] public MechaVerticalData VerticalData { get; private set; } = new MechaVerticalData();
 
     [field: SerializeField] public MechaFiringData FiringData { get; private set; } = new MechaFiringData();
+
+    [field: SerializeField] public MechaLockOnData LockOnData { get; private set; } = new MechaLockOnData();
 }

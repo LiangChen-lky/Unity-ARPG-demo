@@ -1,0 +1,1271 @@
+# 机娘锁定系统（AC6 轻量锁定）实现计划
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** 中键锁定屏幕中心矩形内离中心最近的敌人；鼠标静止时相机自动把目标收进画面中心，鼠标一动相机立刻交还玩家并可切换目标；目标失效、超距或（玩家操控相机时）离开矩形即解锁。
+
+**Architecture:** 新增两个普通 C# 运行时类，由 `MechaPlayer` 持有并 tick，与 `MechaFiringStateMachine` / `MechaThruster` 同属"组合根持有、无自有 MonoBehaviour"的形状：`MechaLockOnController` 只管选目标 / 切换 / 释放，`MechaCameraController` 只管读视角输入并写自由相机的 `CinemachinePOV`。两者的依赖是单向的，交叉数据由组合根在调用点传入（`Update(isPlayerDriving)` / `Update(target)`），互不持有对方。运动层零改动：锁定只改变相机，而机娘的移动方向本来就取相机前向，所以"锁定即朝目标推进"是既有链路的自然结果。
+
+**Tech Stack:** Unity 6000.5.3f1、C#、Cinemachine 2.10.7、Input System 1.19.0、uGUI 2.5.0、NUnit EditMode、MCP for Unity
+
+**前置状态：** 机娘栈无任何锁定代码；共享 `Assets/Scrips/Targeting/`（`Targetable` + `TargetingService`）只被遗留 `Player` 使用。`PlayerVirtualCinema` 已有 `CinemachinePOV`（水平轴 0–360 wrap、垂直轴 ±90、两条轴 recentering 均关闭）。`MechaSandbox` 只有一个静止 `Enemy`，没有 Canvas。
+
+---
+
+## 关键决策
+
+| 决策 | 取值 | 理由 |
+|---|---|---|
+| 锁定形态 | AC6 轻量锁定：相机软跟随 + 手动视角优先 | 用户裁决（第 1 轮 Q1） |
+| 锁定效果边界 | 只选目标 + 瞄准跟随，**不改机体朝向** | 朝向唯一写入者是 `MechaMovementState`，运动模型文档明确不把锁定写进运动层 |
+| 矩形定义 | 视口归一化尺寸 `ViewportSize`，中心固定 (0.5,0.5)，默认 0.6×0.5 | 与分辨率 / 宽高比无关 |
+| 首次评分 | 视口中心距离为主，世界距离决胜，世界距离上限 30 m | 与既有圆形 `FindBestTarget` 同一套评分，只把圆形换成矩形 |
+| 中键语义 | toggle（未锁定→锁定；已锁定→解锁） | 用户裁决（Q4） |
+| 自动解锁 | 目标不可用 / 世界距离 >30 m / 锁定点 z≤0 / 玩家操控相机时离开矩形 | 用户裁决（Q4）；"出框"本质是玩家把镜头转开 |
+| 出框判定时机 | **只在玩家操控相机时判** | 否则软跟随把目标钉在中心，"出框"永不发生，规则自相矛盾 |
+| 跟随维度 | yaw + pitch 都跟 | 用户裁决（第 2 轮 Q2「后者」）；机娘会飞到目标上下方 |
+| 跟随力度 | 无上限，指数阻尼 `SmoothDampAngle`，死区 3°、约 0.25 s | 用户裁决（第 3 轮 Q1）；敌人跑掉由 30 m / 死亡覆盖，不靠追不上来解锁 |
+| "鼠标在动"判定 | `MechaActions.Look`（`<Mouse>/delta`）每帧幅值 > 1 px | 用户裁决（第 2 轮 Q3） |
+| 恢复跟随 | 连续 0.15 s 无视角输入 | 同上 |
+| 切换时机与迟滞 | 在动期间每帧重选；新目标视口中心距离必须比当前近 0.08 视口单位 | 同上；防两个敌人之间抖 |
+| 写 POV 前先 `AxisState.Reset()` | 是 | `AxisState` 用 `m_CurrentSpeed` 递推，输入归零只是阻尼衰减，不清会被残余惯性再推一次 |
+| 水平轴写值归一 | `Mathf.Repeat(角度, 360f)` | 场景实配 0–360 + wrap，负值和 >360 会被 clamp 到边界 |
+| 视角输入源 | `MechaActions.Look`（Mecha map 新增），由 `MechaCameraController` 直读 | 用户裁决（第 4 轮）：机娘栈不依赖遗留 Player map；代价是新增一条输入例外 |
+| `CinemachineInputProvider` | **暂不改绑**，继续读 Player `Look` | 同源同理，零行为差异；改绑要动场景引用（子资产 fileID 由 action id 哈希生成，不能手改 YAML），列为遗留清理项 |
+| 准星 | 场景 Canvas + 常驻显示、固定屏幕中心、锁定变色 | 用户裁决（Q5 选 i、第 3 轮 Q2）；锁定框 / 血条本期不做 |
+| 手柄 | 不绑（本期只鼠标中键） | 用户裁决（第 3 轮 Q3） |
+| 光标锁定 | 不做 | 项目全局无 `Cursor.lockState`，属全局体验改动，不在本系统范围 |
+| 数据落位 | `Data/LockOn/MechaLockOnData` 挂进 `MechaSO` | 同 `Data/Effects/` 形态；锁定不是状态机，不进 `Data/States/` |
+| 相机引用 | `MechaPlayer` 上的 `[SerializeField] CinemachineVirtualCamera` | 场景对象引用进不了共享 SO（`MechaGroundingData` 搬出 SO 的教训） |
+
+**不做的事：** 不改机体朝向、不做锁定框 / 血条 / 伤害数字、不判遮挡、不做出框缓冲、不做目标位置预测、不搬相机资产、不绑手柄、不做光标锁定、不动遗留 `Player` 的右键锁定。
+
+---
+
+## 文件结构
+
+```text
+Assets/Scrips/
+├── UI/                                              ← 新建（顶层模块，与已存在的 Camera/ 同级）
+│   └── MechaCrosshair.cs                            新
+├── Targeting/
+│   └── TargetingService.cs                          改（只加矩形方法，圆形方法保留给遗留栈）
+├── Characters/MechaPlayer/
+│   ├── MechaPlayer.cs                               改（接线 + Update 顺序）
+│   ├── Data/
+│   │   ├── LockOn/                                  ← 新建
+│   │   │   └── MechaLockOnData.cs                   新
+│   │   └── ScriptableObject/MechaSO.cs              改（加 LockOnData）
+│   └── Utilities/
+│       ├── LockOn/                                  ← 新建
+│       │   └── MechaLockOnController.cs             新
+│       ├── Camera/                                  ← 新建
+│       │   └── MechaCameraController.cs             新
+│       └── Firing/MechaFiringAim.cs                 改（瞄准点取锁定目标）
+Assets/InputActions/Character/Player/
+│   ├── PlayerInputAction.inputactions               改（Mecha map 加 Look / LockOn）
+│   └── PlayerInputAction.cs                         Unity 重新生成
+Assets/Scenes/MechaSandbox.unity                     改（HUD Canvas + 2 个 Enemy）
+Assets/ScriptableObjects/Characters/Mecha/Mecha.asset 改（LockOnData 序列化）
+Assets/Tests/Editor/
+│   └── MechaLockOnTests.cs                          新
+AGENTS.md                                            改（输入例外 + 锁定段）
+```
+
+`Assets/Scrips/UI/` 是新建的顶层目录：项目已有 `Scrips/Camera/`、`Scrips/Targeting/`、`Scrips/StateMachine/` 这类跨角色模块，准星属于 HUD 而非机娘专属，放顶层比塞进 `Utilities/` 更符合"目录即架构"。**若不同意这个新目录，改放 `Characters/MechaPlayer/Utilities/Hud/`，其余不变。**
+
+---
+
+## 执行约定（先读，避免假失败）
+
+| 约定 | 原因 |
+|---|---|
+| 新增 `.cs` 后、`dotnet build` 前必须先 `refresh_unity(mode="force", scope="assets", compile="request", wait_for_ready=true)` | 新文件不进 `.csproj` 时，编译会报一堆 `CS0246 找不到类型` 的**假失败**（2026-10 踩过） |
+| 改 `.inputactions` / `.asset` / `.unity` 一律走 MCP `execute_code` + `AssetDatabase` / `EditorSceneManager` | 直接写文件绕过导入器：GUID 不补、子资产不同步、场景内存副本会回写覆盖 |
+| `execute_code` 调用要带 `action="execute"` 与 `code="…"` 两个参数 | `HandleCommand` 先取 `action`，缺了直接返回 `Required parameter 'action' is missing` |
+| `execute_code` 的代码是**方法体**，不能写 `using` 指令 | 包装器已预置 `System` / `Collections.Generic` / `Linq` / `Reflection` / `UnityEngine` / `UnityEditor`；其余类型写全限定名 |
+| `execute_code` 有 50000 字符上限与黑名单（`AssetDatabase.DeleteAsset`、`Process.Start` 等） | 本计划所有脚本都远低于上限；需要批量删除时改用菜单或 `AssetDatabase` 之外的路径 |
+| 场景脚本必须先校验 `EditorSceneManager.GetActiveScene().name == "MechaSandbox"` | 防止在别的场景里执行后 `SaveScene` 存错文件 |
+| `Refresh` 之后编译**两个**程序集 | `Assembly-CSharp` 与 `Assembly-CSharp-Editor`（`Assets/Tests/Editor` 属后者） |
+
+---
+
+## Task 1: 输入资产（Mecha map 加 Look / LockOn）
+
+**Files:**
+- Modify: `Assets/InputActions/Character/Player/PlayerInputAction.inputactions`
+- Regenerated by Unity: `Assets/InputActions/Character/Player/PlayerInputAction.cs`
+
+**为什么所有资产改动都走 MCP：** `.inputactions`、`Mecha.asset`、`MechaSandbox.unity` 都是 Unity 序列化资产。直接改文件绕过导入器与 `AssetDatabase`：GUID 不会被 `InputActionImporter.FixMissingGuids` 补齐（空 id 会让 action 在重新导入时被随机重排、`InputActionReference` 断链），`.meta` 与子资产不会同步，场景还要求关闭编辑器以免内存副本回写覆盖。所有资产步骤因此统一走 `execute_code`（MCP for Unity 的 C# 执行入口），代码用 `InputActionSetupExtensions` 的公开 API，由 Unity 自己序列化。
+
+- [ ] **Step 1: 用 MCP 执行编辑器代码，给 Mecha map 加两个动作与绑定**
+
+**注意：** `execute_code` 把代码包进一个方法体（预置 `System` / `System.Collections.Generic` / `System.Linq` / `System.Reflection` / `UnityEngine` / `UnityEditor`），因此**不能写 `using` 指令**——方法体内 `using` 只能当语句用。Input System 的类型一律写全限定名。
+
+Run（MCP）: `execute_code`，代码内容如下：
+
+```csharp
+string path = "Assets/InputActions/Character/Player/PlayerInputAction.inputactions";
+var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>(path);
+if (asset == null)
+{
+    throw new InvalidOperationException("找不到输入资产：" + path);
+}
+
+// AddAction 要求 map 未启用，否则 OnWantToChangeSetup 会抛。
+asset.Disable();
+var mecha = asset.FindActionMap("Mecha", throwIfNotFound: true);
+
+mecha.AddAction(
+    "Look",
+    UnityEngine.InputSystem.InputActionType.Value,
+    "<Mouse>/delta",
+    expectedControlLayout: "Vector2");
+
+mecha.AddAction(
+    "LockOn",
+    UnityEngine.InputSystem.InputActionType.Button,
+    "<Mouse>/middleButton");
+
+// 自己写盘再 ImportAsset：导入器会补 GUID、重建 InputActionReference 子资产并重生成 C# 包装。
+System.IO.File.WriteAllText(path, asset.ToJson());
+AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceUpdate);
+Debug.Log("inputactions updated");
+```
+
+Expected: Console 出现 `inputactions updated` 且无 error；`PlayerInputAction.inputactions` 的 Mecha map 下多出 `Look`（`<Mouse>/delta`）与 `LockOn`（`<Mouse>/middleButton`），两条都带非空 `id`。
+
+> 不直接用 `EditorHelpers.WriteAsset`：它是 Input System 程序集里的 `internal` 成员，能否从 `execute_code` 编译通过取决于 `InternalsVisibleTo`，不可控。`File.WriteAllText` + `AssetDatabase.ImportAsset` 走的是同一套结果路径。
+
+- [ ] **Step 2: 让 Unity 重新生成 C# 包装类**
+
+Run（MCP）: `refresh_unity(mode="force", scope="assets", compile="request", wait_for_ready=true)`
+
+Expected: `PlayerInputAction.cs` 的 `MechaActions` 里出现 `public InputAction @Look` 与 `public InputAction @LockOn`，`IMechaActions` 里出现 `OnLook` / `OnLockOn`。
+
+- [ ] **Step 3: 编译**
+
+Run: `dotnet build Assembly-CSharp.csproj --no-restore`
+
+Expected: `0 Error(s)`（此时还没有代码引用新动作，编译只验证重新生成没坏）。
+
+- [ ] **Step 4: 回读确认（不要跳过）**
+
+Run：读 `Assets/InputActions/Character/Player/PlayerInputAction.inputactions`，确认 `Look` 与 `LockOn` 两条 action 的 `id` 非空、且绑定的 `action` 字段指向正确名字。
+
+Expected: 两个 action 各有一条绑定，`isComposite: false`、`isPartOfComposite: false`。
+
+---
+
+## Task 2: 数据（MechaLockOnData + MechaSO）
+
+**Files:**
+- Create: `Assets/Scrips/Characters/MechaPlayer/Data/LockOn/MechaLockOnData.cs`
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Data/ScriptableObject/MechaSO.cs`
+
+- [ ] **Step 1: 新建数据类**
+
+```csharp
+using System;
+using UnityEngine;
+
+[Serializable]
+public class MechaLockOnData
+{
+    [field: Tooltip("可锁定矩形的视口归一化尺寸，以屏幕中心为中心；0.6×0.5 表示屏幕中间 60%×50%。")]
+    [field: SerializeField]
+    public Vector2 ViewportSize { get; private set; } = new Vector2(0.6f, 0.5f);
+
+    [field: Tooltip("锁定与保持的最大世界距离（米）。")]
+    [field: SerializeField, Min(1f)]
+    public float MaximumDistance { get; private set; } = 30f;
+
+    [field: Tooltip("可锁定对象所在层；留空会导致锁定永远找不到目标。")]
+    [field: SerializeField]
+    public LayerMask TargetLayerMask { get; private set; } = 1 << 8;
+
+    [field: Tooltip("切换所需优势：新目标的视口中心距离要比当前近这么多（视口单位）。")]
+    [field: SerializeField, Range(0f, 0.5f)]
+    public float SwitchViewportAdvantage { get; private set; } = 0.08f;
+
+    [field: Tooltip("鼠标静止多久后恢复相机跟随（秒）。")]
+    [field: SerializeField, Min(0f)]
+    public float FollowResumeDelay { get; private set; } = 0.15f;
+
+    [field: Tooltip("判定视角输入的最小每帧位移（像素）。")]
+    [field: SerializeField, Min(0f)]
+    public float LookMotionThreshold { get; private set; } = 1f;
+
+    [field: Tooltip("相机跟随死区（度）：目标偏离画面中心小于该角度时不转。")]
+    [field: SerializeField, Range(0f, 30f)]
+    public float FollowDeadZone { get; private set; } = 3f;
+
+    [field: Tooltip("相机跟随的收敛时间（秒）。")]
+    [field: SerializeField, Min(0.01f)]
+    public float FollowSmoothTime { get; private set; } = 0.25f;
+}
+```
+
+- [ ] **Step 2: 挂进 MechaSO**
+
+在 `FiringData` 之后追加：
+
+```csharp
+    [field: SerializeField] public MechaLockOnData LockOnData { get; private set; } = new MechaLockOnData();
+```
+
+- [ ] **Step 3: 把默认值写进 Mecha.asset（MCP `execute_code`）**
+
+代码默认值只在字段从未被序列化时生效；`Mecha.asset` 一旦保存就会写入当时的序列化值（`TargetLayerMask` 尤其危险：写成 0 等于锁定永不命中）。Run（MCP）: `execute_code`：
+
+```csharp
+string path = "Assets/ScriptableObjects/Characters/Mecha/Mecha.asset";
+var asset = AssetDatabase.LoadAssetAtPath<MechaSO>(path);
+if (asset == null)
+{
+    throw new InvalidOperationException("找不到 MechaSO：" + path);
+}
+
+// 新增字段不会自动出现在已序列化的资产里，必须先让 SerializedObject 建出这段再写值。
+var so = new SerializedObject(asset);
+SerializedProperty lockOn = so.FindProperty("<LockOnData>k__BackingField");
+if (lockOn == null)
+{
+    throw new InvalidOperationException("Mecha.asset 里没有 LockOnData 段，先确认 MechaSO 已加字段并编译。");
+}
+
+lockOn.FindPropertyRelative("TargetLayerMask").intValue = 1 << 8;
+so.ApplyModifiedProperties();
+EditorUtility.SetDirty(asset);
+AssetDatabase.SaveAssetIfDirty(asset);
+```
+
+Expected: Console 无 error；`AssetDatabase.SaveAssetIfDirty` 只写这一个资产，不会连带把用户未保存的场景改动落盘。
+
+- [ ] **Step 3b: 回读确认**
+
+读 `Mecha.asset`，确认 `<LockOnData>k__BackingField` 段存在、`TargetLayerMask` 非 0（`m_Bits: 256`）。
+
+Expected: 该段包含 `ViewportSize` / `MaximumDistance` / `TargetLayerMask` / `SwitchViewportAdvantage` / `FollowResumeDelay` / `LookMotionThreshold` / `FollowDeadZone` / `FollowSmoothTime` 八个字段。
+
+- [ ] **Step 4: 编译**
+
+Run: `dotnet build Assembly-CSharp.csproj --no-restore`
+
+Expected: `0 Error(s)`。
+
+---
+
+## Task 3: TargetingService 矩形查询
+
+**Files:**
+- Modify: `Assets/Scrips/Targeting/TargetingService.cs`
+
+**约定：** 保留现有圆形 `FindBestTarget`（遗留栈在用，本次不动）；新增方法全部按"矩形 + 视口中心距离"评分。候选缓冲沿用同一个 `overlapBuffer`。
+
+- [ ] **Step 1: 加候选收集与视口换算**
+
+```csharp
+    private int candidateCount;
+
+    // 收集以 origin 为球心、maximumDistance 为半径内的碰撞体，作为本轮候选。
+    private void CollectCandidates(Vector3 origin, float maximumDistance, LayerMask targetLayerMask)
+    {
+        candidateCount = Physics.OverlapSphereNonAlloc(
+            origin, maximumDistance, overlapBuffer, targetLayerMask, QueryTriggerInteraction.Ignore);
+    }
+
+    // 目标是否落在视口矩形内；矩形的视口尺寸由 viewportSize 给出，中心恒为屏幕中心。
+    private static bool TryGetViewportOffset(
+        Camera camera, Vector2 viewportSize, Targetable targetable, out Vector2 offset)
+    {
+        offset = Vector2.zero;
+
+        Vector3 viewportPoint = camera.WorldToViewportPoint(targetable.LockPoint.position);
+        if (viewportPoint.z <= 0f)
+        {
+            return false;
+        }
+
+        offset = new Vector2(viewportPoint.x - 0.5f, viewportPoint.y - 0.5f);
+        return Mathf.Abs(offset.x) <= viewportSize.x * 0.5f
+            && Mathf.Abs(offset.y) <= viewportSize.y * 0.5f;
+    }
+```
+
+- [ ] **Step 2: 加三个公开方法**
+
+```csharp
+    // 矩形内、距 origin 不超过 maximumDistance 的最佳候选；没有时返回 null。
+    public Targetable FindBestTargetInRect(
+        Vector3 origin,
+        Camera camera,
+        Vector2 viewportSize,
+        float maximumDistance,
+        LayerMask targetLayerMask)
+    {
+        if (camera == null)
+        {
+            return null;
+        }
+
+        CollectCandidates(origin, maximumDistance, targetLayerMask);
+        return PickBestInRect(camera, viewportSize, origin, null, float.MaxValue);
+    }
+
+    // 找出明显比当前目标更靠近画面中心的候选；优势不足或没有候选时返回 null。
+    public Targetable FindSwitchTarget(
+        Vector3 origin,
+        Camera camera,
+        Vector2 viewportSize,
+        float maximumDistance,
+        LayerMask targetLayerMask,
+        Targetable current,
+        float viewportAdvantage)
+    {
+        if (camera == null)
+        {
+            return null;
+        }
+
+        CollectCandidates(origin, maximumDistance, targetLayerMask);
+
+        // 当前目标已不在矩形内时，任何一个矩形内候选都算更优。
+        float limit = TryGetViewportOffset(camera, viewportSize, current, out Vector2 currentOffset)
+            ? currentOffset.magnitude - viewportAdvantage
+            : float.MaxValue;
+
+        return PickBestInRect(camera, viewportSize, origin, current, limit);
+    }
+
+    // 目标是否仍在可锁定矩形内（含相机后方判定）。
+    public bool IsInsideLockRect(Camera camera, Vector2 viewportSize, Targetable targetable)
+    {
+        return camera != null && TryGetViewportOffset(camera, viewportSize, targetable, out _);
+    }
+
+    // 只在视口中心距离不超过 limit 的候选里取胜者：先比视口距离，再比世界距离。
+    private Targetable PickBestInRect(
+        Camera camera,
+        Vector2 viewportSize,
+        Vector3 origin,
+        Targetable exclude,
+        float limit)
+    {
+        Targetable best = null;
+        float bestViewportDistance = limit;
+        float bestDistanceSqr = float.MaxValue;
+
+        for (int i = 0; i < candidateCount; i++)
+        {
+            Collider collider = overlapBuffer[i];
+            if (collider == null)
+            {
+                continue;
+            }
+
+            Targetable targetable = collider.GetComponentInParent<Targetable>();
+            if (targetable == null || targetable == exclude || !targetable.IsAvailable)
+            {
+                continue;
+            }
+
+            if (!TryGetViewportOffset(camera, viewportSize, targetable, out Vector2 offset))
+            {
+                continue;
+            }
+
+            float viewportDistance = offset.magnitude;
+            if (viewportDistance > bestViewportDistance)
+            {
+                continue;
+            }
+
+            float distanceSqr = (targetable.LockPoint.position - origin).sqrMagnitude;
+
+            if (viewportDistance < bestViewportDistance - Mathf.Epsilon
+                || (Mathf.Abs(viewportDistance - bestViewportDistance) <= Mathf.Epsilon
+                    && distanceSqr < bestDistanceSqr))
+            {
+                best = targetable;
+                bestViewportDistance = viewportDistance;
+                bestDistanceSqr = distanceSqr;
+            }
+        }
+
+        return best;
+    }
+```
+
+- [ ] **Step 3: 编译**
+
+Run: `dotnet build Assembly-CSharp.csproj --no-restore`
+
+Expected: `0 Error(s)`。
+
+---
+
+## Task 4: MechaCameraController
+
+**Files:**
+- Create: `Assets/Scrips/Characters/MechaPlayer/Utilities/Camera/MechaCameraController.cs`
+
+- [ ] **Step 1: 整文件写入**
+
+```csharp
+using System;
+using Cinemachine;
+using UnityEngine;
+
+// 锁定期间把自由相机的 POV 收敛到锁定目标；玩家一动鼠标就完全交还给输入。
+public class MechaCameraController
+{
+    private readonly CinemachinePOV pov;
+    private readonly Transform cameraTransform;
+    private readonly PlayerInputAction.MechaActions mechaActions;
+    private readonly MechaLockOnData data;
+
+    private float followVelocityYaw;
+    private float followVelocityPitch;
+    private float idleTime;
+
+    public bool IsPlayerDriving { get; private set; }
+
+    public MechaCameraController(MechaPlayer mecha, CinemachineVirtualCamera virtualCamera)
+    {
+        if (virtualCamera == null)
+        {
+            throw new InvalidOperationException(
+                nameof(MechaPlayer) + " 没有接线自由相机，锁定跟随无处落笔。");
+        }
+
+        pov = virtualCamera.GetCinemachineComponent<CinemachinePOV>();
+        if (pov == null)
+        {
+            throw new InvalidOperationException(
+                "自由相机 " + virtualCamera.name + " 的 Aim 阶段缺少 " + nameof(CinemachinePOV) + "，锁定跟随无法工作。");
+        }
+
+        cameraTransform = mecha.MainCameraTransform;
+        mechaActions = mecha.Input.MechaActions;
+        data = mecha.Data.LockOnData;
+    }
+
+    // 采样本帧视角输入，判定玩家是否在操控相机。
+    public void HandleInput()
+    {
+        if (mechaActions.Look.ReadValue<Vector2>().magnitude > data.LookMotionThreshold)
+        {
+            IsPlayerDriving = true;
+            idleTime = 0f;
+            return;
+        }
+
+        idleTime += Time.deltaTime;
+        if (idleTime >= data.FollowResumeDelay)
+        {
+            IsPlayerDriving = false;
+        }
+    }
+
+    // 锁定时把 POV 收敛到目标；没有目标或玩家在操控相机时一笔都不写。
+    public void Update(Targetable target)
+    {
+        if (target == null || IsPlayerDriving)
+        {
+            followVelocityYaw = 0f;
+            followVelocityPitch = 0f;
+            return;
+        }
+
+        // 跟随期间先清掉轴自身残留的输入与速度，否则阈值以下的微小抖动仍会被累加。
+        pov.m_HorizontalAxis.Reset();
+        pov.m_VerticalAxis.Reset();
+
+        Vector3 toTarget = target.LockPoint.position - cameraTransform.position;
+        if (toTarget.sqrMagnitude <= Mathf.Epsilon)
+        {
+            return;
+        }
+
+        Vector3 lookEuler = Quaternion.LookRotation(toTarget).eulerAngles;
+        float targetYaw = lookEuler.y;
+        float targetPitch = Mathf.DeltaAngle(0f, lookEuler.x);
+
+        float yaw = pov.m_HorizontalAxis.Value;
+        float pitch = pov.m_VerticalAxis.Value;
+
+        // 死区内不推进，避免目标静止时相机持续微抖。
+        if (Mathf.Abs(Mathf.DeltaAngle(yaw, targetYaw)) <= data.FollowDeadZone
+            && Mathf.Abs(targetPitch - pitch) <= data.FollowDeadZone)
+        {
+            followVelocityYaw = 0f;
+            followVelocityPitch = 0f;
+            return;
+        }
+
+        float smoothTime = data.FollowSmoothTime;
+        float dampedYaw = Mathf.SmoothDampAngle(yaw, targetYaw, ref followVelocityYaw, smoothTime, Mathf.Infinity, Time.deltaTime);
+        float dampedPitch = Mathf.SmoothDampAngle(pitch, targetPitch, ref followVelocityPitch, smoothTime, Mathf.Infinity, Time.deltaTime);
+
+        // 水平轴实配 0–360 且 wrap，负值与越界都会被 clamp 到边界。
+        pov.m_HorizontalAxis.Value = Mathf.Repeat(dampedYaw, 360f);
+        pov.m_VerticalAxis.Value = Mathf.Clamp(
+            dampedPitch, pov.m_VerticalAxis.m_MinValue, pov.m_VerticalAxis.m_MaxValue);
+    }
+}
+```
+
+- [ ] **Step 2: 编译**
+
+Run: `dotnet build Assembly-CSharp.csproj --no-restore`
+
+Expected: `0 Error(s)`。若报 `CinemachinePOV` 找不到，检查程序集引用是否已包含 Cinemachine（`Asset/` 下已有 `CameraZoom` 使用同名包，属正常）。
+
+---
+
+## Task 5: MechaLockOnController
+
+**Files:**
+- Create: `Assets/Scrips/Characters/MechaPlayer/Utilities/LockOn/MechaLockOnController.cs`
+
+- [ ] **Step 1: 整文件写入**
+
+```csharp
+using System;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// 锁定会话：中键切换、按屏幕中心矩形选目标与切换、目标失效或越界时解除。
+public class MechaLockOnController
+{
+    private readonly PlayerInputAction.MechaActions mechaActions;
+    private readonly Transform searchOrigin;
+    private readonly Camera camera;
+    private readonly MechaLockOnData data;
+    private readonly TargetingService targetingService = new TargetingService();
+
+    public Targetable CurrentTarget { get; private set; }
+
+    public bool IsLockedOn => CurrentTarget != null;
+
+    public MechaLockOnController(
+        PlayerInputAction.MechaActions mechaActions,
+        Transform searchOrigin,
+        Camera camera,
+        MechaLockOnData data)
+    {
+        if (camera == null)
+        {
+            throw new InvalidOperationException(nameof(MechaLockOnController) + " 没有场景相机，视口投影无处可用。");
+        }
+
+        if (data.ViewportSize.x <= 0f || data.ViewportSize.y <= 0f)
+        {
+            throw new InvalidOperationException(nameof(MechaLockOnData) + "." + nameof(MechaLockOnData.ViewportSize) + " 必须为正。");
+        }
+
+        if (data.TargetLayerMask.value == 0)
+        {
+            throw new InvalidOperationException(nameof(MechaLockOnData) + " 没有指定可锁定层，锁定永远找不到目标。");
+        }
+
+        this.mechaActions = mechaActions;
+        this.searchOrigin = searchOrigin;
+        this.camera = camera;
+        this.data = data;
+    }
+
+    // 与 MechaPlayer 生命周期配对：OnEnable 订阅、OnDisable 退订。
+    public void Enable()
+    {
+        mechaActions.LockOn.started += OnLockOnStarted;
+    }
+
+    public void Disable()
+    {
+        mechaActions.LockOn.started -= OnLockOnStarted;
+    }
+
+    // 每帧推进：玩家操控相机时先尝试切换，再判释放；否则只判失效与超距。
+    public void Update(bool isPlayerDriving)
+    {
+        if (!IsLockedOn)
+        {
+            return;
+        }
+
+        if (isPlayerDriving && TrySwitch())
+        {
+            return;
+        }
+
+        if (ShouldRelease(isPlayerDriving))
+        {
+            Release();
+        }
+    }
+
+    // 中键语义：未锁定则搜索并锁定，已锁定则解除。
+    public void ToggleLock()
+    {
+        if (IsLockedOn)
+        {
+            Release();
+            return;
+        }
+
+        Targetable target = targetingService.FindBestTargetInRect(
+            searchOrigin.position,
+            camera,
+            data.ViewportSize,
+            data.MaximumDistance,
+            data.TargetLayerMask);
+
+        if (target != null)
+        {
+            CurrentTarget = target;
+        }
+    }
+
+    private void OnLockOnStarted(InputAction.CallbackContext context)
+    {
+        ToggleLock();
+    }
+
+    // 相机本来就归玩家操控，切换只换目标，不碰相机。
+    private bool TrySwitch()
+    {
+        Targetable target = targetingService.FindSwitchTarget(
+            searchOrigin.position,
+            camera,
+            data.ViewportSize,
+            data.MaximumDistance,
+            data.TargetLayerMask,
+            CurrentTarget,
+            data.SwitchViewportAdvantage);
+
+        if (target == null)
+        {
+            return false;
+        }
+
+        CurrentTarget = target;
+        return true;
+    }
+
+    private bool ShouldRelease(bool isPlayerDriving)
+    {
+        if (!CurrentTarget.IsAvailable)
+        {
+            return true;
+        }
+
+        float maximumDistance = data.MaximumDistance;
+        if ((CurrentTarget.LockPoint.position - searchOrigin.position).sqrMagnitude
+            > maximumDistance * maximumDistance)
+        {
+            return true;
+        }
+
+        // 相机跟随期间目标被钉在中心，出框只可能是玩家自己把镜头转开。
+        return isPlayerDriving && !targetingService.IsInsideLockRect(camera, data.ViewportSize, CurrentTarget);
+    }
+
+    private void Release()
+    {
+        CurrentTarget = null;
+    }
+}
+```
+
+- [ ] **Step 2: 编译**
+
+Run: `dotnet build Assembly-CSharp.csproj --no-restore`
+
+Expected: `0 Error(s)`。
+
+---
+
+## Task 6: 组合根接线（MechaPlayer）
+
+**Files:**
+- Modify: `Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs`
+
+- [ ] **Step 1: 加相机字段与两个控制器属性**
+
+```csharp
+    [field: Header("Camera")]
+    [field: SerializeField] public CinemachineVirtualCamera VirtualCamera { get; private set; }
+```
+
+属性区加：
+
+```csharp
+    public MechaLockOnController LockOn { get; private set; }
+
+    public MechaCameraController CameraController { get; private set; }
+```
+
+文件头加 `using Cinemachine;`。
+
+- [ ] **Step 2: 在 Awake 构造（`ResolveDependencies` 之后）**
+
+```csharp
+        LockOn = new MechaLockOnController(Input.MechaActions, transform, Camera.main, Data.LockOnData);
+        CameraController = new MechaCameraController(this, VirtualCamera);
+```
+
+- [ ] **Step 3: 订阅与退订**
+
+```csharp
+    private void OnEnable()
+    {
+        LockOn.Enable();
+    }
+
+    private void OnDisable()
+    {
+        LockOn.Disable();
+    }
+```
+
+- [ ] **Step 4: Update 顺序**
+
+```csharp
+    private void Update()
+    {
+        MovementStateMachine.HandleInput();
+        MovementStateMachine.Update();
+
+        // 相机先判本帧输入，锁定再据此重选，最后相机落笔跟随。
+        CameraController.HandleInput();
+        LockOn.Update(CameraController.IsPlayerDriving);
+        CameraController.Update(LockOn.CurrentTarget);
+
+        FiringStateMachine.Update();
+    }
+```
+
+开火必须在锁定之后 tick：`MechaFiringAim` 要读本帧的锁定目标。
+
+- [ ] **Step 5: 场景里接线自由相机（MCP `execute_code`）**
+
+字段是 private set，Inspector 能改但脚本更可靠。场景里有两台 vcam，必须按名字取 `PlayerVirtualCinema`（`FindFirstObjectByType` 可能拿到禁用的 `PlayerLockOnVirtualCinema`）。
+
+Run（MCP）: `execute_code`：
+
+```csharp
+if (EditorSceneManager.GetActiveScene().name != "MechaSandbox")
+{
+    throw new InvalidOperationException("当前场景不是 MechaSandbox：" + EditorSceneManager.GetActiveScene().name);
+}
+
+var freeCameraObject = GameObject.Find("PlayerVirtualCinema");
+if (freeCameraObject == null)
+{
+    throw new InvalidOperationException("场景里找不到 PlayerVirtualCinema。");
+}
+
+var virtualCamera = freeCameraObject.GetComponent<CinemachineVirtualCamera>();
+var mecha = Object.FindFirstObjectByType<MechaPlayer>();
+if (mecha == null)
+{
+    throw new InvalidOperationException("场景里找不到 MechaPlayer。");
+}
+
+var serialized = new SerializedObject(mecha);
+serialized.FindProperty("<VirtualCamera>k__BackingField").objectReferenceValue = virtualCamera;
+serialized.ApplyModifiedProperties();
+
+EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
+```
+
+Expected: `MechaPlayer.VirtualCamera` 指向 `PlayerVirtualCinema`；回读场景该字段 `fileID` 等于 `PlayerVirtualCinema` 上 `CinemachineVirtualCamera` 组件（`1596445852` 是锁定相机，**不要**是它）。
+
+- [ ] **Step 6: 编译**
+
+Run: `dotnet build Assembly-CSharp.csproj --no-restore`
+
+Expected: `0 Error(s)`。
+
+---
+
+## Task 7: 准星（Canvas + MechaCrosshair）
+
+**Files:**
+- Create: `Assets/Scrips/UI/MechaCrosshair.cs`
+- Modify: `Assets/Scenes/MechaSandbox.unity`
+
+- [ ] **Step 1: 新建准星组件**
+
+```csharp
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+// 屏幕中心准星：锁定时整体变色。
+public class MechaCrosshair : MonoBehaviour
+{
+    [field: SerializeField] public MechaPlayer Player { get; private set; }
+
+    [field: SerializeField] public Image[] Parts { get; private set; }
+
+    [field: SerializeField] public Color IdleColor { get; private set; } = new Color(1f, 1f, 1f, 0.6f);
+
+    [field: SerializeField] public Color LockedColor { get; private set; } = new Color(1f, 0.8f, 0.2f, 1f);
+
+    private void Awake()
+    {
+        if (Player == null)
+        {
+            throw new InvalidOperationException(nameof(MechaCrosshair) + " 没有接线 " + nameof(MechaPlayer) + "，锁定状态无处可读。");
+        }
+
+        if (Parts == null || Parts.Length == 0)
+        {
+            throw new InvalidOperationException(nameof(MechaCrosshair) + " 没有可改色的准星图元。");
+        }
+
+        ApplyColor(IdleColor);
+    }
+
+    private void Update()
+    {
+        ApplyColor(Player.LockOn.IsLockedOn ? LockedColor : IdleColor);
+    }
+
+    private void ApplyColor(Color color)
+    {
+        for (int i = 0; i < Parts.Length; i++)
+        {
+            Parts[i].color = color;
+        }
+    }
+}
+```
+
+- [ ] **Step 2: 用 MCP `execute_code` 搭 HUD 并存场景**
+
+**前置：** 编辑器里当前打开的场景必须是 `MechaSandbox`（下面的守卫会拒绝其它场景），且 `MechaCrosshair.cs` 已编译通过（否则 `GetComponent<MechaCrosshair>()` 拿到 null）。
+
+Run（MCP）: `execute_code`，代码内容如下：
+
+```csharp
+if (EditorSceneManager.GetActiveScene().name != "MechaSandbox")
+{
+    throw new InvalidOperationException("当前场景不是 MechaSandbox，拒绝改动：" + EditorSceneManager.GetActiveScene().name);
+}
+
+var canvasObject = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+var canvas = canvasObject.GetComponent<Canvas>();
+canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+
+var scaler = canvasObject.GetComponent<CanvasScaler>();
+scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+scaler.referenceResolution = new Vector2(1920f, 1080f);
+
+var crosshairObject = new GameObject("Crosshair", typeof(RectTransform), typeof(MechaCrosshair));
+crosshairObject.transform.SetParent(canvasObject.transform, false);
+var crosshairRect = (RectTransform)crosshairObject.transform;
+crosshairRect.anchorMin = crosshairRect.anchorMax = new Vector2(0.5f, 0.5f);
+crosshairRect.sizeDelta = new Vector2(32f, 32f);
+
+// 四个刻度 + 中心点：2×8 / 8×2 / 2×2，留 4 像素间隙。
+Image[] parts = new Image[5];
+string[] names = { "Top", "Bottom", "Left", "Right", "Center" };
+Vector2[] sizes = { new Vector2(2f, 8f), new Vector2(2f, 8f), new Vector2(8f, 2f), new Vector2(8f, 2f), new Vector2(2f, 2f) };
+Vector2[] positions = { new Vector2(0f, 10f), new Vector2(0f, -10f), new Vector2(-10f, 0f), new Vector2(10f, 0f), Vector2.zero };
+
+for (int i = 0; i < parts.Length; i++)
+{
+    var part = new GameObject(names[i], typeof(RectTransform), typeof(Image));
+    part.transform.SetParent(crosshairObject.transform, false);
+    var rect = (RectTransform)part.transform;
+    rect.sizeDelta = sizes[i];
+    rect.anchoredPosition = positions[i];
+    parts[i] = part.GetComponent<Image>();
+    parts[i].raycastTarget = false;
+}
+
+// MechaCrosshair 的属性是 private set，只能走序列化路径写入。
+var crosshairSerialized = new SerializedObject(crosshairObject.GetComponent<MechaCrosshair>());
+crosshairSerialized.FindProperty("<Player>k__BackingField").objectReferenceValue =
+    Object.FindFirstObjectByType<MechaPlayer>();
+
+SerializedProperty partsProperty = crosshairSerialized.FindProperty("<Parts>k__BackingField");
+partsProperty.arraySize = parts.Length;
+for (int i = 0; i < parts.Length; i++)
+{
+    partsProperty.GetArrayElementAtIndex(i).objectReferenceValue = parts[i];
+}
+
+crosshairSerialized.ApplyModifiedProperties();
+
+EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
+```
+
+Expected: 场景里出现 `HUD / Crosshair`，五个白条在屏幕中心；`MechaPlayer.VirtualCamera` 指向 `PlayerVirtualCinema`。
+
+- [ ] **Step 3: 编译**
+
+Run: `dotnet build Assembly-CSharp.csproj --no-restore`
+
+Expected: `0 Error(s)`。
+
+---
+
+## Task 8: 瞄准接入锁定目标
+
+**Files:**
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/Firing/MechaFiringAim.cs`
+
+- [ ] **Step 1: 瞄准点改成"锁定则取目标、否则取相机前向"**
+
+```csharp
+        Transform cameraTransform = mecha.MainCameraTransform;
+        Targetable lockTarget = mecha.LockOn.CurrentTarget;
+        Vector3 aimPoint = lockTarget != null
+            ? lockTarget.LockPoint.position
+            : cameraTransform.position + cameraTransform.forward * mecha.Data.FiringData.AimDistance;
+```
+
+其余（`aimDirection` / 腰扭 / 左臂 IK）全部不动。
+
+- [ ] **Step 2: 编译**
+
+Run: `dotnet build Assembly-CSharp.csproj --no-restore`
+
+Expected: `0 Error(s)`。
+
+---
+
+## Task 9: EditMode 测试
+
+**Files:**
+- Create: `Assets/Tests/Editor/MechaLockOnTests.cs`
+
+**约定：** 测试建真实 `Camera` 与带 `SphereCollider` + `Targetable` 的物体，改完位置后调 `Physics.SyncTransforms()` 再查询；结束时销毁。
+
+- [ ] **Step 1: 写测试**
+
+```csharp
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+
+public class MechaLockOnTests
+{
+    // 与 MechaLockOnData.TargetLayerMask 的默认值一致：测试目标必须真在这个层上。
+    private const int TargetLayer = 8;
+
+    private Camera testCamera;
+    private Transform origin;
+    private TargetingService targetingService;
+    private MechaLockOnData data;
+    private readonly List<PlayerInputAction> activeInputs = new List<PlayerInputAction>();
+
+    [SetUp]
+    public void SetUp()
+    {
+        var cameraObject = new GameObject("TestCamera");
+        testCamera = cameraObject.AddComponent<Camera>();
+        cameraObject.transform.position = Vector3.zero;
+        cameraObject.transform.rotation = Quaternion.identity;
+
+        // 视口偏移依赖宽高比，固定 16:9 让断言与屏幕设置无关。
+        testCamera.aspect = 16f / 9f;
+
+        var originObject = new GameObject("Origin");
+        origin = originObject.transform;
+        origin.position = Vector3.zero;
+
+        targetingService = new TargetingService();
+        data = new MechaLockOnData();
+    }
+
+    [TearDown]
+    public void TearDown()
+    {
+        Object.DestroyImmediate(testCamera.gameObject);
+        Object.DestroyImmediate(origin.gameObject);
+
+        foreach (Targetable targetable in Object.FindObjectsByType<Targetable>(FindObjectsSortMode.None))
+        {
+            Object.DestroyImmediate(targetable.gameObject);
+        }
+
+        // 输入资产是 ScriptableObject，不销毁会跨用例残留。
+        foreach (PlayerInputAction input in activeInputs)
+        {
+            Object.DestroyImmediate(input);
+        }
+
+        activeInputs.Clear();
+    }
+
+    [Test]
+    public void PicksTheCandidateNearestToScreenCenter()
+    {
+        Targetable center = CreateTarget(new Vector3(0f, 0f, 10f));
+        CreateTarget(new Vector3(1f, 0f, 10f));
+
+        Targetable best = targetingService.FindBestTargetInRect(
+            origin.position, testCamera, data.ViewportSize, data.MaximumDistance, data.TargetLayerMask);
+
+        Assert.That(best, Is.SameAs(center));
+    }
+
+    [Test]
+    public void IgnoresCandidatesOutsideTheRect()
+    {
+        // 60° 垂直 FOV、16:9 下水平半宽约 10.3 m@10 m；9 m 对应视口偏移约 0.44，已在 0.3 半宽之外。
+        CreateTarget(new Vector3(9f, 0f, 10f));
+
+        Targetable best = targetingService.FindBestTargetInRect(
+            origin.position, testCamera, data.ViewportSize, data.MaximumDistance, data.TargetLayerMask);
+
+        Assert.That(best, Is.Null, "矩形外的目标不该被锁定。");
+    }
+
+    [Test]
+    public void SwitchNeedsViewportAdvantage()
+    {
+        // 2 m 横向 @10 m ⇒ 视口偏移约 0.097；0 m ⇒ 0。差值 0.097 刚好越过默认迟滞 0.08。
+        Targetable current = CreateTarget(new Vector3(2f, 0f, 10f));
+        Targetable closer = CreateTarget(new Vector3(0f, 0f, 10f));
+
+        Targetable notEnough = targetingService.FindSwitchTarget(
+            origin.position, testCamera, data.ViewportSize, data.MaximumDistance, data.TargetLayerMask,
+            current, 0.9f);
+        Assert.That(notEnough, Is.Null, "优势不足时不该切换。");
+
+        Targetable switched = targetingService.FindSwitchTarget(
+            origin.position, testCamera, data.ViewportSize, data.MaximumDistance, data.TargetLayerMask,
+            current, data.SwitchViewportAdvantage);
+        Assert.That(switched, Is.SameAs(closer));
+    }
+
+    [Test]
+    public void UnavailableTargetReleasesTheLock()
+    {
+        Targetable target = CreateTarget(new Vector3(0f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+        controller.ToggleLock();
+        Assert.That(controller.IsLockedOn, Is.True);
+
+        target.SetAvailable(false);
+        controller.Update(false);
+
+        Assert.That(controller.IsLockedOn, Is.False, "目标失效后必须解锁。");
+    }
+
+    [Test]
+    public void BeyondMaximumDistanceReleasesTheLock()
+    {
+        Targetable target = CreateTarget(new Vector3(0f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+        controller.ToggleLock();
+        Assert.That(controller.IsLockedOn, Is.True);
+
+        target.transform.position = new Vector3(0f, 0f, 100f);
+        Physics.SyncTransforms();
+        controller.Update(false);
+
+        Assert.That(controller.IsLockedOn, Is.False, "超过最大锁定距离必须解锁。");
+    }
+
+    [Test]
+    public void OutOfRectReleasesOnlyWhileThePlayerDrivesTheCamera()
+    {
+        // 60° 垂直 FOV、16:9 下水平半宽约 10.3 m@10 m，横向 5 m 对应视口偏移约 0.24，在 0.3 半宽内。
+        CreateTarget(new Vector3(5f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+        controller.ToggleLock();
+        Assert.That(controller.IsLockedOn, Is.True);
+
+        // 相机向左转 40°，目标被推到画面右外侧。
+        testCamera.transform.rotation = Quaternion.Euler(0f, -40f, 0f);
+        controller.Update(true);
+        Assert.That(controller.IsLockedOn, Is.False, "玩家把镜头转开导致出框时必须解锁。");
+
+        testCamera.transform.rotation = Quaternion.identity;
+        MechaLockOnController following = CreateController();
+        following.ToggleLock();
+        Assert.That(following.IsLockedOn, Is.True);
+
+        testCamera.transform.rotation = Quaternion.Euler(0f, -40f, 0f);
+        following.Update(false);
+        Assert.That(following.IsLockedOn, Is.True, "相机跟随期间出框不成立，不该解锁。");
+    }
+
+    private MechaLockOnController CreateController()
+    {
+        var playerInput = new PlayerInputAction();
+        activeInputs.Add(playerInput);
+        return new MechaLockOnController(playerInput.Mecha, origin, testCamera, data);
+    }
+
+    private Targetable CreateTarget(Vector3 position)
+    {
+        var targetObject = new GameObject("Target", typeof(SphereCollider), typeof(Targetable));
+        targetObject.layer = TargetLayer;
+        targetObject.transform.position = position;
+        targetObject.GetComponent<SphereCollider>().radius = 0.4f;
+        Physics.SyncTransforms();
+        return targetObject.GetComponent<Targetable>();
+    }
+}
+```
+
+- [ ] **Step 2: 跑测试**
+
+Run（MCP）: `run_tests(mode="EditMode", testFilter="MechaLockOnTests")`
+
+Expected: 6 个用例全绿。失败时先看两件事：`Physics.SyncTransforms()` 是否在移动后调用、测试目标是否在第 8 层（`TargetLayerMask` 默认只认该层）。
+
+- [ ] **Step 3: 跑护栏与全量**
+
+Run（MCP）: `run_tests(mode="EditMode")`
+
+Expected: `MechaArchitectureTests` 6/6 保持绿（新文件不含 `MoveRotation` / `linearVelocity =` / `AddForce` / `VelocityChange` / `TrySample` / `CurveSampler.IsActive`）；失败数不超过既有基线（`ForwardPlusToon` 1 + `Unity6Migration` 2）。
+
+---
+
+## Task 10: 场景补 2 个 Enemy
+
+**Files:**
+- Modify: `Assets/Scenes/MechaSandbox.unity`
+
+- [ ] **Step 1: 用 MCP `execute_code` 复制现有 Enemy 摆到左右两侧**
+
+**前置：** 编辑器里当前打开的场景必须是 `MechaSandbox`（`EditorSceneManager.GetActiveScene().path` 要等于它），否则会存错场景。
+
+Run（MCP）: `execute_code`，代码内容如下：
+
+```csharp
+if (EditorSceneManager.GetActiveScene().name != "MechaSandbox")
+{
+    throw new InvalidOperationException("当前场景不是 MechaSandbox，拒绝改动：" + EditorSceneManager.GetActiveScene().name);
+}
+
+GameObject enemy = GameObject.Find("Enemy");
+GameObject left = Object.Instantiate(enemy, enemy.transform.parent);
+left.name = "Enemy (Left)";
+left.transform.position = new Vector3(-3.13f, 0f, 1.5f);
+
+GameObject front = Object.Instantiate(enemy, enemy.transform.parent);
+front.name = "Enemy (Front)";
+front.transform.position = new Vector3(0f, 0f, 5f);
+
+EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
+```
+
+Expected: 三个 Enemy（原 `(3.13,0,0)`、左、前），各自的 `Targetable.lockPoint` 指向自己的子物体（`Instantiate` 会重映射内部引用）。
+
+- [ ] **Step 2: 确认没有多出脚本引用错误**
+
+Run（MCP）: `read_console(types=["error"])`
+
+Expected: 空。
+
+---
+
+## Task 11: Play 验收
+
+**判据：**
+
+| 项 | 期望 |
+|---|---|
+| 中键点向空的矩形 | 不锁定，准星保持白色 |
+| 中键点向矩形内敌人 | 锁定，准星变黄；相机在 0.25 s 内把目标收进中心 |
+| 鼠标移动 | 相机立刻由鼠标控制（无粘滞），锁定不解除 |
+| 鼠标右移经过右侧敌人 | 目标切换为右侧敌人，准星保持黄色 |
+| 鼠标静止 0.15 s | 相机重新吸附到当前目标 |
+| 把镜头转到目标出矩形 | 解锁，准星回白 |
+| 目标被禁用 / 移出 30 m | 解锁 |
+| 锁定期间按 W | 朝目标方向移动（相机相对的既有链路） |
+| 开火 | 上半身瞄准锁定目标（IK 朝目标，不朝相机前向） |
+| Console | 无 error |
+
+- [ ] **Step 1: 逐条走一遍上表**
+
+用 `execute_code` 读 `MechaPlayer.LockOn.CurrentTarget`、`CameraController.IsPlayerDriving`、`pov.m_HorizontalAxis.Value` 作为数值佐证；Unity 必须前台（失焦会停游戏时间，必要时 `Application.runInBackground = true`）。
+
+- [ ] **Step 2: 调参**
+
+手感不对只改 `Mecha.asset` 里的 `LockOnData`（跟随时间、死区、迟滞、恢复延迟），不改代码。
+
+---
+
+## Task 12: 文档
+
+**Files:**
+- Modify: `AGENTS.md`
+
+- [ ] **Step 1: 在 `### Mecha Character` 之后加锁定段**
+
+写清：`MechaLockOnController`（选目标 / 切换 / 释放，不碰相机）与 `MechaCameraController`（读视角输入、写 POV，不碰目标）的职责切分；交叉数据由 `MechaPlayer.Update` 按 `HandleInput → LockOn.Update → CameraController.Update` 顺序传递；"出框只在玩家操控相机时判"这条规则的意义；锁定只改相机、不改机体朝向，所以移动方向随相机改变。
+
+- [ ] **Step 2: 补输入例外**
+
+在 `### Input` 段把"事件型输入由消费者订阅"的例外列表补两条：`MechaCameraController` 直读 `MechaActions.Look`（相机输入由相机侧消费，与 `CameraZoom` 读 `CinemachineInputProvider` 同级）、`MechaLockOnController` 订阅 `MechaActions.LockOn.started`。
+
+---
+
+## Task 13: 提交（需用户单独授权）
+
+- [ ] **Step 1: 等用户明确说「提交」后再执行**
+
+```bash
+git add Assets/InputActions/Character/Player/PlayerInputAction.inputactions \
+        Assets/InputActions/Character/Player/PlayerInputAction.cs \
+        Assets/Scrips/Targeting/TargetingService.cs \
+        Assets/Scrips/UI/ Assets/Scrips/UI.meta \
+        Assets/Scrips/Characters/MechaPlayer/Data/LockOn/ \
+        Assets/Scrips/Characters/MechaPlayer/Data/ScriptableObject/MechaSO.cs \
+        Assets/Scrips/Characters/MechaPlayer/Utilities/LockOn/ \
+        Assets/Scrips/Characters/MechaPlayer/Utilities/Camera/ \
+        Assets/Scrips/Characters/MechaPlayer/Utilities/Firing/MechaFiringAim.cs \
+        Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs \
+        Assets/ScriptableObjects/Characters/Mecha/Mecha.asset \
+        Assets/Scenes/MechaSandbox.unity \
+        Assets/Tests/Editor/MechaLockOnTests.cs \
+        AGENTS.md docs/superpowers/plans/2026-10-28-mecha-lock-on.md
+git commit -F <仓库外临时文件>
+```
+
+`git add` 不要带 `.csproj`；中文 message 写仓库外临时文件再 `git commit -F`。
+
+---
+
+## 自检
+
+| 风险 | 判据 / 应对 |
+|---|---|
+| `Mecha.asset` 里 `TargetLayerMask` 被序列化成 0 | `MechaLockOnController` 构造时抛异常；Task 2 Step 3 用 SerializedObject 写入并回读 YAML |
+| 写 POV 被轴残留惯性顶掉 | 每次写值前 `AxisState.Reset()`（保留 Value）；Play 时看鼠标停下后相机是否立刻开始吸附 |
+| 水平轴 0–360 wrap 写负值 | 一律 `Mathf.Repeat(x, 360f)` 再写 |
+| 跟随与输入打架 | 玩家操控期间一行都不写 POV，只由 `CinemachineInputProvider` 驱动 |
+| 目标在画面边缘来回抖 | 死区 3° + 切换迟滞 0.08 视口单位；都在 `LockOnData` 里可调 |
+| 锁定后相机被地面/物体卡住 | 相机已有 `CinemachineCollider`（`CollideAgainst` 第 6 层）；跟随只改朝向不改距离，不引入新遮挡行为 |
+| 换模型后瞄准偏移 | `MechaFiringAim` 只换瞄准点来源，不改 IK 结构；锁定点来自 `Targetable.LockPoint` |
+| 护栏红 | 新脚本不要出现 `MoveRotation` / `linearVelocity =` / `AddForce` / `VelocityChange` / `TrySample` / `CurveSampler.IsActive` |
+| EditMode 物理查询不稳 | 每次移动目标后 `Physics.SyncTransforms()`；失败先怀疑这一点 |
+| 场景改动丢失 / 存错场景 | Task 7 / Task 10 的 `execute_code` 开头有场景名守卫、末尾必须 `MarkSceneDirty` + `SaveScene` |
+| 手改 Unity 资产绕过导入器 | `.inputactions` / `Mecha.asset` / `.unity` 一律走 MCP `execute_code` + `AssetDatabase` / `EditorSceneManager` / `InputActionSetupExtensions`，不直接写文件 |
+| 场景保存连带落盘用户未保存改动 | Task 7 / Task 10 执行前让用户先确认场景已保存；`SaveAssetIfDirty` 只用于单个 SO 资产 |
+| 锁定与开火顺序 | `FiringStateMachine.Update()` 必须排在 `LockOn.Update` 之后，否则瞄准读的是上一帧目标 |
+
+---
+
+## 遗留（不在本计划内）
+
+- `PlayerVirtualCinema` 的 `CinemachineInputProvider` 仍绑 Player map 的 `Look` / `Zoom`；将来若要让机娘场景整份停用 Player map，需要把 provider 改绑到 Mecha `Look`，并在编辑器里重连 `InputActionReference`（子资产 fileID 由 action id 哈希生成，不能手改 YAML）。
+- 锁定框 / 血条 / 命中反馈 UI。
+- 手柄锁定键与视角输入。
+- 光标锁定与暂停菜单。
+- 目标预测（高速目标提前量）。

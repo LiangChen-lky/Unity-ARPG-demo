@@ -103,7 +103,7 @@ public class MechaFiringAim
         Transform transform = animator.GetBoneTransform(bone);
         if (transform == null)
         {
-            throw new InvalidOperationException("模型没有映射 " + bone + "，瞄准无处施力。");
+            throw new InvalidOperationException("模型没有映射 " + bone + "，瞄准方向取不到。");
         }
 
         return transform;

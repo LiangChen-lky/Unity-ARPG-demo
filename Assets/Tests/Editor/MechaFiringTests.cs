@@ -79,6 +79,6 @@ public class MechaFiringTests
             }
         }
 
-        Assert.That(spineMapped, Is.True, "Avatar 没有映射 Spine，瞄准无处施力。");
+        Assert.That(spineMapped, Is.True, "Avatar 没有映射 Spine，瞄准方向取不到。");
     }
 }

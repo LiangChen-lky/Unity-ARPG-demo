@@ -57,7 +57,7 @@ public class MechaPlayer : MonoBehaviour
 
         if (Data == null)
         {
-            Debug.LogError(nameof(MechaPlayer) + " 没有指定 MechaSO，参数无处可读。", this);
+            Debug.LogError(nameof(MechaPlayer) + " 未指定 " + nameof(Data) + "，所有参数都读不到。", this);
         }
     }
 

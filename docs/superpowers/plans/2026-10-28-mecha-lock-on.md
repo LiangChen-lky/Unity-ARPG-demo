@@ -4,7 +4,7 @@
 
 **Goal:** 中键锁定屏幕中心矩形内离中心最近的敌人；鼠标静止时相机自动把目标收进画面中心，鼠标一动相机立刻交还玩家并可切换目标；目标失效、超距或（玩家操控相机时）离开矩形即解锁。
 
-**Architecture:** 新增两个普通 C# 运行时类，由 `MechaPlayer` 持有并 tick，与 `MechaFiringStateMachine` / `MechaThruster` 同属"组合根持有、无自有 MonoBehaviour"的形状：`MechaLockOnController` 只管选目标 / 切换 / 释放，`MechaCameraController` 只管读视角输入并写自由相机的 `CinemachinePOV`。两者的依赖是单向的，交叉数据由组合根在调用点传入（`Update(isPlayerDriving)` / `Update(target)`），互不持有对方。运动层零改动：锁定只改变相机，而机娘的移动方向本来就取相机前向，所以"锁定即朝目标推进"是既有链路的自然结果。
+**Architecture:** 新增一个 MonoBehaviour `MechaLockOnDriver`（与 `MechaPlayer` 同物体），每帧驱动两个普通 C# 类：`MechaLockOnController` 只管选目标 / 切换 / 释放，`MechaCameraController` 只管读视角输入并写自由相机的 `CinemachinePOV`。两个控制器互不持有对方，交叉数据由 driver 在调用点传入（`Update(isPlayerDriving)` / `Update(target)`）。driver 用 `[DefaultExecutionOrder(-100)]` 把整段钉在 `MechaPlayer.Update` 之前，因此开火读到的必是本帧目标；构造放 `Start`，因为要用 `MechaPlayer.Awake` 里才赋值的相机与输入。`MechaPlayer` 只多一个 `VirtualCamera` 字段与一个 `LockOnDriver` 属性，`Update` 一行不加。运动层零改动：锁定只改变相机，而机娘的移动方向本来就取相机前向，所以"锁定即朝目标推进"是既有链路的自然结果。
 
 **Tech Stack:** Unity 6000.5.3f1、C#、Cinemachine 2.10.7、Input System 1.19.0、uGUI 2.5.0、NUnit EditMode、MCP for Unity
 
@@ -37,7 +37,8 @@
 | 手柄 | 不绑（本期只鼠标中键） | 用户裁决（第 3 轮 Q3） |
 | 光标锁定 | 不做 | 项目全局无 `Cursor.lockState`，属全局体验改动，不在本系统范围 |
 | 数据落位 | `Data/LockOn/MechaLockOnData` 挂进 `MechaSO` | 同 `Data/Effects/` 形态；锁定不是状态机，不进 `Data/States/` |
-| 相机引用 | `MechaPlayer` 上的 `[SerializeField] CinemachineVirtualCamera` | 场景对象引用进不了共享 SO（`MechaGroundingData` 搬出 SO 的教训） |
+| 相机引用 | `MechaPlayer` 上的 `[SerializeField] CinemachineVirtualCamera`，driver 通过 `mecha.VirtualCamera` 取 | 场景对象引用进不了共享 SO（`MechaGroundingData` 搬出 SO 的教训）；配置入口仍只有一处 |
+| 每帧驱动方式 | 独立 MonoBehaviour `MechaLockOnDriver` + `[DefaultExecutionOrder(-100)]` | 用户裁决（第 5 轮改判）：`GetComponent<MechaPlayer>()` 能拿到相机与数据，但"引用依赖 ≠ 执行顺序"；用执行顺序属性把整段排在 `MechaPlayer.Update` 之前，`MechaPlayer.Update` 一行不加 |
 
 **不做的事：** 不改机体朝向、不做锁定框 / 血条 / 伤害数字、不判遮挡、不做出框缓冲、不做目标位置预测、不搬相机资产、不绑手柄、不做光标锁定、不动遗留 `Player` 的右键锁定。
 
@@ -52,14 +53,15 @@ Assets/Scrips/
 ├── Targeting/
 │   └── TargetingService.cs                          改（只加矩形方法，圆形方法保留给遗留栈）
 ├── Characters/MechaPlayer/
-│   ├── MechaPlayer.cs                               改（接线 + Update 顺序）
+│   ├── MechaPlayer.cs                               改（加 VirtualCamera 字段 + 两个只读属性 + AttachLockOn）
 │   ├── Data/
 │   │   ├── LockOn/                                  ← 新建
 │   │   │   └── MechaLockOnData.cs                   新
 │   │   └── ScriptableObject/MechaSO.cs              改（加 LockOnData）
 │   └── Utilities/
 │       ├── LockOn/                                  ← 新建
-│       │   └── MechaLockOnController.cs             新
+│       │   ├── MechaLockOnController.cs             新
+│       │   └── MechaLockOnDriver.cs                 新（挂在 MechaPlayer 同物体上）
 │       ├── Camera/                                  ← 新建
 │       │   └── MechaCameraController.cs             新
 │       └── Firing/MechaFiringAim.cs                 改（瞄准点取锁定目标）
@@ -426,7 +428,7 @@ Expected: `0 Error(s)`。
 **Files:**
 - Create: `Assets/Scrips/Characters/MechaPlayer/Utilities/Camera/MechaCameraController.cs`
 
-- [ ] **Step 1: 整文件写入**
+- [x] **Step 1: 整文件写入**
 
 ```csharp
 using System;
@@ -550,7 +552,7 @@ public class MechaCameraController
 }
 ```
 
-- [ ] **Step 2: 编译**
+- [x] **Step 2: 编译**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 
@@ -613,7 +615,7 @@ public class MechaLockOnController
         this.data = data;
     }
 
-    // 与 MechaPlayer 生命周期配对：OnEnable 订阅、OnDisable 退订。
+    // 与 MechaLockOnDriver 生命周期配对：Start 订阅、OnDisable 退订。
     public void Enable()
     {
         mechaActions.LockOn.started += OnLockOnStarted;
@@ -756,12 +758,14 @@ Expected: `0 Error(s)`。
 
 ---
 
-## Task 6: 组合根接线（MechaPlayer）
+## Task 6: 组合根接线（MechaPlayer + MechaLockOnDriver）
 
 **Files:**
 - Modify: `Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs`
+- Create: `Assets/Scrips/Characters/MechaPlayer/Utilities/LockOn/MechaLockOnDriver.cs`
+- Modify: `Assets/Scenes/MechaSandbox.unity`
 
-- [ ] **Step 1: 加相机字段与两个控制器属性**
+- [ ] **Step 1: `MechaPlayer` 加相机字段、两个只读属性与回填方法**
 
 ```csharp
     [field: Header("Camera")]
@@ -776,49 +780,20 @@ Expected: `0 Error(s)`。
     public MechaCameraController CameraController { get; private set; }
 ```
 
-文件头加 `using Cinemachine;`。
-
-- [ ] **Step 2: 在 Awake 构造（`ResolveDependencies` 之后）**
+方法区加（放在 `ResolveDependencies` 之后）：
 
 ```csharp
-        LockOn = new MechaLockOnController(Input.MechaActions, transform, Camera.main, Data.LockOnData);
-        CameraController = new MechaCameraController(this, VirtualCamera);
-```
-
-- [ ] **Step 3: 订阅与退订**
-
-```csharp
-    private void OnEnable()
+    // 由 MechaLockOnDriver 在 Start 回填：锁定控制器的构造依赖 Awake 之后才就绪的相机与输入。
+    public void AttachLockOn(MechaLockOnController lockOn, MechaCameraController cameraController)
     {
-        LockOn.Enable();
-    }
-
-    private void OnDisable()
-    {
-        LockOn.Disable();
+        LockOn = lockOn;
+        CameraController = cameraController;
     }
 ```
 
-- [ ] **Step 4: Update 顺序**
+文件头加 `using Cinemachine;`。`Update` 与 `Awake` **一行都不改**。
 
-```csharp
-    private void Update()
-    {
-        MovementStateMachine.HandleInput();
-        MovementStateMachine.Update();
-
-        // 先判玩家是否在动相机，锁定据此重选，最后由相机写 POV。
-        CameraController.HandleInput();
-        LockOn.Update(CameraController.IsPlayerDriving);
-        CameraController.Update(LockOn.CurrentTarget);
-
-        FiringStateMachine.Update();
-    }
-```
-
-开火必须在锁定之后 tick：`MechaFiringAim` 要读本帧的锁定目标。
-
-- [ ] **Step 5: 场景里接线自由相机（MCP `execute_code`）**
+- [ ] **Step 2: 场景里接线自由相机（MCP `execute_code`）**
 
 字段是 private set，Inspector 能改但脚本更可靠。场景里有两台 vcam，必须按名字取 `PlayerVirtualCinema`（`FindFirstObjectByType` 可能拿到禁用的 `PlayerLockOnVirtualCinema`）。
 
@@ -853,11 +828,117 @@ EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
 
 Expected: `MechaPlayer.VirtualCamera` 指向 `PlayerVirtualCinema`；回读场景该字段 `fileID` 等于 `PlayerVirtualCinema` 上 `CinemachineVirtualCamera` 组件（`1596445852` 是锁定相机，**不要**是它）。
 
-- [ ] **Step 6: 编译**
+- [ ] **Step 3: 新建 `MechaLockOnDriver`**
+
+```csharp
+using Cinemachine;
+using UnityEngine;
+
+// 锁定与相机跟随的每帧驱动：排在 MechaPlayer 之前，所以开火读到的必是本帧目标。
+[DefaultExecutionOrder(-100)]
+[RequireComponent(typeof(MechaPlayer))]
+public class MechaLockOnDriver : MonoBehaviour
+{
+    private MechaPlayer mecha;
+    private MechaLockOnController lockOn;
+    private MechaCameraController cameraController;
+
+    private void Awake()
+    {
+        // 只取引用：MechaPlayer.Awake 还没跑，Data / Input / 主相机都还没赋值。
+        mecha = GetComponent<MechaPlayer>();
+    }
+
+    private void Start()
+    {
+        // 相机与 MechaActions 由 MechaPlayer.Awake 赋值，构造只能等到 Start。
+        lockOn = new MechaLockOnController(
+            mecha.Input.MechaActions, mecha.transform, Camera.main, mecha.Data.LockOnData);
+        cameraController = new MechaCameraController(mecha, mecha.VirtualCamera);
+
+        mecha.AttachLockOn(lockOn, cameraController);
+        lockOn.Enable();
+    }
+
+    // 停用期间不接锁定键；Start 之前启用时控制器还没建，订阅留给 Start 补。
+    private void OnEnable()
+    {
+        if (lockOn != null)
+        {
+            lockOn.Enable();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (lockOn != null)
+        {
+            lockOn.Disable();
+        }
+    }
+
+    private void Update()
+    {
+        cameraController.HandleInput();
+        lockOn.Update(cameraController.IsPlayerDriving);
+        cameraController.Update(lockOn.CurrentTarget);
+    }
+}
+```
+
+**订阅为什么分三处**（`OnEnable` 空过 / `Start` 补一次 / 停用后由 `OnEnable` 再补）：
+
+- `OnEnable` 早于 `Start`，首次启用时控制器还没建，只能空过；
+- `Start` 建完控制器后自己订阅一次；
+- 之后任何一次「停用 → 再启用」由 `OnEnable` 补订阅。
+
+只在 `Start` 订阅、`OnDisable` 不退订也能跑，但有唯一一个边界：`InputAction.started` 的委托不看订阅方 `MonoBehaviour.enabled`，所以**单独禁用 driver 组件**时事件照旧进来，`ToggleLock` 改了 `CurrentTarget` 而 `Update` 已停 —— 目标变了相机不跟。本工程目前没有单独禁用组件的地方，但这 6 行换掉「没人会这么干」这个假设；同时 Unity 保证 `OnDisable` 一定先于 `OnDestroy` 触发，订阅也随之清干净。
+
+**为什么是 MonoBehaviour 而不是让 `MechaPlayer` 自己 tick**（第 5 轮用户改判后确定）：
+
+1. **`GetComponent` 拿得到引用，但拿不到顺序**。`VirtualCamera` / `Data` 是序列化字段，反序列化即就绪，早于任何 `Awake`；可这解决的是"引用从哪来"，对"我的 `Update` 相对 `MechaPlayer.Update` 谁先跑"一个字都没说。Unity 不保证同物体组件的回调顺序。
+2. **要的顺序正好是"更早"**。锁定整段必须排在 `MechaPlayer.Update` 之前（否则 `FiringStateMachine.Update()` 里的瞄准读到上一帧目标）。`[DefaultExecutionOrder(-100)]` 是唯一不需要改 `MechaPlayer.Update` 就能拿到这个顺序的办法，而且它同时管住 `Awake` / `OnEnable` / `Start` / `Update` 全部回调。
+3. **构造必须推迟到 `Start`**。`Data` / `Input.MechaActions` / `MainCameraTransform` 都在 `MechaPlayer.ResolveDependencies()`（`MechaPlayer.cs:88-97`）里赋值，而执行顺序 -100 让 driver 的 `Awake` 跑在 `MechaPlayer.Awake` **之前**，只能等 `Start`。同物件的既有先例是 `MechaEffectController.cs:24`（"同物体上两组件 Awake 顺序不保证，故首次接线放 Start"）。
+4. **`MechaPlayer` 反而更干净**：不新增 `OnEnable` / `OnDisable`（现在一个都没有），`Awake` / `Update` 一字不改。
+
+代价是 `MechaFiringAim` / `MechaCrosshair` 读不到"组合根直接拥有"的引用，因此保留 `MechaPlayer.LockOn` / `CameraController` 两个属性，由 `AttachLockOn` 回填。`MechaCameraController` 的构造已经自己校验 `VirtualCamera` 为空与缺 `CinemachinePOV` 两种情况并抛出可读信息，driver 不再重复判空。`Start` 一定在该物体首个 `Update` 之前跑完，所以这两个属性对消费者不会为 null。
+
+- [ ] **Step 4: 把 driver 挂到 `MechaPlayer` 所在物体（MCP `execute_code`）**
+
+Run（MCP）: `execute_code`：
+
+```csharp
+if (EditorSceneManager.GetActiveScene().name != "MechaSandbox")
+{
+    throw new InvalidOperationException("当前场景不是 MechaSandbox：" + EditorSceneManager.GetActiveScene().name);
+}
+
+var mecha = Object.FindFirstObjectByType<MechaPlayer>();
+if (mecha == null)
+{
+    throw new InvalidOperationException("场景里找不到 MechaPlayer。");
+}
+
+if (mecha.GetComponent<MechaLockOnDriver>() != null)
+{
+    throw new InvalidOperationException(mecha.name + " 上已经有 MechaLockOnDriver，不重复添加。");
+}
+
+mecha.gameObject.AddComponent<MechaLockOnDriver>();
+
+EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
+```
+
+Expected: `MechaPlayer` 物体上出现第五个组件 `MechaLockOnDriver`，`MechaPlayer.VirtualCamera` 仍指向 `PlayerVirtualCinema`。
+
+- [ ] **Step 5: 编译**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 
 Expected: `0 Error(s)`。
+
+新文件不进 `.csproj` 时 build 会报一堆 `CS0246` 假失败。**不要用 `refresh_unity(compile="request")`**：它会重写全部 `.csproj` 并让开着的 Rider 重载工程抢焦点（2026-10-28 教训）。用 MCP `execute_code` 跑 `UnityEditor.AssetDatabase.Refresh()` 即可——Unity 会生成 `.meta` 并把新文件加进 `.csproj`，全程不打扰 IDE。
 
 ---
 
@@ -1290,7 +1371,14 @@ Expected: 空。
 
 - [ ] **Step 1: 逐条走一遍上表**
 
-用 `execute_code` 读 `MechaPlayer.LockOn.CurrentTarget`、`CameraController.IsPlayerDriving`、`pov.m_HorizontalAxis.Value` 作为数值佐证；Unity 必须前台（失焦会停游戏时间，必要时 `Application.runInBackground = true`）。
+用 `execute_code` 读 `MechaPlayer.LockOn.CurrentTarget`、`MechaPlayer.CameraController.IsPlayerDriving`、`pov.m_HorizontalAxis.Value` 作为数值佐证；Unity 必须前台（失焦会停游戏时间，必要时 `Application.runInBackground = true`）。
+
+**先验四件事**（driver 形态特有的前置，任一条不满足就先修再走表）：
+
+1. `mecha.GetComponent<MechaLockOnDriver>() != null`；
+2. `mecha.LockOn != null && mecha.CameraController != null`（`Start` 已回填，为 null 说明 driver 停用或 `Start` 抛异常）；
+3. `mecha.VirtualCamera == GameObject.Find("PlayerVirtualCinema").GetComponent<CinemachineVirtualCamera>()`；
+4. driver 的 `Update` 确实排在 `MechaPlayer.Update` 之前——Play 后断点或临时打日志看帧内先后，不能只看代码。
 
 - [ ] **Step 2: 调参**
 
@@ -1305,7 +1393,7 @@ Expected: 空。
 
 - [ ] **Step 1: 在 `### Mecha Character` 之后加锁定段**
 
-写清：`MechaLockOnController`（选目标 / 切换 / 释放，不碰相机）与 `MechaCameraController`（读视角输入、写 POV，不碰目标）的职责切分；交叉数据由 `MechaPlayer.Update` 按 `HandleInput → LockOn.Update → CameraController.Update` 顺序传递；"出框只在玩家操控相机时判"这条规则的意义；锁定只改相机、不改机体朝向，所以移动方向随相机改变。
+写清：`MechaLockOnController`（选目标 / 切换 / 释放，不碰相机）与 `MechaCameraController`（读视角输入、写 POV，不碰目标）的职责切分；交叉数据由 `MechaLockOnDriver.Update` 按 `CameraController.HandleInput → LockOn.Update → CameraController.Update` 顺序传递（三行写死在一处）；**driver 用 `[DefaultExecutionOrder(-100)]` 排在 `MechaPlayer` 之前，所以开火读到的必是本帧目标**，构造推迟到 `Start` 是因为 `MechaPlayer.Awake` 才赋值 `Data` / `Input` / 主相机；`MechaPlayer` 只暴露 `VirtualCamera` 字段与 `AttachLockOn` 回填的两个属性，`Awake` / `Update` 一行不改；"出框只在玩家操控相机时判"这条规则的意义；锁定只改相机、不改机体朝向，所以移动方向随相机改变。
 
 - [ ] **Step 2: 补输入例外**
 
@@ -1335,7 +1423,7 @@ git add Assets/InputActions/Character/Player/PlayerInputAction.inputactions \
 git commit -F <仓库外临时文件>
 ```
 
-`git add` 不要带 `.csproj`；中文 message 写仓库外临时文件再 `git commit -F`。
+`git add` 不要带 `.csproj`；中文 message 写仓库外临时文件再 `git commit -F`。`Utilities/LockOn/` 整个目录一次加入，`MechaLockOnDriver.cs` 与它的 `.meta` 都在里面。
 
 ---
 
@@ -1355,7 +1443,9 @@ git commit -F <仓库外临时文件>
 | 场景改动丢失 / 存错场景 | Task 7 / Task 10 的 `execute_code` 开头有场景名守卫、末尾必须 `MarkSceneDirty` + `SaveScene` |
 | 手改 Unity 资产绕过导入器 | `.inputactions` / `Mecha.asset` / `.unity` 一律走 MCP `execute_code` + `AssetDatabase` / `EditorSceneManager` / `InputActionSetupExtensions`，不直接写文件 |
 | 场景保存连带落盘用户未保存改动 | Task 7 / Task 10 执行前让用户先确认场景已保存；`SaveAssetIfDirty` 只用于单个 SO 资产 |
-| 锁定与开火顺序 | `FiringStateMachine.Update()` 必须排在 `LockOn.Update` 之后，否则瞄准读的是上一帧目标 |
+| 锁定与开火顺序 | driver 靠 `[DefaultExecutionOrder(-100)]` 排在 `MechaPlayer.Update` 之前，开火因此读到本帧目标。**这个属性是唯一保障，去掉就退化成 1 帧陈旧**（不会报错、不会崩，只是瞄准晚一帧） |
+| `[DefaultExecutionOrder]` 全工程首例 | 本工程此前零使用。改完 Play 必须实测一次「中键按下同帧开火，上半身朝新目标」；若顺序没生效，先查 driver 的类上属性是否被漏写或写在内层类上 |
+| driver `Start` 抛异常导致两个属性为 null | `MechaFiringAim` / `MechaCrosshair` 会在首个 `Update` 里空引用。Task 11 Step 1 的四条前置先跑一遍 |
 | 松手重选把目标切走但玩家本意是保持 | 重选只在 `WasPlayerDriving` 下降沿那一帧发生且要求结果与当前不同；若 Play 觉得「停手就换人」太激进，把 `TryReselectOnRelease` 里加一条「候选必须明显更近（如 0.05）」即可 |
 | `WasPlayerDriving` 与相机控制器的 bool 不同步 | 两者都由 `MechaPlayer.Update` 同一帧传入；锁定控制器自己保存上一帧值，不读相机控制器状态 |
 
@@ -1368,3 +1458,4 @@ git commit -F <仓库外临时文件>
 - 手柄锁定键与视角输入。
 - 光标锁定与暂停菜单。
 - 目标预测（高速目标提前量）。
+- `MechaLockOnDriver` 与 `MechaPlayer` 的先后依赖 `[DefaultExecutionOrder]` 这一条属性。若将来本工程引入 `MonoManager.asset` 里的执行顺序面板，可改为面板配置，但**不要两处都配**（互相覆盖，排查困难）。

@@ -28,6 +28,7 @@
 | "鼠标在动"判定 | `MechaActions.Look`（`<Mouse>/delta`）每帧幅值 > 1 px | 用户裁决（第 2 轮 Q3） |
 | 恢复跟随 | 连续 0.15 s 无视角输入 | 同上 |
 | 切换时机与迟滞 | 在动期间每帧重选；新目标视口中心距离必须比当前近 0.08 视口单位 | 同上；防两个敌人之间抖 |
+| 松手瞬间再选一次 | `IsPlayerDriving` 下降沿那一帧做无迟滞重选（等价首次锁定） | 迟滞在「两目标与中心等距」时会永久卡住（转到对称点停下 ⇒ 不切 ⇒ 跟随拉回 ⇒ 永远切不过去）；松手是明确意图，此时应切到离准星最近的（AC6 观感）。实测 FOV60/16:9/10 m 下需多转 2.3~4.6° 才能越过迟滞，加这一步后不再需要「多转」 |
 | 写 POV 前先 `AxisState.Reset()` | 是 | `AxisState` 用 `m_CurrentSpeed` 递推，输入归零只是阻尼衰减，不清会被残余惯性再推一次 |
 | 水平轴写值归一 | `Mathf.Repeat(角度, 360f)` | 场景实配 0–360 + wrap，负值和 >360 会被 clamp 到边界 |
 | 视角输入源 | `MechaActions.Look`（Mecha map 新增），由 `MechaCameraController` 直读 | 用户裁决（第 4 轮）：机娘栈不依赖遗留 Player map；代价是新增一条输入例外 |
@@ -114,7 +115,7 @@ Run（MCP）: `execute_code`，代码内容如下（**已实测通过**）：
 ```csharp
 string path = "Assets/InputActions/Character/Player/PlayerInputAction.inputactions";
 var asset = AssetDatabase.LoadAssetAtPath<UnityEngine.InputSystem.InputActionAsset>(path);
-if (asset == null) throw new InvalidOperationException("asset not found: " + path);
+if (asset == null) throw new InvalidOperationException("没有找到输入配置：" + path);
 asset.Disable();
 var mecha = asset.FindActionMap("Mecha", true);
 UnityEngine.InputSystem.InputActionSetupExtensions.AddAction(
@@ -174,7 +175,7 @@ public class MechaLockOnData
     [field: SerializeField, Min(1f)]
     public float MaximumDistance { get; private set; } = 30f;
 
-    [field: Tooltip("可锁定对象所在层；留空会导致锁定永远找不到目标。")]
+    [field: Tooltip("可锁定对象所在层；留空则锁定不到任何目标。")]
     [field: SerializeField]
     public LayerMask TargetLayerMask { get; private set; } = 1 << 8;
 
@@ -264,11 +265,18 @@ Expected: `0 Error(s)`。
 
 **约定：** 保留现有圆形 `FindBestTarget`（遗留栈在用，本次不动）；新增方法全部按"矩形 + 视口中心距离"评分。候选缓冲沿用同一个 `overlapBuffer`。
 
-- [ ] **Step 1: 加候选收集与视口换算**
+- [x] **Step 1: 加候选收集与视口换算**
+
+先加字段（放在 `overlapBuffer` 之后）：
 
 ```csharp
+    // 本轮候选数量，由 CollectCandidates 写入、PickBestInRect 读取。
     private int candidateCount;
+```
 
+再加两个私有方法：
+
+```csharp
     // 收集以 origin 为球心、maximumDistance 为半径内的碰撞体，作为本轮候选。
     private void CollectCandidates(Vector3 origin, float maximumDistance, LayerMask targetLayerMask)
     {
@@ -276,13 +284,20 @@ Expected: `0 Error(s)`。
             origin, maximumDistance, overlapBuffer, targetLayerMask, QueryTriggerInteraction.Ignore);
     }
 
-    // 目标是否落在视口矩形内；矩形的视口尺寸由 viewportSize 给出，中心恒为屏幕中心。
+    // 目标是否落在视口矩形内；矩形以屏幕中心为中心，尺寸由 viewportSize 给出。
     private static bool TryGetViewportOffset(
         Camera camera, Vector2 viewportSize, Targetable targetable, out Vector2 offset)
     {
         offset = Vector2.zero;
 
+        if (camera == null || targetable == null)
+        {
+            return false;
+        }
+
         Vector3 viewportPoint = camera.WorldToViewportPoint(targetable.LockPoint.position);
+
+        // z <= 0 表示目标在相机平面之后，视口坐标会翻转，按出框处理。
         if (viewportPoint.z <= 0f)
         {
             return false;
@@ -294,7 +309,7 @@ Expected: `0 Error(s)`。
     }
 ```
 
-- [ ] **Step 2: 加三个公开方法**
+- [x] **Step 2: 加三个公开方法**
 
 ```csharp
     // 矩形内、距 origin 不超过 maximumDistance 的最佳候选；没有时返回 null。
@@ -342,7 +357,7 @@ Expected: `0 Error(s)`。
     // 目标是否仍在可锁定矩形内（含相机后方判定）。
     public bool IsInsideLockRect(Camera camera, Vector2 viewportSize, Targetable targetable)
     {
-        return camera != null && TryGetViewportOffset(camera, viewportSize, targetable, out _);
+        return TryGetViewportOffset(camera, viewportSize, targetable, out _);
     }
 
     // 只在视口中心距离不超过 limit 的候选里取胜者：先比视口距离，再比世界距离。
@@ -398,7 +413,7 @@ Expected: `0 Error(s)`。
     }
 ```
 
-- [ ] **Step 3: 编译**
+- [x] **Step 3: 编译**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 
@@ -437,7 +452,7 @@ public class MechaCameraController
         if (virtualCamera == null)
         {
             throw new InvalidOperationException(
-                nameof(MechaPlayer) + " 没有接线自由相机，锁定跟随无处落笔。");
+                nameof(MechaPlayer) + " 未接线自由相机，请在 Inspector 的 VirtualCamera 字段指定。");
         }
 
         pov = virtualCamera.GetCinemachineComponent<CinemachinePOV>();
@@ -469,7 +484,7 @@ public class MechaCameraController
         }
     }
 
-    // 锁定时把 POV 收敛到目标；没有目标或玩家在操控相机时一笔都不写。
+    // 锁定时把 POV 收敛到目标；没有目标或玩家在操控相机时不写任何值。
     public void Update(Targetable target)
     {
         if (target == null || IsPlayerDriving)
@@ -483,31 +498,49 @@ public class MechaCameraController
         pov.m_HorizontalAxis.Reset();
         pov.m_VerticalAxis.Reset();
 
-        Vector3 toTarget = target.LockPoint.position - cameraTransform.position;
-        if (toTarget.sqrMagnitude <= Mathf.Epsilon)
+        if (!TryGetLookAngles(target, out float targetYaw, out float targetPitch))
         {
             return;
         }
 
-        Vector3 lookEuler = Quaternion.LookRotation(toTarget).eulerAngles;
-        float targetYaw = lookEuler.y;
-        float targetPitch = Mathf.DeltaAngle(0f, lookEuler.x);
-
-        float yaw = pov.m_HorizontalAxis.Value;
-        float pitch = pov.m_VerticalAxis.Value;
-
         // 死区内不推进，避免目标静止时相机持续微抖。
-        if (Mathf.Abs(Mathf.DeltaAngle(yaw, targetYaw)) <= data.FollowDeadZone
-            && Mathf.Abs(targetPitch - pitch) <= data.FollowDeadZone)
+        if (Mathf.Abs(Mathf.DeltaAngle(pov.m_HorizontalAxis.Value, targetYaw)) <= data.FollowDeadZone
+            && Mathf.Abs(targetPitch - pov.m_VerticalAxis.Value) <= data.FollowDeadZone)
         {
             followVelocityYaw = 0f;
             followVelocityPitch = 0f;
             return;
         }
 
+        Follow(targetYaw, targetPitch);
+    }
+
+    // 目标相对相机的偏航与俯仰；目标与相机重合时无方向可解，返回 false。
+    private bool TryGetLookAngles(Targetable target, out float targetYaw, out float targetPitch)
+    {
+        targetYaw = 0f;
+        targetPitch = 0f;
+
+        Vector3 toTarget = target.LockPoint.position - cameraTransform.position;
+        if (toTarget.sqrMagnitude <= Mathf.Epsilon)
+        {
+            return false;
+        }
+
+        Vector3 lookEuler = Quaternion.LookRotation(toTarget).eulerAngles;
+        targetYaw = lookEuler.y;
+        targetPitch = Mathf.DeltaAngle(0f, lookEuler.x);
+        return true;
+    }
+
+    // 两根轴各自阻尼到目标角，再写回；水平轴 wrap，垂直轴 clamp 到实配范围。
+    private void Follow(float targetYaw, float targetPitch)
+    {
         float smoothTime = data.FollowSmoothTime;
-        float dampedYaw = Mathf.SmoothDampAngle(yaw, targetYaw, ref followVelocityYaw, smoothTime, Mathf.Infinity, Time.deltaTime);
-        float dampedPitch = Mathf.SmoothDampAngle(pitch, targetPitch, ref followVelocityPitch, smoothTime, Mathf.Infinity, Time.deltaTime);
+        float dampedYaw = Mathf.SmoothDampAngle(
+            pov.m_HorizontalAxis.Value, targetYaw, ref followVelocityYaw, smoothTime, Mathf.Infinity, Time.deltaTime);
+        float dampedPitch = Mathf.SmoothDampAngle(
+            pov.m_VerticalAxis.Value, targetPitch, ref followVelocityPitch, smoothTime, Mathf.Infinity, Time.deltaTime);
 
         // 水平轴实配 0–360 且 wrap，负值与越界都会被 clamp 到边界。
         pov.m_HorizontalAxis.Value = Mathf.Repeat(dampedYaw, 360f);
@@ -521,7 +554,7 @@ public class MechaCameraController
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 
-Expected: `0 Error(s)`。若报 `CinemachinePOV` 找不到，检查程序集引用是否已包含 Cinemachine（`Asset/` 下已有 `CameraZoom` 使用同名包，属正常）。
+Expected: `0 Error(s)`。若报 `CinemachinePOV` 找不到，检查程序集引用是否已包含 Cinemachine（`Assets/Scrips/Camera/CameraZoom.cs` 已使用同名包，属正常）。
 
 ---
 
@@ -550,6 +583,9 @@ public class MechaLockOnController
 
     public bool IsLockedOn => CurrentTarget != null;
 
+    // 上一帧玩家是否在操控相机，用来识别「松手」这个下降沿。
+    private bool WasPlayerDriving;
+
     public MechaLockOnController(
         PlayerInputAction.MechaActions mechaActions,
         Transform searchOrigin,
@@ -558,7 +594,7 @@ public class MechaLockOnController
     {
         if (camera == null)
         {
-            throw new InvalidOperationException(nameof(MechaLockOnController) + " 没有场景相机，视口投影无处可用。");
+            throw new InvalidOperationException(nameof(MechaLockOnController) + " 没有传入场景相机，无法判定可锁定矩形。");
         }
 
         if (data.ViewportSize.x <= 0f || data.ViewportSize.y <= 0f)
@@ -568,7 +604,7 @@ public class MechaLockOnController
 
         if (data.TargetLayerMask.value == 0)
         {
-            throw new InvalidOperationException(nameof(MechaLockOnData) + " 没有指定可锁定层，锁定永远找不到目标。");
+            throw new InvalidOperationException(nameof(MechaLockOnData) + " 未指定可锁定层（" + nameof(MechaLockOnData.TargetLayerMask) + "），锁定将找不到任何目标。");
         }
 
         this.mechaActions = mechaActions;
@@ -588,10 +624,19 @@ public class MechaLockOnController
         mechaActions.LockOn.started -= OnLockOnStarted;
     }
 
-    // 每帧推进：玩家操控相机时先尝试切换，再判释放；否则只判失效与超距。
+    // 每帧推进：松手那帧先重选，在动期间再逐帧切换，最后判释放。
     public void Update(bool isPlayerDriving)
     {
+        bool released = WasPlayerDriving && !isPlayerDriving;
+        WasPlayerDriving = isPlayerDriving;
+
         if (!IsLockedOn)
+        {
+            return;
+        }
+
+        // 迟滞会让「两目标与中心等距」停手时不切换，松手这帧改用无迟滞语义重新选优。
+        if (released && TryReselectOnRelease())
         {
             return;
         }
@@ -616,6 +661,17 @@ public class MechaLockOnController
             return;
         }
 
+        CurrentTarget = targetingService.FindBestTargetInRect(
+            searchOrigin.position,
+            camera,
+            data.ViewportSize,
+            data.MaximumDistance,
+            data.TargetLayerMask);
+    }
+
+    // 松手瞬间的重新选优：不带迟滞，选画面中心矩形内最近的候选。
+    private bool TryReselectOnRelease()
+    {
         Targetable target = targetingService.FindBestTargetInRect(
             searchOrigin.position,
             camera,
@@ -623,10 +679,13 @@ public class MechaLockOnController
             data.MaximumDistance,
             data.TargetLayerMask);
 
-        if (target != null)
+        if (target == null || target == CurrentTarget)
         {
-            CurrentTarget = target;
+            return false;
         }
+
+        CurrentTarget = target;
+        return true;
     }
 
     private void OnLockOnStarted(InputAction.CallbackContext context)
@@ -680,7 +739,16 @@ public class MechaLockOnController
 }
 ```
 
-- [ ] **Step 2: 编译**
+- [ ] **Step 2: 松手重选的语义说明（写进代码注释，不额外加代码）**
+
+`Update` 里识别 `WasPlayerDriving && !isPlayerDriving` 这个下降沿，调 `TryReselectOnRelease()`（走 `FindBestTargetInRect`，无迟滞）。它是**在动期间每帧 TrySwitch 之外的一次额外调用**，每帧最多 1 次且只在松手那一帧——不是「只保留松手时判」，两者回答不同问题：
+
+- 在动期间每帧 → **边走边切**（鼠标滑过谁就锁谁，相机跟随不会往旧目标拉扯）；
+- 松手那一帧 → **停手重新选优**（迟滞在两目标与中心等距时会卡死：转到对称点停下 ⇒ 不切 ⇒ 跟随拉回 ⇒ 永远切不过去）。
+
+实测迟滞要求「多转」2.3~4.6° 才能越过；有松手重选后不再需要这个技巧。
+
+- [ ] **Step 3: 编译**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 
@@ -739,7 +807,7 @@ Expected: `0 Error(s)`。
         MovementStateMachine.HandleInput();
         MovementStateMachine.Update();
 
-        // 相机先判本帧输入，锁定再据此重选，最后相机落笔跟随。
+        // 先判玩家是否在动相机，锁定据此重选，最后由相机写 POV。
         CameraController.HandleInput();
         LockOn.Update(CameraController.IsPlayerDriving);
         CameraController.Update(LockOn.CurrentTarget);
@@ -821,7 +889,7 @@ public class MechaCrosshair : MonoBehaviour
     {
         if (Player == null)
         {
-            throw new InvalidOperationException(nameof(MechaCrosshair) + " 没有接线 " + nameof(MechaPlayer) + "，锁定状态无处可读。");
+            throw new InvalidOperationException(nameof(MechaCrosshair) + " 未接线 " + nameof(MechaPlayer) + "，读不到锁定状态。");
         }
 
         if (Parts == null || Parts.Length == 0)
@@ -948,7 +1016,7 @@ Expected: `0 Error(s)`。
 **Files:**
 - Create: `Assets/Tests/Editor/MechaLockOnTests.cs`
 
-**约定：** 测试建真实 `Camera` 与带 `SphereCollider` + `Targetable` 的物体，改完位置后调 `Physics.SyncTransforms()` 再查询；结束时销毁。
+**约定：** 测试建真实 `Camera` 与带 `SphereCollider` + `Targetable` 的物体，改完位置后调 `Physics.SyncTransforms()` 再查询；**只销毁本用例创建的对象**（`FindObjectsByType` 会把场景里真实的敌人一起删掉），`PlayerInputAction` 不能用 `Dispose()`（内部走 `Object.Destroy`，EditMode 会报错），改为销毁 `input.asset`。
 
 - [ ] **Step 1: 写测试**
 
@@ -1050,6 +1118,31 @@ public class MechaLockOnTests
     }
 
     [Test]
+    public void ReleasingTheCameraReselectsWithoutHysteresis()
+    {
+        // 10 m 处横向 1 视口单位约 20.5 m：1.0 m ≈ 0.049、0.15 m ≈ 0.007。
+        Targetable left = CreateTarget(new Vector3(0f, 0f, 10f));
+        Targetable right = CreateTarget(new Vector3(1f, 0f, 10f));
+
+        MechaLockOnController controller = CreateController();
+        controller.ToggleLock();
+        Assert.That(controller.CurrentTarget, Is.SameAs(left), "首次锁定应选屏幕中心的目标。");
+
+        // 交换位置：当前目标落到 0.049，另一个目标补到 0.007 附近。
+        left.transform.position = new Vector3(1f, 0f, 10f);
+        right.transform.position = new Vector3(0.15f, 0f, 10f);
+        Physics.SyncTransforms();
+
+        // 在动期间：limit = 0.049 - 0.08 < 0，迟滞挡住切换。
+        controller.Update(true);
+        Assert.That(controller.CurrentTarget, Is.SameAs(left), "在动期间迟滞应挡住切换。");
+
+        // 松手那一帧：无迟滞重选，改锁到更靠中心的目标。
+        controller.Update(false);
+        Assert.That(controller.CurrentTarget, Is.SameAs(right), "松手那一帧应无迟滞地重选到中心目标。");
+    }
+
+    [Test]
     public void UnavailableTargetReleasesTheLock()
     {
         Targetable target = CreateTarget(new Vector3(0f, 0f, 10f));
@@ -1125,7 +1218,9 @@ public class MechaLockOnTests
 
 Run（MCP）: `run_tests(mode="EditMode", testFilter="MechaLockOnTests")`
 
-Expected: 6 个用例全绿。失败时先看两件事：`Physics.SyncTransforms()` 是否在移动后调用、测试目标是否在第 8 层（`TargetLayerMask` 默认只认该层）。
+Expected: **15 个用例全绿**（实测 15/15）。失败时先看两件事：`Physics.SyncTransforms()` 是否在移动后调用、测试目标是否在第 8 层（`TargetLayerMask` 默认只认该层）。
+
+> 用例分四组：矩形查询 6（中心最近 / 出框 / 超距 / 失效 / 世界距离决胜 / 视口打平）、切换 3（迟滞 / 排除自身 / 当前出框）、矩形判定 3（内 / 外 / 相机后方）、资产与输入 3（字段齐全 / 取值可用 / 两条绑定）。**全部零产线改动**：只读 public API 与资产，不碰任何运行时代码。
 
 - [ ] **Step 3: 跑护栏与全量**
 
@@ -1186,6 +1281,7 @@ Expected: 空。
 | 鼠标移动 | 相机立刻由鼠标控制（无粘滞），锁定不解除 |
 | 鼠标右移经过右侧敌人 | 目标切换为右侧敌人，准星保持黄色 |
 | 鼠标静止 0.15 s | 相机重新吸附到当前目标 |
+| **转到两敌人对称处停手** | **自动切到离准星更近的那个**（松手重选）；不应停在旧目标上 |
 | 把镜头转到目标出矩形 | 解锁，准星回白 |
 | 目标被禁用 / 移出 30 m | 解锁 |
 | 锁定期间按 W | 朝目标方向移动（相机相对的既有链路） |
@@ -1260,6 +1356,8 @@ git commit -F <仓库外临时文件>
 | 手改 Unity 资产绕过导入器 | `.inputactions` / `Mecha.asset` / `.unity` 一律走 MCP `execute_code` + `AssetDatabase` / `EditorSceneManager` / `InputActionSetupExtensions`，不直接写文件 |
 | 场景保存连带落盘用户未保存改动 | Task 7 / Task 10 执行前让用户先确认场景已保存；`SaveAssetIfDirty` 只用于单个 SO 资产 |
 | 锁定与开火顺序 | `FiringStateMachine.Update()` 必须排在 `LockOn.Update` 之后，否则瞄准读的是上一帧目标 |
+| 松手重选把目标切走但玩家本意是保持 | 重选只在 `WasPlayerDriving` 下降沿那一帧发生且要求结果与当前不同；若 Play 觉得「停手就换人」太激进，把 `TryReselectOnRelease` 里加一条「候选必须明显更近（如 0.05）」即可 |
+| `WasPlayerDriving` 与相机控制器的 bool 不同步 | 两者都由 `MechaPlayer.Update` 同一帧传入；锁定控制器自己保存上一帧值，不读相机控制器状态 |
 
 ---
 

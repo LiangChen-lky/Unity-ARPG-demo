@@ -35,7 +35,7 @@
 | `CinemachineInputProvider` | **暂不改绑**，继续读 Player `Look` | 同源同理，零行为差异；改绑要动场景引用（子资产 fileID 由 action id 哈希生成，不能手改 YAML），列为遗留清理项 |
 | 准星 | 场景 Canvas + 常驻显示、固定屏幕中心、锁定变色 | 用户裁决（Q5 选 i、第 3 轮 Q2）；锁定框 / 血条本期不做 |
 | 手柄 | 不绑（本期只鼠标中键） | 用户裁决（第 3 轮 Q3） |
-| 光标锁定 | 不做 | 项目全局无 `Cursor.lockState`，属全局体验改动，不在本系统范围 |
+| 光标锁定 | **不做**（但另有独立编辑器脚本 `Assets/Editor/PlayModeCursorLock.cs` 在 Play 时锁鼠标，不属本系统、不进构建） | 项目全局无 `Cursor.lockState`，属全局体验改动，不在本系统范围 |
 | 数据落位 | `Data/LockOn/MechaLockOnData` 挂进 `MechaSO` | 同 `Data/Effects/` 形态；锁定不是状态机，不进 `Data/States/` |
 | 相机引用 | `MechaPlayer` 上的 `[SerializeField] CinemachineVirtualCamera`，driver 通过 `mecha.VirtualCamera` 取 | 场景对象引用进不了共享 SO（`MechaGroundingData` 搬出 SO 的教训）；配置入口仍只有一处 |
 | 每帧驱动方式 | 独立 MonoBehaviour `MechaLockOnDriver` + `[DefaultExecutionOrder(-100)]`，挂在 `MechaPlayer` 同物体 | 用户裁决（第 5 轮改判）：`GetComponent<MechaPlayer>()` 能拿到相机与数据，但"引用依赖 ≠ 执行顺序"；用执行顺序属性把整段排在 `MechaPlayer.Update` 之前 |
@@ -767,7 +767,7 @@ Expected: `0 Error(s)`。
 - Create: `Assets/Scrips/Characters/MechaPlayer/Utilities/LockOn/MechaLockOnDriver.cs`
 - Modify: `Assets/Scenes/MechaSandbox.unity`
 
-- [ ] **Step 1: `MechaPlayer` 加相机字段与 driver 属性**
+- [x] **Step 1: `MechaPlayer` 加相机字段与 driver 属性**
 
 ```csharp
     [field: Header("Camera")]
@@ -796,7 +796,7 @@ Expected: `0 Error(s)`。
 
 **注意 Step 1 与 Step 4 之间有窗口**：本步加完判空后，场景还没挂 driver（Step 4 才挂），此时进 Play 会立刻抛。Step 1 到 Step 4 之间不要进 Play；`MechaPlayer` 变更是纯编译期改动，EditMode 测试不受影响（没有用例创建 `MechaPlayer`）。
 
-- [ ] **Step 2: 场景里接线自由相机（MCP `execute_code`）**
+- [x] **Step 2: 场景里接线自由相机（MCP `execute_code`）**
 
 字段是 private set，Inspector 能改但脚本更可靠。场景里有两台 vcam，必须按名字取 `PlayerVirtualCinema`（`FindFirstObjectByType` 可能拿到禁用的 `PlayerLockOnVirtualCinema`）。
 
@@ -831,7 +831,7 @@ EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
 
 Expected: `MechaPlayer.VirtualCamera` 指向 `PlayerVirtualCinema`；回读场景该字段 `fileID` 等于 `PlayerVirtualCinema` 上 `CinemachineVirtualCamera` 组件（`1596445852` 是锁定相机，**不要**是它）。
 
-- [ ] **Step 3: 新建 `MechaLockOnDriver`**
+- [x] **Step 3: 新建 `MechaLockOnDriver`**
 
 ```csharp
 using Cinemachine;
@@ -907,7 +907,7 @@ public class MechaLockOnDriver : MonoBehaviour
 
 消费者取用方式：`mecha.LockOnDriver.LockOnController.CurrentTarget` / `mecha.LockOnDriver.LockOnController.IsLockedOn`。**`MechaPlayer` 不再持有两个控制器属性**——它只持有 driver，控制器由 driver 暴露；这样「谁拥有这个子系统」与「谁在使用它」两条线不交叉，`MechaPlayer` 上也不会出现两个只在 Start 后有值的属性。`MechaCameraController` 的构造已经自己校验 `VirtualCamera` 为空与缺 `CinemachinePOV` 两种情况并抛出可读信息，driver 不再重复判空。`Start` 一定在该物体首个 `Update` 之前跑完，所以这两个属性对消费者不会为 null。
 
-- [ ] **Step 4: 把 driver 挂到 `MechaPlayer` 所在物体（MCP `execute_code`）**
+- [x] **Step 4: 把 driver 挂到 `MechaPlayer` 所在物体（MCP `execute_code`）**
 
 Run（MCP）: `execute_code`：
 
@@ -936,11 +936,19 @@ EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
 
 Expected: `MechaPlayer` 物体上出现第五个组件 `MechaLockOnDriver`，`MechaPlayer.VirtualCamera` 仍指向 `PlayerVirtualCinema`。
 
-- [ ] **Step 5: 编译**
+- [x] **Step 5: 编译**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 
 Expected: `0 Error(s)`。
+
+实测：`Assembly-CSharp` **0 error / 6 warning**、`Assembly-CSharp-Editor` **0 error / 10 warning**（均为既有 MSB3277）；`MechaLockOnDriver.cs` 自动进 `Assembly-CSharp.csproj:119`；Unity 控制台 `[]`。
+
+**接线回读**：场景 YAML 里 `MechaPlayer` 组件多出 `<VirtualCamera>k__BackingField: {fileID: 1957819534}`（该 fileID 属 `PlayerVirtualCinema`，非 `PlayerLockOnVirtualCinema`），`Player` 物体组件列表多出 `&727762881`，其 `m_EditorClassIdentifier: Assembly-CSharp::MechaLockOnDriver`、`m_Enabled: 1`。运行期回读 `driver=ok lockOnCtrl=ok camCtrl=ok`。
+
+**Play 冒烟**：进 Play 后 `Application.isPlaying=True`、三样（driver / lockOnCtrl / camCtrl）全部非空、`IsLockedOn=False`、`CurrentTarget=none`、`IsPlayerDriving=False`、控制台 `[]`；退出 Play 正常。`DefaultExecutionOrder(-100)` 反射读出 `order=-100` 确认生效。
+
+**回归**：`MechaArchitectureTests` + `MechaLockOnTests` + `CombatArchitectureTests` + `MechaFiringTests` 合并 **90/90 全绿**。
 
 新文件不进 `.csproj` 时 build 会报一堆 `CS0246` 假失败。**不要用 `refresh_unity(compile="request")`**：它会重写全部 `.csproj` 并让开着的 Rider 重载工程抢焦点（2026-10-28 教训）。用 MCP `execute_code` 跑 `UnityEditor.AssetDatabase.Refresh()` 即可——Unity 会生成 `.meta` 并把新文件加进 `.csproj`，全程不打扰 IDE。
 
@@ -1320,38 +1328,64 @@ Expected: `MechaArchitectureTests` 6/6 保持绿（新文件不含 `MoveRotation
 **Files:**
 - Modify: `Assets/Scenes/MechaSandbox.unity`
 
-- [ ] **Step 1: 用 MCP `execute_code` 复制现有 Enemy 摆到左右两侧**
+- [x] **Step 1: 用 MCP `execute_code` 复制现有 Enemy 摆到锁可命中的位置**
 
-**前置：** 编辑器里当前打开的场景必须是 `MechaSandbox`（`EditorSceneManager.GetActiveScene().path` 要等于它），否则会存错场景。
+**为什么位置必须实测**：`ViewportSize` 是 `(0.6, 0.5)`，即矩形半宽 **0.30** 视口、半高 **0.25**。原场景唯一的 `Enemy` 在 `(3.13, 0, 0)`，实测 `vp=(0.838, 0.471)` ⇒ 水平偏移 **0.338 > 0.30，在框外**。所以按下中键 `FindBestTargetInRect` 返回 `null`，相机当然不动——这不是代码问题，是场景里没有可锁目标。
+
+**实测通过的摆放**（相机固定在 `(0.71, 1.25, -3)`，宽高比 2.061 下量得）：
+
+| 位置 | 视口 | 框内 |
+|---|---|---|
+| `(3.13, 0, 0)` 原 Enemy | `(0.838, 0.471)` | ❌ 0.338 > 0.30 |
+| `(-3, 0, 8)` 左 | `(0.358, 0.492)` | ✅ |
+| `(3, 0, 8)` 右 | `(0.587, 0.492)` | ✅ |
+| `(0, 0, 5)` 正前 | `(0.462, 0.489)` | ✅ |
+| `(-4, 0, 10)` / `(4, 0, 10)` | `(0.348/0.606, 0.493)` | ✅ |
+
+**别用 `(-3.13, 0, 1.5)` 或 `(0, 0, 5)` 之外的近距离点**：距离越近、横向偏得越多，`(-3.13,0,1.5)` 实测 `vp=0.141`（偏移 0.359），同样在框外。
 
 Run（MCP）: `execute_code`，代码内容如下：
 
 ```csharp
-if (EditorSceneManager.GetActiveScene().name != "MechaSandbox")
+if (UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene().name != "MechaSandbox")
 {
-    throw new InvalidOperationException("当前场景不是 MechaSandbox，拒绝改动：" + EditorSceneManager.GetActiveScene().name);
+    throw new System.InvalidOperationException("当前场景不是 MechaSandbox，拒绝改动");
 }
 
-GameObject enemy = GameObject.Find("Enemy");
-GameObject left = Object.Instantiate(enemy, enemy.transform.parent);
+var enemy = UnityEngine.GameObject.Find("Enemy");
+if (enemy == null) throw new System.InvalidOperationException("场景里找不到 Enemy");
+
+if (UnityEngine.GameObject.Find("Enemy (Left)") != null)
+{
+    throw new System.InvalidOperationException("Enemy (Left) 已存在，不重复添加");
+}
+
+var left = UnityEngine.Object.Instantiate(enemy, enemy.transform.parent);
 left.name = "Enemy (Left)";
-left.transform.position = new Vector3(-3.13f, 0f, 1.5f);
+left.transform.position = new UnityEngine.Vector3(-3f, 0f, 8f);
 
-GameObject front = Object.Instantiate(enemy, enemy.transform.parent);
-front.name = "Enemy (Front)";
-front.transform.position = new Vector3(0f, 0f, 5f);
+var right = UnityEngine.Object.Instantiate(enemy, enemy.transform.parent);
+right.name = "Enemy (Right)";
+right.transform.position = new UnityEngine.Vector3(3f, 0f, 8f);
 
-EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
-EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
+UnityEngine.Physics.SyncTransforms();
+
+var scene = UnityEditor.SceneManagement.EditorSceneManager.GetActiveScene();
+UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(scene);
+UnityEditor.SceneManagement.EditorSceneManager.SaveScene(scene);
 ```
 
-Expected: 三个 Enemy（原 `(3.13,0,0)`、左、前），各自的 `Targetable.lockPoint` 指向自己的子物体（`Instantiate` 会重映射内部引用）。
+> `execute_code` 不预置 `UnityEditor.SceneManagement` / `Cinemachine` 命名空间，必须写全限定名；`Object` 在 CodeDom 下有歧义，要写 `UnityEngine.Object`。
 
-- [ ] **Step 2: 确认没有多出脚本引用错误**
+Expected: 场景里三个 `Targetable`：`Enemy (Left)@(-3,0,8)`、`Enemy (Right)@(3,0,8)`、`Enemy@(3.13,0,0)`；`FindBestTargetInRect` 返回 `Enemy (Right)`（`vp=(0.587,0.492)`，比左的 `0.358` 更靠中心）。各自的 `Targetable.lockPoint` 指向自己的子物体（`Instantiate` 重映射内部引用）。
+
+- [x] **Step 2: 确认没有多出脚本引用错误**
 
 Run（MCP）: `read_console(types=["error"])`
 
 Expected: 空。
+
+实测：`[]`。**端到端验收**：Play 后向 `Mouse` 设备 `QueueStateEvent` 注入 `buttons = 4`（中键）→ `IsLockedOn=True`、`CurrentTarget=Enemy (Right)`；注入 `buttons = 0`（松手）后再注入 `buttons = 4` → `IsLockedOn=False`（toggle 生效）。相机跟随实测：`h 0.000 → 11.793`、`v 0.000 → 0.514`，对准后 `angleToTarget=2.94°`（在 3° 死区内），之后稳定不再变化。
 
 ---
 

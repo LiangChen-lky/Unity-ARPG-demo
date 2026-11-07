@@ -2214,10 +2214,13 @@ MonoBehaviour:
       serializedVersion: 2
       m_Bits: 256
     <SwitchViewportAdvantage>k__BackingField: 0.05
+    <SwitchSnapRatio>k__BackingField: 0.45
+    <SwitchSnapDuration>k__BackingField: 0.08
     <FollowResumeDelay>k__BackingField: 0.06
-    <LookMotionThreshold>k__BackingField: 4
+    <LookMotionThreshold>k__BackingField: 2
     <FollowDeadZone>k__BackingField: 0.6
     <FollowSmoothTime>k__BackingField: 0.12
+    <LockedAxisAccelTime>k__BackingField: 0.2
   references:
     version: 2
     RefIds: []

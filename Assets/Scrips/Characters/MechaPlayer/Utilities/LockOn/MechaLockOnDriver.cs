@@ -37,11 +37,17 @@ public class MechaLockOnDriver : MonoBehaviour
         }
     }
 
+    // 停用时退订并还原锁定期间改过的轴参数。
     private void OnDisable()
     {
         if (LockOnController != null)
         {
             LockOnController.Disable();
+        }
+
+        if (CameraController != null)
+        {
+            CameraController.Disable();
         }
     }
 

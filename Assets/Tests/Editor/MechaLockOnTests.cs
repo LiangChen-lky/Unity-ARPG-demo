@@ -211,10 +211,13 @@ public class MechaLockOnTests
                 "<MaximumDistance>k__BackingField",
                 "<TargetLayerMask>k__BackingField",
                 "<SwitchViewportAdvantage>k__BackingField",
+                "<SwitchSnapRatio>k__BackingField",
+                "<SwitchSnapDuration>k__BackingField",
                 "<FollowResumeDelay>k__BackingField",
                 "<LookMotionThreshold>k__BackingField",
                 "<FollowDeadZone>k__BackingField",
                 "<FollowSmoothTime>k__BackingField",
+                "<LockedAxisAccelTime>k__BackingField",
             }),
             "资产里缺字段时该字段会退回代码默认值，改配参数会失效。");
     }
@@ -234,6 +237,9 @@ public class MechaLockOnTests
         Assert.That(lockOn.ViewportSize.x, Is.InRange(0.01f, 1f));
         Assert.That(lockOn.ViewportSize.y, Is.InRange(0.01f, 1f));
         Assert.That(lockOn.SwitchViewportAdvantage, Is.GreaterThanOrEqualTo(0f));
+        Assert.That(lockOn.SwitchSnapRatio, Is.InRange(0f, 1f));
+        Assert.That(lockOn.SwitchSnapDuration, Is.GreaterThanOrEqualTo(0f));
+        Assert.That(lockOn.LockedAxisAccelTime, Is.GreaterThan(0f));
     }
 
     [Test]

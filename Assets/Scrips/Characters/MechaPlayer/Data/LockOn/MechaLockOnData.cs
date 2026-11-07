@@ -18,21 +18,21 @@ public class MechaLockOnData
 
     [field: Tooltip("切换所需优势：新目标的视口中心距离要比当前近这么多（视口单位）。")]
     [field: SerializeField, Range(0f, 0.5f)]
-    public float SwitchViewportAdvantage { get; private set; } = 0.08f;
+    public float SwitchViewportAdvantage { get; private set; } = 0.05f;
 
-    [field: Tooltip("鼠标静止多久后恢复相机跟随（秒）。")]
+    [field: Tooltip("鼠标静止多久后恢复相机跟随（秒）：越小松手越跟手。")]
     [field: SerializeField, Min(0f)]
-    public float FollowResumeDelay { get; private set; } = 0.15f;
+    public float FollowResumeDelay { get; private set; } = 0.06f;
 
-    [field: Tooltip("判定视角输入的最小每帧位移（像素）。")]
+    [field: Tooltip("判定视角输入的最小每帧位移（像素）：越大越不容易被手抖打断跟随。")]
     [field: SerializeField, Min(0f)]
-    public float LookMotionThreshold { get; private set; } = 1f;
+    public float LookMotionThreshold { get; private set; } = 4f;
 
-    [field: Tooltip("相机跟随死区（度）：目标偏离画面中心小于该角度时不转。")]
+    [field: Tooltip("相机跟随死区（度）：目标与画面中心夹角小于该值就停止推进，保留一点余量避免持续微抖；过大会看着像没对准。")]
     [field: SerializeField, Range(0f, 30f)]
-    public float FollowDeadZone { get; private set; } = 3f;
+    public float FollowDeadZone { get; private set; } = 0.6f;
 
-    [field: Tooltip("相机跟随的收敛时间（秒）。")]
+    [field: Tooltip("相机跟随的收敛时间（秒）：越小吸附越快越硬，越大越软。")]
     [field: SerializeField, Min(0.01f)]
-    public float FollowSmoothTime { get; private set; } = 0.25f;
+    public float FollowSmoothTime { get; private set; } = 0.12f;
 }

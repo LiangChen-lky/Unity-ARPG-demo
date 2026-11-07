@@ -2213,11 +2213,11 @@ MonoBehaviour:
     <TargetLayerMask>k__BackingField:
       serializedVersion: 2
       m_Bits: 256
-    <SwitchViewportAdvantage>k__BackingField: 0.08
-    <FollowResumeDelay>k__BackingField: 0.15
-    <LookMotionThreshold>k__BackingField: 1
-    <FollowDeadZone>k__BackingField: 3
-    <FollowSmoothTime>k__BackingField: 0.25
+    <SwitchViewportAdvantage>k__BackingField: 0.05
+    <FollowResumeDelay>k__BackingField: 0.06
+    <LookMotionThreshold>k__BackingField: 4
+    <FollowDeadZone>k__BackingField: 0.6
+    <FollowSmoothTime>k__BackingField: 0.12
   references:
     version: 2
     RefIds: []

@@ -1,4 +1,6 @@
+using System;
 using Animancer;
+using Cinemachine;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
@@ -13,6 +15,9 @@ public class MechaPlayer : MonoBehaviour
     [field: Header("Collision")]
     [field: SerializeField] public MechaGroundingData GroundingData { get; private set; } = new MechaGroundingData();
 
+    [field: Header("Camera")]
+    [field: SerializeField] public CinemachineVirtualCamera VirtualCamera { get; private set; }
+
     public Rigidbody Rigidbody { get; private set; }
     public PlayerInput Input { get; private set; }
     public Transform MainCameraTransform { get; private set; }
@@ -26,6 +31,8 @@ public class MechaPlayer : MonoBehaviour
     public MechaThruster Thruster { get; private set; }
 
     public MechaCurveSampler CurveSampler { get; private set; }
+
+    public MechaLockOnDriver LockOnDriver { get; private set; }
 
     private void Awake()
     {
@@ -94,5 +101,12 @@ public class MechaPlayer : MonoBehaviour
         Input.EnsureInitialized();
 
         MainCameraTransform = Camera.main.transform;
+
+        LockOnDriver = GetComponent<MechaLockOnDriver>();
+        if (LockOnDriver == null)
+        {
+            throw new InvalidOperationException(
+                nameof(MechaPlayer) + " 所在物体缺少 " + nameof(MechaLockOnDriver) + "，锁定与相机跟随都不会运行。");
+        }
     }
 }

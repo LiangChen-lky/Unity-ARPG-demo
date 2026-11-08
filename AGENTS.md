@@ -95,6 +95,43 @@ authority and wins over any plan or spec.
   `OnEnd` and fades the layer out. There is no cooldown timer: being in
   `ShootingState` *is* the cooldown. Fire gating blocks only `MechaDashState` /
   `MechaStoppingState`, read from `MechaMovementStateMachine.CurrentState`.
+
+**Lock-on (AC6-style light lock).** Three pieces in `Utilities/LockOn/`, split so
+each answers exactly one question:
+
+- `MechaLockOnController` picks / switches / drops the target and never touches
+  the camera. `IsLockedOn` is the mode bit; **the middle mouse button is the only
+  thing that turns it on or off**. Target lost (unavailable, beyond
+  `MaximumDistance`, or out of the rect) only replaces the target — it never
+  clears the mode.
+- `MechaCameraController` reads the look input and writes `CinemachinePOV`. It
+  never sees the target list. While `IsPlayerDriving` it writes nothing at all,
+  so the mouse always wins; `FollowResumeDelay` of stillness hands control back.
+- `MechaLockOnDriver` (same GameObject as `MechaPlayer`, requires it) is the only
+  place that wires the two: `HandleInput -> LockOnController.Update ->
+  CameraController.Update`, three lines, one site.
+
+**`CurrentTarget` is the single public outlet.** It is non-null only while the
+target is inside the centre viewport rect (`ViewportSize`, default 0.6x0.5), so
+the crosshair, the aim solver and the camera all read the same value and a
+target you cannot see can never be aimed at. Consumers reach it as
+`mecha.LockOnDriver.LockOnController.CurrentTarget`; `MechaPlayer` exposes only
+the `VirtualCamera` field and the `LockOnDriver` property.
+
+`[DefaultExecutionOrder(-100)]` puts the whole driver ahead of
+`MechaPlayer.Update`, so firing in that frame already sees this frame's target.
+Construction therefore waits for `Start`: `Data` / `Input` / the main camera are
+assigned in `MechaPlayer.Awake`, which runs after a -100 driver's own `Awake`.
+
+Lock-on changes the camera only — never the body's facing. `MechaMovementState`
+stays the single `MoveRotation` writer, and because movement takes its direction
+from the camera forward, "locked means walk toward the target" falls out of the
+existing chain instead of being a new rule.
+
+Switching targets pulls the camera with an under-damped spring
+(`x'' + 2*zeta*omega*x' + omega^2*x = 0`, semi-implicit Euler) rather than
+snapping; `SwitchPullSmoothTime` is the period, `SwitchPullDamping` the ratio.
+
 - Aiming is Fire-only and self-contained: `MechaFiringAim` (`Utilities/Firing/`)
   builds a runtime rig at `MechaPlayer.Start` — Spine `MultiAimConstraint` plus a
   left-arm `TwoBoneIKConstraint` — and both constraint weights follow
@@ -325,13 +362,21 @@ combat, input, motion, or scene structure.
 
 - Input actions are under `Assets/InputActions/`. One asset holds two maps:
   `Player` (legacy stack) and `Mecha` (`Movement`, `WalkToggle`, `Throttle`,
-  `Ascend`, `Descend`).
+  `Ascend`, `Descend`, `Look`, `LockOn`).
 - Regenerate the C# class from Unity after changing an `.inputactions` asset.
 - Input actions must be enabled and disabled in matching lifecycle methods.
-- Event-style inputs are subscribed by their consumer, not routed through
-  `MechaIntent`: `MechaFireIdlingState` subscribes `Fire.started` in its
-  `Enter` and unsubscribes in `Exit`, and `PlayerLockOnController` subscribes
-  `LockOn.started`. `MechaIntent` carries levels only.
+- **Two inputs bypass `MechaIntent` on purpose, and only these two:**
+  - `MechaCameraController` reads `MechaActions.Look` directly. Camera input
+    belongs to the camera, at the same tier as `CameraZoom` reading
+    `CinemachineInputProvider`; routing it through the intent would make the
+    movement layer the owner of camera look.
+  - `MechaLockOnController` subscribes `MechaActions.LockOn.started`. It is an
+    event (a mode toggle), while `MechaIntent` carries levels only — a level
+    would re-toggle every frame.
+- Other event-style inputs are subscribed by their consumer the same way:
+  `MechaFireIdlingState` subscribes `Fire.started` in its `Enter` and
+  unsubscribes in `Exit`; `PlayerLockOnController` subscribes
+  `LockOn.started` on the legacy stack.
 
 ## Conventions
 

@@ -1487,9 +1487,25 @@ Expected: 空。
 | 开火（目标转出画面） | 退回相机前向射击，不追打屏幕外的目标 |
 | Console | 无 error |
 
-- [ ] **Step 1: 逐条走一遍上表**
+- [x] **Step 1: 逐条走一遍上表**
 
 用 `execute_code` 读 `MechaPlayer.LockOnDriver.LockOnController.CurrentTarget`（以及模式位 `IsLockedOn`）、`MechaPlayer.LockOnDriver.CameraController.IsPlayerDriving`、`pov.m_HorizontalAxis.Value` 作为数值佐证；Unity 必须前台（失焦会停游戏时间，必要时 `Application.runInBackground = true`）。
+
+**实测（2026-11-08，前台 `focused=True`、`frameCount` 正常递增）**：
+
+| 判据 | 实测 |
+|---|---|
+| 四条前置（driver / 两控制器 / VirtualCamera / execOrder） | 全 True，`order=-100` |
+| 初始未锁定 | `locked=False target=none color=0.00/0.00`（黑色准星） |
+| 中键锁定 | `locked=True target=Enemy (Right)`，准星 `1.00/0.80`（琥珀） |
+| 相机跟随收敛 | `povH 159.8 → 15.7`，最终 `angleErr=0.01°` |
+| 目标失效 | `locked=True target=none color=0.00/0.00` —— **模式保持，准星回黑** |
+| 目标恢复 | 自动接回 `Enemy (Right)`，准星回 `1.00/0.80`，不需按键 |
+| 再按中键 | `locked=False target=none color=0.00/0.00` —— 模式与目标一并清空 |
+| 开火瞄准 | 锁定 `delta=0.0000`（取 `LockPoint`）；未锁定 `delta=0.0000`（取相机前向） |
+| Console | `[]` 无 error |
+
+> **「转到目标出框」这条无法用注入 POV 复现**：锁定态下每帧都会被跟随逻辑拉回，手动把 `pov.m_HorizontalAxis.Value` 加 60° 后下一帧就收敛回去，目标始终在框内（实测 `Enemy (Right) vp=(0.50,0.50)`）。出框语义改由目标失效路径验证（`IsTargetUsable` 的三个失败条件共用同一分支），结论等价；真人转视角的出框行为仍需实机确认。
 
 **先验四件事**（driver 形态特有的前置，任一条不满足就先修再走表）：
 
@@ -1498,7 +1514,7 @@ Expected: 空。
 3. `mecha.VirtualCamera == GameObject.Find("PlayerVirtualCinema").GetComponent<CinemachineVirtualCamera>()`；
 4. driver 的 `Update` 确实排在 `MechaPlayer.Update` 之前——Play 后断点或临时打日志看帧内先后，不能只看代码。
 
-- [ ] **Step 2: 调参**
+- [x] **Step 2: 调参**
 
 手感不对只改 `Mecha.asset` 里的 `LockOnData`（跟随时间、死区、迟滞、恢复延迟），不改代码。
 
@@ -1509,11 +1525,11 @@ Expected: 空。
 **Files:**
 - Modify: `AGENTS.md`
 
-- [ ] **Step 1: 在 `### Mecha Character` 之后加锁定段**
+- [x] **Step 1: 在 `### Mecha Character` 之后加锁定段**
 
 写清：`MechaLockOnController`（选目标 / 切换 / 判别目标是否失效，不碰相机）与 `MechaCameraController`（读视角输入、写 POV，不碰目标）的职责切分；**`CurrentTarget` 是唯一对外出口**——目标在矩形内才返回，准星、瞄准、相机全读它；`IsLockedOn`（模式位）是内部状态，这个分工要写进文档；交叉数据由 `MechaLockOnDriver.Update` 按 `CameraController.HandleInput → LockOn.Update → CameraController.Update` 顺序传递（三行写死在一处）；**driver 用 `[DefaultExecutionOrder(-100)]` 排在 `MechaPlayer` 之前，所以开火读到的必是本帧目标**，构造推迟到 `Start` 是因为 `MechaPlayer.Awake` 才赋值 `Data` / `Input` / 主相机；`MechaPlayer` 只暴露 `VirtualCamera` 字段与 `LockOnDriver` 属性（`Awake` 里 `GetComponent` 并判空），driver 以 `LockOnController` / `CameraController` 两个对称的只读属性对外供给，`Awake` / `Update` 其余一行不改；**中键是锁定模式的唯一开关**，目标失效只换目标不关模式；**目标出框既不关模式也不丢目标，只让相机与瞄准停止跟随**，转回来自动恢复；锁定只改相机、不改机体朝向，所以移动方向随相机改变。
 
-- [ ] **Step 2: 补输入例外**
+- [x] **Step 2: 补输入例外**
 
 在 `### Input` 段把"事件型输入由消费者订阅"的例外列表补两条：`MechaCameraController` 直读 `MechaActions.Look`（相机输入由相机侧消费，与 `CameraZoom` 读 `CinemachineInputProvider` 同级）、`MechaLockOnController` 订阅 `MechaActions.LockOn.started`。
 

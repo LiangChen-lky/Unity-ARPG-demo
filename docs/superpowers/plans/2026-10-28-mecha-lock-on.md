@@ -980,7 +980,7 @@ Expected: `0 Error(s)`。
 - Create: `Assets/Scrips/UI/MechaCrosshair.cs`
 - Modify: `Assets/Scenes/MechaSandbox.unity`
 
-- [ ] **Step 1: 新建准星组件**
+- [x] **Step 1: 新建准星组件**
 
 ```csharp
 using System;
@@ -1029,7 +1029,7 @@ public class MechaCrosshair : MonoBehaviour
 }
 ```
 
-- [ ] **Step 2: 用 MCP `execute_code` 搭 HUD 并存场景**
+- [x] **Step 2: 用 MCP `execute_code` 搭 HUD 并存场景**
 
 **前置：** 编辑器里当前打开的场景必须是 `MechaSandbox`（下面的守卫会拒绝其它场景），且 `MechaCrosshair.cs` 已编译通过（否则 `GetComponent<MechaCrosshair>()` 拿到 null）。
 
@@ -1092,11 +1092,30 @@ EditorSceneManager.SaveScene(SceneManager.GetActiveScene());
 
 Expected: 场景里出现 `HUD / Crosshair`，五个白条在屏幕中心；`MechaPlayer.VirtualCamera` 指向 `PlayerVirtualCinema`。
 
-- [ ] **Step 3: 编译**
+- [x] **Step 3: 编译**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 
 Expected: `0 Error(s)`。
+
+实测：`Assembly-CSharp` **0 error / 6 warning**（均为既有 MSB3277）；`refresh_unity` 未调用（按 Task 6 的教训用 `execute_code` 跑 `AssetDatabase.Refresh()`），`MechaCrosshair.cs` 自动进 `Assembly-CSharp.csproj:201`、`Assets/Scrips/UI.meta` 由 Unity 生成。
+
+**两处实测坑：**
+
+1. `execute_code` 预置了 `System` 与 `UnityEngine`，`Object.FindFirstObjectByType<MechaPlayer>()` 会报 `'Object' is an ambiguous reference`（`System.Object` vs `UnityEngine.Object`），必须写全限定名 `UnityEngine.Object.FindFirstObjectByType`。
+2. 场景保存会把**当时的内存副本**整体落盘：本轮 `PlayerVirtualCinema` 的 `m_LocalPosition.x` 从 `0.71409106` 漂到 `0.7129604`（相机跟随目标的运行时浮点回写），使场景 diff 从「纯新增 541 行」变成「新增 + 1 行删除」。处理办法是先用 `edit` 把 YAML 数值改回、再 `EditorSceneManager.OpenScene` 重载场景（重载后内存副本即磁盘版本，后续保存不再回写漂移），最终 `git diff` 为 **0 删除行**。
+
+**运行期冒烟**（Play 模式，反射调 `MechaCrosshair.Update`）：
+
+| 步骤 | `IsLockedOn` | `CurrentTarget` | `Parts[0].color` |
+|---|---|---|---|
+| 初始 | False | none | 1 / 1（Idle 白） |
+| 中键开锁定 | True | `Enemy (Right)` | 1 / 0.8（Locked 黄） |
+| 再按中键 | False | none | 1 / 1 |
+
+游戏视图截图确认五个刻度 + 中心点固定在屏幕正中、遮挡正确；Play 模式控制台 `[]` 无报错。
+
+**回归**：`MechaArchitectureTests` + `MechaLockOnTests` 合并 **26/26 全绿**（EditMode，0.17 s）。
 
 ---
 

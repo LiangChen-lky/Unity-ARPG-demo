@@ -19,6 +19,13 @@ public class MechaCameraController
     private float sceneAccelTime;
     private bool wasLocked;
 
+    // 换目标牵引：角度偏差与它在两根轴上的速度，逐帧积分到停稳。
+    private float pullGapYaw;
+    private float pullGapPitch;
+    private float pullSpeedYaw;
+    private float pullSpeedPitch;
+    private bool isPulling;
+
     public bool IsPlayerDriving { get; private set; }
 
     public MechaCameraController(MechaPlayer mecha, CinemachineVirtualCamera virtualCamera)
@@ -52,6 +59,7 @@ public class MechaCameraController
 
         lastTarget = null;
         snapRemaining = 0f;
+        isPulling = false;
         followVelocityYaw = 0f;
         followVelocityPitch = 0f;
     }
@@ -84,6 +92,7 @@ public class MechaCameraController
         if (target == null)
         {
             snapRemaining = 0f;
+            isPulling = false;
             followVelocityYaw = 0f;
             followVelocityPitch = 0f;
             return;
@@ -98,8 +107,8 @@ public class MechaCameraController
             snapRemaining -= Time.deltaTime;
         }
 
-        // 换目标当帧先抢到相机，窗口内即使玩家在动也跟随。
-        if (IsPlayerDriving && snapRemaining <= 0f)
+        // 牵引是一次有意为之的抢镜头，走完再判断玩家是否已经接管。
+        if (!isPulling && IsPlayerDriving && snapRemaining <= 0f)
         {
             followVelocityYaw = 0f;
             followVelocityPitch = 0f;
@@ -117,7 +126,12 @@ public class MechaCameraController
 
         if (switched)
         {
-            Snap(targetYaw, targetPitch);
+            BeginPull(targetYaw, targetPitch);
+        }
+
+        // 牵引期间由弹簧全权写值，走完再交回常规跟随。
+        if (isPulling && Pull(targetYaw, targetPitch))
+        {
             return;
         }
 
@@ -169,18 +183,42 @@ public class MechaCameraController
         return true;
     }
 
-    // 换目标这一帧先吃掉一部分偏差，剩下的交给常规跟随收尾。
-    private void Snap(float targetYaw, float targetPitch)
+    // 换目标时把当前偏差记成弹簧起点，速度从零开始。
+    private void BeginPull(float targetYaw, float targetPitch)
     {
-        float yaw = Mathf.LerpAngle(pov.m_HorizontalAxis.Value, targetYaw, data.SwitchSnapRatio);
-        float pitch = Mathf.LerpAngle(pov.m_VerticalAxis.Value, targetPitch, data.SwitchSnapRatio);
+        pullGapYaw = Mathf.DeltaAngle(pov.m_HorizontalAxis.Value, targetYaw);
+        pullGapPitch = Mathf.DeltaAngle(pov.m_VerticalAxis.Value, targetPitch);
+        pullSpeedYaw = 0f;
+        pullSpeedPitch = 0f;
+        isPulling = true;
+    }
 
-        pov.m_HorizontalAxis.Value = Mathf.Repeat(yaw, 360f);
+    // 把偏差当成弹簧位移积分一帧；两根轴都停稳后返回 false 交回常规跟随。
+    private bool Pull(float targetYaw, float targetPitch)
+    {
+        float omega = 2f / data.SwitchPullSmoothTime;
+        float damping = data.SwitchPullDamping;
+        float step = Time.deltaTime;
+
+        pullSpeedYaw += (-omega * omega * pullGapYaw - 2f * damping * omega * pullSpeedYaw) * step;
+        pullSpeedPitch += (-omega * omega * pullGapPitch - 2f * damping * omega * pullSpeedPitch) * step;
+        pullGapYaw += pullSpeedYaw * step;
+        pullGapPitch += pullSpeedPitch * step;
+
+        pov.m_HorizontalAxis.Value = Mathf.Repeat(targetYaw - pullGapYaw, 360f);
         pov.m_VerticalAxis.Value = Mathf.Clamp(
-            pitch, pov.m_VerticalAxis.m_MinValue, pov.m_VerticalAxis.m_MaxValue);
+            targetPitch - pullGapPitch, pov.m_VerticalAxis.m_MinValue, pov.m_VerticalAxis.m_MaxValue);
 
+        if (Mathf.Abs(pullGapYaw) > 0.05f || Mathf.Abs(pullGapPitch) > 0.05f
+            || Mathf.Abs(pullSpeedYaw) > 0.05f || Mathf.Abs(pullSpeedPitch) > 0.05f)
+        {
+            return true;
+        }
+
+        isPulling = false;
         followVelocityYaw = 0f;
         followVelocityPitch = 0f;
+        return false;
     }
 
     // 两根轴各自阻尼到目标角，再写回；水平轴 wrap，垂直轴 clamp 到实配范围。

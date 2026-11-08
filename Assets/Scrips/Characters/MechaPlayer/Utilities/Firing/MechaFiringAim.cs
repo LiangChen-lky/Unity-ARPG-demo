@@ -45,7 +45,7 @@ public class MechaFiringAim
         }
 
         Transform cameraTransform = mecha.MainCameraTransform;
-        Vector3 aimPoint = cameraTransform.position + cameraTransform.forward * mecha.Data.FiringData.AimDistance;
+        Vector3 aimPoint = GetAimPoint(cameraTransform);
         Vector3 aimDirection = (aimPoint - mecha.transform.position).normalized;
 
         // 瞄准轴是躯干左侧（-X），准星相对角色的偏角加 90° 就是腰部要扭的角度。
@@ -66,6 +66,18 @@ public class MechaFiringAim
         Vector3 handDirection = (aimPoint - leftUpperArm.position).normalized;
         handTarget.position = leftUpperArm.position + handDirection * mecha.Data.FiringData.HandTargetDistance;
         elbowHint.position = leftUpperArm.position + handDirection * 0.3f + Vector3.down * 0.6f;
+    }
+
+    // 有可锁定目标就瞄它，否则取相机前方一段距离上的点。
+    private Vector3 GetAimPoint(Transform cameraTransform)
+    {
+        Targetable lockTarget = mecha.LockOnDriver.LockOnController.CurrentTarget;
+        if (lockTarget != null)
+        {
+            return lockTarget.LockPoint.position;
+        }
+
+        return cameraTransform.position + cameraTransform.forward * mecha.Data.FiringData.AimDistance;
     }
 
     private Transform CreateTarget(string name)

@@ -155,6 +155,85 @@ public class MechaLockOnTests
     }
 
     [Test]
+    public void LeavingTheRectKeepsTheLockModeOnButClearsCurrentTarget()
+    {
+        CreateTarget(new Vector3(0f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+        controller.ToggleLock();
+        Assert.That(controller.IsLockedOn, Is.True);
+        Assert.That(controller.CurrentTarget, Is.Not.Null);
+
+        // 相机转开 40°，目标被推到矩形外。
+        testCamera.transform.rotation = Quaternion.Euler(0f, -40f, 0f);
+        controller.Update(true);
+
+        Assert.That(controller.IsLockedOn, Is.True, "中键是锁定模式的唯一开关，转开视角不该关掉模式。");
+        Assert.That(controller.CurrentTarget, Is.Null, "目标出框后不再可操作，相机与瞄准都不该跟。");
+    }
+
+    [Test]
+    public void TurningBackRestoresCurrentTargetWithoutPressingAgain()
+    {
+        CreateTarget(new Vector3(0f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+        controller.ToggleLock();
+
+        testCamera.transform.rotation = Quaternion.Euler(0f, -40f, 0f);
+        controller.Update(true);
+        Assert.That(controller.CurrentTarget, Is.Null);
+
+        testCamera.transform.rotation = Quaternion.identity;
+        controller.Update(true);
+
+        Assert.That(controller.IsLockedOn, Is.True);
+        Assert.That(controller.CurrentTarget, Is.Not.Null, "转回目标后应自动恢复，不需要再按中键。");
+    }
+
+    [Test]
+    public void TogglingOffClearsBothModeAndTarget()
+    {
+        CreateTarget(new Vector3(0f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+        controller.ToggleLock();
+        Assert.That(controller.IsLockedOn, Is.True);
+
+        controller.ToggleLock();
+
+        Assert.That(controller.IsLockedOn, Is.False, "中键第二次按下必须关掉锁定模式。");
+        Assert.That(controller.CurrentTarget, Is.Null);
+    }
+
+    [Test]
+    public void InvalidTargetIsReplacedByAnotherCandidateWhileModeStaysOn()
+    {
+        Targetable first = CreateTarget(new Vector3(0f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+        controller.ToggleLock();
+        Assert.That(controller.CurrentTarget, Is.SameAs(first));
+
+        first.SetAvailable(false);
+        Targetable second = CreateTarget(new Vector3(1f, 0f, 10f));
+        controller.Update(false);
+
+        Assert.That(controller.IsLockedOn, Is.True, "目标失效不该关掉锁定模式。");
+        Assert.That(controller.CurrentTarget, Is.SameAs(second), "矩形内还有候选时应自动接上。");
+    }
+
+    [Test]
+    public void LosingTheLastTargetKeepsTheModeOnUntilToggledOff()
+    {
+        Targetable only = CreateTarget(new Vector3(0f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+        controller.ToggleLock();
+
+        only.SetAvailable(false);
+        controller.Update(false);
+
+        Assert.That(controller.IsLockedOn, Is.True, "没有候选时停在「已锁定但无目标」，模式仍开着。");
+        Assert.That(controller.CurrentTarget, Is.Null);
+    }
+
+    [Test]
     public void IsInsideLockRectAcceptsTargetsWithinTheRect()
     {
         Targetable target = CreateTarget(new Vector3(2f, 0f, 10f));
@@ -211,7 +290,8 @@ public class MechaLockOnTests
                 "<MaximumDistance>k__BackingField",
                 "<TargetLayerMask>k__BackingField",
                 "<SwitchViewportAdvantage>k__BackingField",
-                "<SwitchSnapRatio>k__BackingField",
+                "<SwitchPullSmoothTime>k__BackingField",
+                "<SwitchPullDamping>k__BackingField",
                 "<SwitchSnapDuration>k__BackingField",
                 "<FollowResumeDelay>k__BackingField",
                 "<LookMotionThreshold>k__BackingField",
@@ -237,7 +317,8 @@ public class MechaLockOnTests
         Assert.That(lockOn.ViewportSize.x, Is.InRange(0.01f, 1f));
         Assert.That(lockOn.ViewportSize.y, Is.InRange(0.01f, 1f));
         Assert.That(lockOn.SwitchViewportAdvantage, Is.GreaterThanOrEqualTo(0f));
-        Assert.That(lockOn.SwitchSnapRatio, Is.InRange(0f, 1f));
+        Assert.That(lockOn.SwitchPullSmoothTime, Is.GreaterThan(0f));
+        Assert.That(lockOn.SwitchPullDamping, Is.InRange(0.1f, 1f));
         Assert.That(lockOn.SwitchSnapDuration, Is.GreaterThanOrEqualTo(0f));
         Assert.That(lockOn.LockedAxisAccelTime, Is.GreaterThan(0f));
     }
@@ -285,6 +366,12 @@ public class MechaLockOnTests
         PlayerInputAction input = new PlayerInputAction();
         createdInputs.Add(input);
         return input;
+    }
+
+    private MechaLockOnController CreateController()
+    {
+        return new MechaLockOnController(
+            CreateInput().Mecha, origin, testCamera, data);
     }
 
     private GameObject CreateObject(string name)

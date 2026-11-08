@@ -2214,7 +2214,8 @@ MonoBehaviour:
       serializedVersion: 2
       m_Bits: 256
     <SwitchViewportAdvantage>k__BackingField: 0.05
-    <SwitchSnapRatio>k__BackingField: 0.45
+    <SwitchPullSmoothTime>k__BackingField: 0.1
+    <SwitchPullDamping>k__BackingField: 0.6
     <SwitchSnapDuration>k__BackingField: 0.08
     <FollowResumeDelay>k__BackingField: 0.06
     <LookMotionThreshold>k__BackingField: 2

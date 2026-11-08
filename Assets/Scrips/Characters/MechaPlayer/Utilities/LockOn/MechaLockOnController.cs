@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// 锁定会话：中键切换、按屏幕中心矩形选目标与切换、目标失效或越界时解除。
+// 锁定会话：中键是锁定模式的唯一开关，内部负责按中心矩形选目标与切换。
 public class MechaLockOnController
 {
     private readonly PlayerInputAction.MechaActions mechaActions;
@@ -11,9 +11,11 @@ public class MechaLockOnController
     private readonly MechaLockOnData data;
     private readonly TargetingService targetingService = new TargetingService();
 
-    public Targetable CurrentTarget { get; private set; }
+    // 锁定模式的开与关只由中键决定。
+    public bool IsLockedOn { get; private set; }
 
-    public bool IsLockedOn => CurrentTarget != null;
+    // 当前可操作的目标：只在矩形内选取，相机、瞄准、准星都读它。
+    public Targetable CurrentTarget { get; private set; }
 
     // 上一帧玩家是否在操控相机，用来识别「松手」这个下降沿。
     private bool WasPlayerDriving;
@@ -56,7 +58,7 @@ public class MechaLockOnController
         mechaActions.LockOn.started -= OnLockOnStarted;
     }
 
-    // 每帧推进：松手那帧先重选，在动期间再逐帧切换，最后判释放。
+    // 每帧推进：先补目标，松手那帧再选一次，在动期间逐帧切换。
     public void Update(bool isPlayerDriving)
     {
         bool released = WasPlayerDriving && !isPlayerDriving;
@@ -64,6 +66,13 @@ public class MechaLockOnController
 
         if (!IsLockedOn)
         {
+            return;
+        }
+
+        // 目标出框、失效或超距就立刻换一个；仍在框内则继续跟着。
+        if (!IsTargetUsable())
+        {
+            AcquireTarget();
             return;
         }
 
@@ -77,22 +86,42 @@ public class MechaLockOnController
         {
             return;
         }
-
-        if (ShouldRelease(isPlayerDriving))
-        {
-            Release();
-        }
     }
 
-    // 中键语义：未锁定则搜索并锁定，已锁定则解除。
+    // 中键语义：锁定模式的唯一开关。
     public void ToggleLock()
     {
         if (IsLockedOn)
         {
-            Release();
+            Disengage();
             return;
         }
 
+        IsLockedOn = true;
+        AcquireTarget();
+    }
+
+    // 目标是否还值得保留：可用、在最大距离内、且仍在矩形里。
+    private bool IsTargetUsable()
+    {
+        if (CurrentTarget == null || !CurrentTarget.IsAvailable)
+        {
+            return false;
+        }
+
+        float maximumDistance = data.MaximumDistance;
+        if ((CurrentTarget.LockPoint.position - searchOrigin.position).sqrMagnitude
+            > maximumDistance * maximumDistance)
+        {
+            return false;
+        }
+
+        return targetingService.IsInsideLockRect(camera, data.ViewportSize, CurrentTarget);
+    }
+
+    // 在中心矩形内接管离中心最近的候选；没有候选就停在「已锁定但无目标」。
+    private void AcquireTarget()
+    {
         CurrentTarget = targetingService.FindBestTargetInRect(
             searchOrigin.position,
             camera,
@@ -146,26 +175,10 @@ public class MechaLockOnController
         return true;
     }
 
-    private bool ShouldRelease(bool isPlayerDriving)
+    // 目标脱离，清空状态
+    private void Disengage()
     {
-        if (!CurrentTarget.IsAvailable)
-        {
-            return true;
-        }
-
-        float maximumDistance = data.MaximumDistance;
-        if ((CurrentTarget.LockPoint.position - searchOrigin.position).sqrMagnitude
-            > maximumDistance * maximumDistance)
-        {
-            return true;
-        }
-
-        // 相机跟随期间目标被钉在中心，出框只可能是玩家自己把镜头转开。
-        return isPlayerDriving && !targetingService.IsInsideLockRect(camera, data.ViewportSize, CurrentTarget);
-    }
-
-    private void Release()
-    {
+        IsLockedOn = false;
         CurrentTarget = null;
     }
 }

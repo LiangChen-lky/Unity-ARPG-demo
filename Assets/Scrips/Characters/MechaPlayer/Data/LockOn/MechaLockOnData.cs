@@ -20,9 +20,13 @@ public class MechaLockOnData
     [field: SerializeField, Range(0f, 0.5f)]
     public float SwitchViewportAdvantage { get; private set; } = 0.05f;
 
-    [field: Tooltip("换目标瞬间直接吃掉的偏差比例：0 不吸附，0.45 表示一帧内转掉 45% 的角度差；是切换吸引力的主旋钮。")]
-    [field: SerializeField, Range(0f, 1f)]
-    public float SwitchSnapRatio { get; private set; } = 0.45f;
+    [field: Tooltip("换目标后被拉过去的时长（秒）：越小冲得越猛，越大越绵；是切换力度感的主旋钮。")]
+    [field: SerializeField, Min(0.01f)]
+    public float SwitchPullSmoothTime { get; private set; } = 0.1f;
+
+    [field: Tooltip("换目标牵引的阻尼：1 是不回弹直接停在目标上，越小回弹越明显；0.6 有轻微过冲。")]
+    [field: SerializeField, Range(0.1f, 1f)]
+    public float SwitchPullDamping { get; private set; } = 0.6f;
 
     [field: Tooltip("换目标后抢过相机的时长（秒）：这段时间内即使玩家在动也跟随，之后完全交还输入。")]
     [field: SerializeField, Min(0f)]

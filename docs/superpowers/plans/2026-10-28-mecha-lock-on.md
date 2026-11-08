@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 中键锁定屏幕中心矩形内离中心最近的敌人；鼠标静止时相机自动把目标收进画面中心，鼠标一动相机立刻交还玩家并可切换目标；目标失效、超距或（玩家操控相机时）离开矩形即解锁。
+**Goal:** 中键是锁定模式的唯一开关；锁定后自动接管屏幕中心矩形内离中心最近的敌人，鼠标静止时相机把目标收进画面中心，鼠标一动相机立刻交还玩家并可切换目标；目标转出矩形只是暂停跟随，转回来自动恢复；只有目标失效或超距才换目标，模式始终由中键关闭。
 
 **Architecture:** 新增一个 MonoBehaviour `MechaLockOnDriver`（与 `MechaPlayer` 同物体），每帧驱动两个普通 C# 类：`MechaLockOnController` 只管选目标 / 切换 / 释放，`MechaCameraController` 只管读视角输入并写自由相机的 `CinemachinePOV`。两个控制器互不持有对方，交叉数据由 driver 在调用点传入（`Update(isPlayerDriving)` / `Update(target)`）。driver 用 `[DefaultExecutionOrder(-100)]` 把整段钉在 `MechaPlayer.Update` 之前，因此开火读到的必是本帧目标；构造放 `Start`，因为要用 `MechaPlayer.Awake` 里才赋值的相机与输入。`MechaPlayer` 只多一个 `VirtualCamera` 字段与一个 `LockOnDriver` 属性（`Awake` 里 `GetComponent` 拿到 driver，`Update` 一行不加）；driver 把两个控制器暴露成 `LockOnController` / `CameraController` 两个 `public ... { get; private set; }`，消费者沿 `mecha.LockOnDriver.LockOnController` 取，不新增转发属性。运动层零改动：锁定只改变相机，而机娘的移动方向本来就取相机前向，所以"锁定即朝目标推进"是既有链路的自然结果。
 
@@ -20,9 +20,10 @@
 | 锁定效果边界 | 只选目标 + 瞄准跟随，**不改机体朝向** | 朝向唯一写入者是 `MechaMovementState`，运动模型文档明确不把锁定写进运动层 |
 | 矩形定义 | 视口归一化尺寸 `ViewportSize`，中心固定 (0.5,0.5)，默认 0.6×0.5 | 与分辨率 / 宽高比无关 |
 | 首次评分 | 视口中心距离为主，世界距离决胜，世界距离上限 30 m | 与既有圆形 `FindBestTarget` 同一套评分，只把圆形换成矩形 |
-| 中键语义 | toggle（未锁定→锁定；已锁定→解锁） | 用户裁决（Q4） |
-| 自动解锁 | 目标不可用 / 世界距离 >30 m / 锁定点 z≤0 / 玩家操控相机时离开矩形 | 用户裁决（Q4）；"出框"本质是玩家把镜头转开 |
-| 出框判定时机 | **只在玩家操控相机时判** | 否则软跟随把目标钉在中心，"出框"永不发生，规则自相矛盾 |
+| 中键语义 | **锁定模式的唯一开关**：未开启→开启并选目标；已开启→关闭 | 用户裁决（Q4）；2026-11-07 再确认「不管怎么样，中键是决定锁定模式开关的唯一方式」 |
+| 目标失效处理 | 目标不可用 / 世界距离 >30 m / 锁定点 z≤0 ⇒ **清空目标但保持锁定模式**，矩形内有候选就自动接上 | 2026-11-07 改判：原先「出框即解锁」把"模式"和"有目标"混成一个变量，转开视角会关掉整个模式 |
+| 出框处理 | 目标出矩形 ⇒ `CurrentTarget` 变 null，**相机与瞄准停止跟随**；转回矩形后重新按中心距离取目标，不需按键 | 2026-11-07 改判；2026-11-08 细化为「框内最近」而非「记住原目标」 |
+| 对外出口 | **只有 `CurrentTarget`**：只在矩形内选取，出框即 null。准星、瞄准、相机全读它 | 2026-11-08 裁决：看不见的目标不该被打；`IsLockedOn` 是模式位，不对外表达"有没有目标" |
 | 跟随维度 | yaw + pitch 都跟 | 用户裁决（第 2 轮 Q2「后者」）；机娘会飞到目标上下方 |
 | 跟随力度 | 无上限，指数阻尼 `SmoothDampAngle`，死区 3°、约 0.25 s | 用户裁决（第 3 轮 Q1）；敌人跑掉由 30 m / 死亡覆盖，不靠追不上来解锁 |
 | "鼠标在动"判定 | `MechaActions.Look`（`<Mouse>/delta`）每帧幅值 > 1 px | 用户裁决（第 2 轮 Q3） |
@@ -572,7 +573,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// 锁定会话：中键切换、按屏幕中心矩形选目标与切换、目标失效或越界时解除。
+// 锁定会话：中键是锁定模式的唯一开关，内部负责按中心矩形选目标与切换。
 public class MechaLockOnController
 {
     private readonly PlayerInputAction.MechaActions mechaActions;
@@ -581,9 +582,11 @@ public class MechaLockOnController
     private readonly MechaLockOnData data;
     private readonly TargetingService targetingService = new TargetingService();
 
-    public Targetable CurrentTarget { get; private set; }
+    // 锁定模式的开与关只由中键决定。
+    public bool IsLockedOn { get; private set; }
 
-    public bool IsLockedOn => CurrentTarget != null;
+    // 当前可操作的目标：只在矩形内选取，相机、瞄准、准星都读它。
+    public Targetable CurrentTarget { get; private set; }
 
     // 上一帧玩家是否在操控相机，用来识别「松手」这个下降沿。
     private bool WasPlayerDriving;
@@ -626,7 +629,7 @@ public class MechaLockOnController
         mechaActions.LockOn.started -= OnLockOnStarted;
     }
 
-    // 每帧推进：松手那帧先重选，在动期间再逐帧切换，最后判释放。
+    // 每帧推进：先补目标，松手那帧再选一次，在动期间逐帧切换。
     public void Update(bool isPlayerDriving)
     {
         bool released = WasPlayerDriving && !isPlayerDriving;
@@ -634,6 +637,13 @@ public class MechaLockOnController
 
         if (!IsLockedOn)
         {
+            return;
+        }
+
+        // 目标出框、失效或超距就立刻换一个；仍在框内则继续跟着。
+        if (!IsTargetUsable())
+        {
+            AcquireTarget();
             return;
         }
 
@@ -647,22 +657,42 @@ public class MechaLockOnController
         {
             return;
         }
-
-        if (ShouldRelease(isPlayerDriving))
-        {
-            Release();
-        }
     }
 
-    // 中键语义：未锁定则搜索并锁定，已锁定则解除。
+    // 中键语义：锁定模式的唯一开关。
     public void ToggleLock()
     {
         if (IsLockedOn)
         {
-            Release();
+            Disengage();
             return;
         }
 
+        IsLockedOn = true;
+        AcquireTarget();
+    }
+
+    // 目标是否还值得保留：可用、在最大距离内、且仍在矩形里。
+    private bool IsTargetUsable()
+    {
+        if (CurrentTarget == null || !CurrentTarget.IsAvailable)
+        {
+            return false;
+        }
+
+        float maximumDistance = data.MaximumDistance;
+        if ((CurrentTarget.LockPoint.position - searchOrigin.position).sqrMagnitude
+            > maximumDistance * maximumDistance)
+        {
+            return false;
+        }
+
+        return targetingService.IsInsideLockRect(camera, data.ViewportSize, CurrentTarget);
+    }
+
+    // 在中心矩形内接管离中心最近的候选；没有候选就停在「已锁定但无目标」。
+    private void AcquireTarget()
+    {
         CurrentTarget = targetingService.FindBestTargetInRect(
             searchOrigin.position,
             camera,
@@ -716,26 +746,10 @@ public class MechaLockOnController
         return true;
     }
 
-    private bool ShouldRelease(bool isPlayerDriving)
+    // 目标脱离，清空状态
+    private void Disengage()
     {
-        if (!CurrentTarget.IsAvailable)
-        {
-            return true;
-        }
-
-        float maximumDistance = data.MaximumDistance;
-        if ((CurrentTarget.LockPoint.position - searchOrigin.position).sqrMagnitude
-            > maximumDistance * maximumDistance)
-        {
-            return true;
-        }
-
-        // 相机跟随期间目标被钉在中心，出框只可能是玩家自己把镜头转开。
-        return isPlayerDriving && !targetingService.IsInsideLockRect(camera, data.ViewportSize, CurrentTarget);
-    }
-
-    private void Release()
-    {
+        IsLockedOn = false;
         CurrentTarget = null;
     }
 }
@@ -873,11 +887,17 @@ public class MechaLockOnDriver : MonoBehaviour
         }
     }
 
+    // 停用时退订并还原锁定期间改过的轴参数。
     private void OnDisable()
     {
         if (LockOnController != null)
         {
             LockOnController.Disable();
+        }
+
+        if (CameraController != null)
+        {
+            CameraController.Disable();
         }
     }
 
@@ -905,7 +925,7 @@ public class MechaLockOnDriver : MonoBehaviour
 3. **构造必须推迟到 `Start`**。`Data` / `Input.MechaActions` / `MainCameraTransform` 都在 `MechaPlayer.ResolveDependencies()`（`MechaPlayer.cs:88-97`）里赋值，而执行顺序 -100 让 driver 的 `Awake` 跑在 `MechaPlayer.Awake` **之前**，只能等 `Start`。同物件的既有先例是 `MechaEffectController.cs:24`（"同物体上两组件 Awake 顺序不保证，故首次接线放 Start"）。
 4. **`MechaPlayer` 反而更干净**：不新增 `OnEnable` / `OnDisable`（现在一个都没有），`Awake` / `Update` 一字不改。
 
-消费者取用方式：`mecha.LockOnDriver.LockOnController.CurrentTarget` / `mecha.LockOnDriver.LockOnController.IsLockedOn`。**`MechaPlayer` 不再持有两个控制器属性**——它只持有 driver，控制器由 driver 暴露；这样「谁拥有这个子系统」与「谁在使用它」两条线不交叉，`MechaPlayer` 上也不会出现两个只在 Start 后有值的属性。`MechaCameraController` 的构造已经自己校验 `VirtualCamera` 为空与缺 `CinemachinePOV` 两种情况并抛出可读信息，driver 不再重复判空。`Start` 一定在该物体首个 `Update` 之前跑完，所以这两个属性对消费者不会为 null。
+消费者取用方式：**对外只读 `mecha.LockOnDriver.LockOnController.CurrentTarget`**（准星变色、瞄准取点、相机跟随全用它）；`IsLockedOn` 是锁定模式位，只回答"目标没了要不要继续找"，属于内部状态。**`MechaPlayer` 不再持有两个控制器属性**——它只持有 driver，控制器由 driver 暴露；这样「谁拥有这个子系统」与「谁在使用它」两条线不交叉，`MechaPlayer` 上也不会出现两个只在 Start 后有值的属性。`MechaCameraController` 的构造已经自己校验 `VirtualCamera` 为空与缺 `CinemachinePOV` 两种情况并抛出可读信息，driver 不再重复判空。`Start` 一定在该物体首个 `Update` 之前跑完，所以这两个属性对消费者不会为 null。
 
 - [x] **Step 4: 把 driver 挂到 `MechaPlayer` 所在物体（MCP `execute_code`）**
 
@@ -995,7 +1015,8 @@ public class MechaCrosshair : MonoBehaviour
 
     private void Update()
     {
-        ApplyColor(Player.LockOnDriver.LockOnController.IsLockedOn ? LockedColor : IdleColor);
+        // 目标可见才变色；转出画面时准星回白。
+        ApplyColor(Player.LockOnDriver.LockOnController.CurrentTarget != null ? LockedColor : IdleColor);
     }
 
     private void ApplyColor(Color color)
@@ -1236,56 +1257,52 @@ public class MechaLockOnTests
     }
 
     [Test]
-    public void UnavailableTargetReleasesTheLock()
+    public void TargetLossKeepsTheLockModeOnUntilToggledOff()
     {
         Targetable target = CreateTarget(new Vector3(0f, 0f, 10f));
         MechaLockOnController controller = CreateController();
         controller.ToggleLock();
-        Assert.That(controller.IsLockedOn, Is.True);
 
         target.SetAvailable(false);
         controller.Update(false);
 
-        Assert.That(controller.IsLockedOn, Is.False, "目标失效后必须解锁。");
+        Assert.That(controller.IsLockedOn, Is.True, "中键是锁定模式的唯一开关，目标失效不该关掉模式。");
+        Assert.That(controller.CurrentTarget, Is.Null);
     }
 
     [Test]
-    public void BeyondMaximumDistanceReleasesTheLock()
+    public void AnotherCandidateIsAcquiredWhenTheTargetIsLost()
     {
-        Targetable target = CreateTarget(new Vector3(0f, 0f, 10f));
+        Targetable first = CreateTarget(new Vector3(0f, 0f, 10f));
         MechaLockOnController controller = CreateController();
         controller.ToggleLock();
-        Assert.That(controller.IsLockedOn, Is.True);
 
-        target.transform.position = new Vector3(0f, 0f, 100f);
-        Physics.SyncTransforms();
+        first.SetAvailable(false);
+        Targetable second = CreateTarget(new Vector3(1f, 0f, 10f));
         controller.Update(false);
 
-        Assert.That(controller.IsLockedOn, Is.False, "超过最大锁定距离必须解锁。");
+        Assert.That(controller.IsLockedOn, Is.True);
+        Assert.That(controller.CurrentTarget, Is.SameAs(second), "矩形内还有候选时应自动接上。");
     }
 
     [Test]
-    public void OutOfRectReleasesOnlyWhileThePlayerDrivesTheCamera()
+    public void OutOfRectOnlyStopsTrackingAndResumesWhenBack()
     {
         // 60° 垂直 FOV、16:9 下水平半宽约 10.3 m@10 m，横向 5 m 对应视口偏移约 0.24，在 0.3 半宽内。
         CreateTarget(new Vector3(5f, 0f, 10f));
         MechaLockOnController controller = CreateController();
         controller.ToggleLock();
-        Assert.That(controller.IsLockedOn, Is.True);
+        Assert.That(controller.CurrentTarget, Is.Not.Null);
 
         // 相机向左转 40°，目标被推到画面右外侧。
         testCamera.transform.rotation = Quaternion.Euler(0f, -40f, 0f);
         controller.Update(true);
-        Assert.That(controller.IsLockedOn, Is.False, "玩家把镜头转开导致出框时必须解锁。");
+        Assert.That(controller.IsLockedOn, Is.True, "转开视角不该关掉锁定模式。");
+        Assert.That(controller.CurrentTarget, Is.Null, "目标出框后不再可操作，相机与瞄准都不该跟。");
 
         testCamera.transform.rotation = Quaternion.identity;
-        MechaLockOnController following = CreateController();
-        following.ToggleLock();
-        Assert.That(following.IsLockedOn, Is.True);
-
-        testCamera.transform.rotation = Quaternion.Euler(0f, -40f, 0f);
-        following.Update(false);
-        Assert.That(following.IsLockedOn, Is.True, "相机跟随期间出框不成立，不该解锁。");
+        controller.Update(true);
+        Assert.That(controller.CurrentTarget, Is.Not.Null, "转回目标后应自动恢复跟随。");
     }
 
     private MechaLockOnController CreateController()
@@ -1395,21 +1412,24 @@ Expected: 空。
 
 | 项 | 期望 |
 |---|---|
-| 中键点向空的矩形 | 不锁定，准星保持白色 |
-| 中键点向矩形内敌人 | 锁定，准星变黄；相机在 0.25 s 内把目标收进中心 |
+| 中键点向空的矩形 | 模式开但无目标，准星保持白色 |
+| 中键点向矩形内敌人 | 锁定，准星变黄；相机在约定时间（`SwitchPullSmoothTime`）内把目标收进中心 |
 | 鼠标移动 | 相机立刻由鼠标控制（无粘滞），锁定不解除 |
 | 鼠标右移经过右侧敌人 | 目标切换为右侧敌人，准星保持黄色 |
 | 鼠标静止 0.15 s | 相机重新吸附到当前目标 |
 | **转到两敌人对称处停手** | **自动切到离准星更近的那个**（松手重选）；不应停在旧目标上 |
-| 把镜头转到目标出矩形 | 解锁，准星回白 |
-| 目标被禁用 / 移出 30 m | 解锁 |
+| 把镜头转到目标出矩形 | **锁定模式保持**，相机停止跟随，**准星回白**（此刻打不到人） |
+| 转回视野 | **自动重新锁定框内最近的候选，不需按中键**（不保证是转开前那个） |
+| 目标被禁用 / 移出 30 m | 清空目标但**模式保持**；框内有候选则自动接上 |
+| 再按一次中键 | 关闭锁定模式，目标与跟随一并清空 |
 | 锁定期间按 W | 朝目标方向移动（相机相对的既有链路） |
-| 开火 | 上半身瞄准锁定目标（IK 朝目标，不朝相机前向） |
+| 开火（目标可见） | 上半身瞄准目标（IK 朝目标，不朝相机前向） |
+| 开火（目标转出画面） | 退回相机前向射击，不追打屏幕外的目标 |
 | Console | 无 error |
 
 - [ ] **Step 1: 逐条走一遍上表**
 
-用 `execute_code` 读 `MechaPlayer.LockOnDriver.LockOnController.CurrentTarget`、`MechaPlayer.LockOnDriver.CameraController.IsPlayerDriving`、`pov.m_HorizontalAxis.Value` 作为数值佐证；Unity 必须前台（失焦会停游戏时间，必要时 `Application.runInBackground = true`）。
+用 `execute_code` 读 `MechaPlayer.LockOnDriver.LockOnController.CurrentTarget`（以及模式位 `IsLockedOn`）、`MechaPlayer.LockOnDriver.CameraController.IsPlayerDriving`、`pov.m_HorizontalAxis.Value` 作为数值佐证；Unity 必须前台（失焦会停游戏时间，必要时 `Application.runInBackground = true`）。
 
 **先验四件事**（driver 形态特有的前置，任一条不满足就先修再走表）：
 
@@ -1431,7 +1451,7 @@ Expected: 空。
 
 - [ ] **Step 1: 在 `### Mecha Character` 之后加锁定段**
 
-写清：`MechaLockOnController`（选目标 / 切换 / 释放，不碰相机）与 `MechaCameraController`（读视角输入、写 POV，不碰目标）的职责切分；交叉数据由 `MechaLockOnDriver.Update` 按 `CameraController.HandleInput → LockOn.Update → CameraController.Update` 顺序传递（三行写死在一处）；**driver 用 `[DefaultExecutionOrder(-100)]` 排在 `MechaPlayer` 之前，所以开火读到的必是本帧目标**，构造推迟到 `Start` 是因为 `MechaPlayer.Awake` 才赋值 `Data` / `Input` / 主相机；`MechaPlayer` 只暴露 `VirtualCamera` 字段与 `LockOnDriver` 属性（`Awake` 里 `GetComponent` 并判空），driver 以 `LockOnController` / `CameraController` 两个对称的只读属性对外供给，`Awake` / `Update` 其余一行不改；"出框只在玩家操控相机时判"这条规则的意义；锁定只改相机、不改机体朝向，所以移动方向随相机改变。
+写清：`MechaLockOnController`（选目标 / 切换 / 判别目标是否失效，不碰相机）与 `MechaCameraController`（读视角输入、写 POV，不碰目标）的职责切分；**`CurrentTarget` 是唯一对外出口**——目标在矩形内才返回，准星、瞄准、相机全读它；`IsLockedOn`（模式位）是内部状态，这个分工要写进文档；交叉数据由 `MechaLockOnDriver.Update` 按 `CameraController.HandleInput → LockOn.Update → CameraController.Update` 顺序传递（三行写死在一处）；**driver 用 `[DefaultExecutionOrder(-100)]` 排在 `MechaPlayer` 之前，所以开火读到的必是本帧目标**，构造推迟到 `Start` 是因为 `MechaPlayer.Awake` 才赋值 `Data` / `Input` / 主相机；`MechaPlayer` 只暴露 `VirtualCamera` 字段与 `LockOnDriver` 属性（`Awake` 里 `GetComponent` 并判空），driver 以 `LockOnController` / `CameraController` 两个对称的只读属性对外供给，`Awake` / `Update` 其余一行不改；**中键是锁定模式的唯一开关**，目标失效只换目标不关模式；**目标出框既不关模式也不丢目标，只让相机与瞄准停止跟随**，转回来自动恢复；锁定只改相机、不改机体朝向，所以移动方向随相机改变。
 
 - [ ] **Step 2: 补输入例外**
 

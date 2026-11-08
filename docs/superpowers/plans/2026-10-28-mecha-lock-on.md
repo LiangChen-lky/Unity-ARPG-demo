@@ -1124,7 +1124,7 @@ Expected: `0 Error(s)`。
 **Files:**
 - Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/Firing/MechaFiringAim.cs`
 
-- [ ] **Step 1: 瞄准点改成"锁定则取目标、否则取相机前向"**
+- [x] **Step 1: 瞄准点改成"锁定则取目标、否则取相机前向"**
 
 ```csharp
         Transform cameraTransform = mecha.MainCameraTransform;
@@ -1136,11 +1136,29 @@ Expected: `0 Error(s)`。
 
 其余（`aimDirection` / 腰扭 / 左臂 IK）全部不动。
 
-- [ ] **Step 2: 编译**
+> 实现落点与计划字面略有差异：实际是把它抽成私有方法 `GetAimPoint(Transform cameraTransform)`（`MechaFiringAim.cs:72-81`），`Update` 里只有 `Vector3 aimPoint = GetAimPoint(cameraTransform);` 一行调用。语义完全一致，抽方法是为了让回退分支能被反射单独验证。**本步代码在 `98bbf3c` 已随控制器收敛一并提交**，Task 8 无需再改产线代码。
+
+- [x] **Step 2: 编译**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 
 Expected: `0 Error(s)`。
+
+实测：`Assembly-CSharp` **0 error / 6 warning**（既有 MSB3277）。
+
+**Play 实测（反射调 `GetAimPoint`，三条路径全中）**：
+
+| 情形 | 期望 | 实测偏差 |
+|---|---|---|
+| 未锁定 | 相机前向 `AimDistance`(10 m) 处的点 | **0.0000 m** |
+| 锁定 `Enemy (Right)` | `target.LockPoint.position` | **0.0000 m** |
+| 全部候选 `SetAvailable(false)` 后 | 退回相机前向点 | **0.0000 m** |
+
+第三条同时确认了控制器语义：`CurrentTarget` 被清成 null，但 `IsLockedOn` 仍为 **True**（中键仍是模式的唯一开关）；恢复 `SetAvailable(true)` 后 `Update` 自动接回 `Enemy (Right)`，不需按键。
+
+**视觉链路**（锁定时开火，`layer.Weight` 从 0 升到 1 的过程中采样）：`waistErr` / `handErr` 在层权重尚未铺满时仍是大角度（如 110.7° / 95.7°），这是 Animancer 层淡入的必然结果，不是瞄准链路故障；层权重到 1 后腰扭与左臂 IK 才完整生效。本系统的职责边界是「**瞄准点从哪来**」，不是「**约束何时生效**」——后者归 `MechaFiringAim.Update` 的 `layer.Weight` 门控。
+
+**回归**：`MechaArchitectureTests` + `MechaLockOnTests` + `MechaFiringTests` 合并 **32/32 全绿**（EditMode，1.67 s）；Play 控制台 `[]`。
 
 ---
 

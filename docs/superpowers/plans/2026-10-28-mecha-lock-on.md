@@ -1169,7 +1169,7 @@ Expected: `0 Error(s)`。
 
 **约定：** 测试建真实 `Camera` 与带 `SphereCollider` + `Targetable` 的物体，改完位置后调 `Physics.SyncTransforms()` 再查询；**只销毁本用例创建的对象**（`FindObjectsByType` 会把场景里真实的敌人一起删掉），`PlayerInputAction` 不能用 `Dispose()`（内部走 `Object.Destroy`，EditMode 会报错），改为销毁 `input.asset`。
 
-- [ ] **Step 1: 写测试**
+- [x] **Step 1: 写测试**
 
 ```csharp
 using System.Collections.Generic;
@@ -1361,19 +1361,42 @@ public class MechaLockOnTests
 }
 ```
 
-- [ ] **Step 2: 跑测试**
+- [x] **Step 2: 跑测试**
 
-Run（MCP）: `run_tests(mode="EditMode", testFilter="MechaLockOnTests")`
+Run（MCP）: `run_tests(mode="EditMode", test_names=["MechaLockOnTests"])`
 
-Expected: **15 个用例全绿**（实测 15/15）。失败时先看两件事：`Physics.SyncTransforms()` 是否在移动后调用、测试目标是否在第 8 层（`TargetLayerMask` 默认只认该层）。
+> `run_tests` 没有 `testFilter` 参数（传了报 pydantic unexpected keyword），单类用 `test_names`。
 
-> 用例分四组：矩形查询 6（中心最近 / 出框 / 超距 / 失效 / 世界距离决胜 / 视口打平）、切换 3（迟滞 / 排除自身 / 当前出框）、矩形判定 3（内 / 外 / 相机后方）、资产与输入 3（字段齐全 / 取值可用 / 两条绑定）。**全部零产线改动**：只读 public API 与资产，不碰任何运行时代码。
+Expected: 全绿。实测 **21/21**（0.38 s）。
 
-- [ ] **Step 3: 跑护栏与全量**
+失败时先看两件事：`Physics.SyncTransforms()` 是否在移动后调用、测试目标是否在第 8 层（`TargetLayerMask` 默认只认该层）。
 
-Run（MCP）: `run_tests(mode="EditMode")`
+> **全部零产线改动**：测试只读 public API 与资产，不碰任何运行时代码。
 
-Expected: `MechaArchitectureTests` 6/6 保持绿（新文件不含 `MoveRotation` / `linearVelocity =` / `AddForce` / `VelocityChange` / `TrySample` / `CurveSampler.IsActive`）；失败数不超过既有基线（`ForwardPlusToon` 1 + `Unity6Migration` 2）。
+- [x] **Step 3: 跑护栏与全量**
+
+Run（MCP）: `run_tests(mode="EditMode", test_names=["MechaArchitectureTests", "MechaLockOnTests", "MechaFiringTests", "CombatArchitectureTests"])`
+
+Expected: `MechaArchitectureTests` 保持绿（测试文件不含 `MoveRotation` / `linearVelocity =` / `AddForce` / `VelocityChange` / `TrySample` / `CurveSampler.IsActive`）。
+
+实测 **96/96 全绿**（1.03 s），`failures_so_far` 为空。
+
+> **全量 `run_tests(mode="EditMode")` 的结果不可作为判据**：既有基线里有 3 条失败（`ForwardPlusToonShaderTests` 1 + `Unity6MigrationBehaviorTests` 2）与 1 条显式跳过，真正的堵点是 **MCP 的 job 上报器**——它长期停在 `running` 并置 `stuck_suspected=true`，但 `TestResults.xml` 早已写完（实测两次全量分别 7 s / 13 s 完成，195/195）。**判定测试结果只认 XML，不认 job 状态**；卡住的 job 用反射调 `MCPForUnity.Editor.Services.TestJobManager.ClearStuckJob()` 清理。
+>
+> 更关键的环境前提：**Unity 窗口失焦时游戏循环完全停摆**（实测 `Time.frameCount` 停在 1~2 不推进，`Application.isFocused=False`）。任何依赖物理帧推进的 PlayMode 断言在该状态下都不可信，必须先确认 `frameCount` 在涨再读数值。
+
+**本步补写了一个缺失用例**：`ReleasingTheCameraReselectsWithoutHysteresis`。计划 Step 1 的代码块里写了它，但仓库里的 `MechaLockOnTests.cs` 当时并没有这条——即「松手那一帧无迟滞重选」这条语义此前**只有计划文档、没有测试守护**。补齐后用例数 20 → 21。
+
+用例分布（21 例）：
+
+| 组 | 数量 | 覆盖 |
+|---|---|---|
+| 矩形查询 | 5 | 中心最近 / 出框 / 超距 / 失效 / 视口打平由世界距离决胜 |
+| 切换 | 3 | 迟滞 / 排除自身 / 当前出框 |
+| 松手重选 | 1 | **本轮补写**——在动期间迟滞挡住、松手当帧无迟滞改锁中心目标 |
+| 模式与目标生命周期 | 5 | 出框保模式 / 转回自动恢复 / 中键全清 / 失效换目标 / 无候选停在已锁定无目标 |
+| 矩形判定 | 3 | 内 / 外 / 相机后方 |
+| 资产与输入 | 4 | 12 字段齐全 / 取值可用 / `Look` 绑 `<Mouse>/delta` / `LockOn` 绑 `<Mouse>/middleButton` |
 
 ---
 

@@ -117,6 +117,30 @@ public class MechaLockOnTests
     }
 
     [Test]
+    public void ReleasingTheCameraReselectsWithoutHysteresis()
+    {
+        Targetable left = CreateTarget(new Vector3(0f, 0f, 10f));
+        Targetable right = CreateTarget(new Vector3(1f, 0f, 10f));
+
+        MechaLockOnController controller = CreateController();
+        controller.ToggleLock();
+        Assert.That(controller.CurrentTarget, Is.SameAs(left), "首次锁定应选屏幕中心的目标。");
+
+        // 交换位置：当前目标落到视口偏移 0.049，另一个补到 0.007。
+        left.transform.position = new Vector3(1f, 0f, 10f);
+        right.transform.position = new Vector3(0.15f, 0f, 10f);
+        Physics.SyncTransforms();
+
+        // 在动期间：0.049 - 0.08 为负，迟滞挡住切换。
+        controller.Update(true);
+        Assert.That(controller.CurrentTarget, Is.SameAs(left), "在动期间迟滞应挡住切换。");
+
+        // 松手那一帧：无迟滞重选，改锁更靠中心的目标。
+        controller.Update(false);
+        Assert.That(controller.CurrentTarget, Is.SameAs(right), "松手那一帧应无迟滞地重选到中心目标。");
+    }
+
+    [Test]
     public void SwitchNeedsViewportAdvantage()
     {
         // 2 m 横向 @10 m ⇒ 视口偏移约 0.097；0 m ⇒ 0。差值 0.097 刚好越过默认迟滞 0.08。

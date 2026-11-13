@@ -65,6 +65,16 @@ public class MechaFiringAim
         // 手臂 IK 用真实准星方向，补上腰部到界后剩下的角度。
         Vector3 handDirection = (aimPoint - leftUpperArm.position).normalized;
         handTarget.position = leftUpperArm.position + handDirection * mecha.Data.FiringData.HandTargetDistance;
+
+        // 手骨的手指轴是本地 up（实测与指骨同向仅差 16.7°；forward/right 各差 101°）。
+        // 所以要让手指沿瞄准方向，必须把 up 轴对齐 handDirection；forward 取世界 up 在垂直平面的投影，手掌就朝上。
+        Vector3 palmForward = Vector3.ProjectOnPlane(Vector3.up, handDirection).normalized;
+        if (palmForward.sqrMagnitude < 0.001f)
+        {
+            palmForward = Vector3.forward;
+        }
+
+        handTarget.rotation = Quaternion.LookRotation(palmForward, handDirection);
         elbowHint.position = leftUpperArm.position + handDirection * 0.3f + Vector3.down * 0.6f;
     }
 
@@ -166,7 +176,8 @@ public class MechaFiringAim
         armData.target = handTarget;
         armData.hint = elbowHint;
         armData.targetPositionWeight = 1f;
-        armData.targetRotationWeight = 0f;
+        // 位置与朝向都交给 IK：手骨是 IK 的 tip，只解位置时它的朝向会变成解算副产品（实测被拧 43°）。
+        armData.targetRotationWeight = 1f;
         armData.hintWeight = 1f;
 
         arm.data = armData;

@@ -179,7 +179,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 这是整个软锁改动的**唯一实质性代码变更**：删 3 行。
 
-- [ ] **Step 1: 删掉开头的早退**
+- [x] **Step 1: 删掉开头的早退**
 
 删掉 `:67-70`：
 
@@ -193,7 +193,7 @@ if (!IsLockedOn)
 
 删后 `Update` 的结构：`released` 判定与 `WasPlayerDriving` 赋值（`:64-65`）→ `IsTargetUsable` 校验失败则 `AcquireTarget()` 并 return → `released && TryReselectOnRelease()` → `isPlayerDriving && TrySwitch()`。**早退在 `WasPlayerDriving` 赋值之后，删它不影响该字段的更新。**
 
-- [ ] **Step 2: 把类顶部注释改对**
+- [x] **Step 2: 把类顶部注释改对**
 
 `MechaLockOnController.cs:5` 现在是「锁定会话：中键是锁定模式的唯一开关，内部负责按中心矩形选目标与切换。」改成两件事都说清（仍是一句话）：
 
@@ -203,9 +203,9 @@ if (!IsLockedOn)
 
 `Update` 上方 `:61` 的注释「每帧推进：先补目标，松手那帧再选一次，在动期间逐帧切换。」保留不动——它描述的就是删掉早退之后的行为，现在才真正成立。
 
-- [ ] **Step 3: 编译**
+- [x] **Step 3: 编译**
 
-两个程序集 0 error。此时 `MechaLockOnTests` 应仍然 22/22（删早退不改变「锁定态」下的任何行为）。
+两个程序集 0 error。`MechaLockOnTests` **23/23**（本计划 Task 1 已把例数 21→23，本节原写的 22 是笔误；删早退不改变「锁定态」下的任何行为，例数只随 Task 1 增加）。
 
 > **这一步之后 Play 会立刻有软锁**——准星还是旧的（只变色不移动），但 `CurrentTarget` 已经常驻非空 ⇒ 只要视野内有敌人，准星就会一直是琥珀色、上半身开火会自动指向它。这是预期中间态，Task 3 / 4 会补齐。
 

@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// 锁定会话：中键是锁定模式的唯一开关，内部负责按中心矩形选目标与切换。
+// 锁定会话：中键是锁定模式的唯一开关；选目标每帧都跑，所以没有硬锁时也在选（软锁）。
 public class MechaLockOnController
 {
     private readonly PlayerInputAction.MechaActions mechaActions;
@@ -63,11 +63,6 @@ public class MechaLockOnController
     {
         bool released = WasPlayerDriving && !isPlayerDriving;
         WasPlayerDriving = isPlayerDriving;
-
-        if (!IsLockedOn)
-        {
-            return;
-        }
 
         // 目标出框、失效或超距就立刻换一个；仍在框内则继续跟着。
         if (!IsTargetUsable())

@@ -55,6 +55,7 @@ public class MechaLockOnDriver : MonoBehaviour
     {
         CameraController.HandleInput();
         LockOnController.Update(CameraController.IsPlayerDriving);
-        CameraController.Update(LockOnController.CurrentTarget);
+        // 只有硬锁才驱动相机：软锁也常驻选中目标，但相机必须归玩家。
+        CameraController.Update(LockOnController.IsLockedOn ? LockOnController.CurrentTarget : null);
     }
 }

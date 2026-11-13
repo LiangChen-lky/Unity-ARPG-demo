@@ -216,7 +216,7 @@ if (!IsLockedOn)
 **Files:**
 - Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/LockOn/MechaLockOnDriver.cs`
 
-- [ ] **Step 1: 改相机入参**
+- [x] **Step 1: 改相机入参**
 
 `MechaLockOnDriver.cs:58`：
 
@@ -230,16 +230,16 @@ CameraController.Update(LockOnController.IsLockedOn ? LockOnController.CurrentTa
 
 `MechaCameraController` **一行都不改**。理由：它全文不读 `IsLockedOn`，判断「跟不跟」的唯一依据是 `target == null`（`:92`）。传 null 时它会清空 `snapRemaining` / `isPulling` / `followVelocity` 并 `return`，同时 `ApplyAxisAccel(false)` 把锁定期间改小的轴加速度还原成 `sceneAccelTime` —— 行为完全正确。而软锁→硬锁时 `target` 从 null 变成有值，`:89` 的 `switched` 自然成立，**白送一次弹簧牵引**。
 
-- [ ] **Step 2: 在调用点上方补一句注释**
+- [x] **Step 2: 在调用点上方补一句注释**
 
 ```csharp
 // 只有硬锁才驱动相机：软锁也常驻选中目标，但相机必须归玩家。
 CameraController.Update(LockOnController.IsLockedOn ? LockOnController.CurrentTarget : null);
 ```
 
-- [ ] **Step 3: 编译**
+- [x] **Step 3: 编译**
 
-两个程序集 0 error。
+两个程序集 0 error；`MechaLockOnTests` + 两个架构护栏 **92/92**。
 
 ---
 

@@ -330,7 +330,7 @@ public void TurningOffLockLeavesTheSoftTargetNextFrame()
 
 **前置：** Unity 必须启动、桥在线。场景改动一律走 MCP `execute_code`，不直接写 YAML。
 
-- [ ] **Step 1: 确认场景与现有结构**
+- [x] **Step 1: 确认场景与现有结构**
 
 `execute_code`：
 
@@ -345,9 +345,9 @@ if (crosshair.transform.Find("LockMarker") != null) throw new InvalidOperationEx
 return crosshair.transform.childCount.ToString();
 ```
 
-Expected: `"5"`（Top / Bottom / Left / Right / Center 五个图元）。
+Expected: `"5"`（Top / Bottom / Left / Right / Center 五个图元）。实测 `children=5 names=Top;Bottom;Left;Right;Center; markerExists=False`。
 
-- [ ] **Step 2: 创建 LockMarker 与四条边**
+- [x] **Step 2: 创建 LockMarker 与四条边**
 
 ```csharp
 if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "MechaSandbox")
@@ -397,7 +397,7 @@ return "ok";
 
 **为什么用锚点而不是写死四个尺寸**：四条边的 `sizeDelta` 里有一个轴是 0（横向边高度 2、纵向边宽度 2），另一轴由锚点撑满父级。改标记尺寸只需改根节点 `sizeDelta`，四条边自动跟随——不重复写四套尺寸。
 
-- [ ] **Step 3: 给 `MechaCrosshair` 补五个序列化字段**
+- [x] **Step 3: 给 `MechaCrosshair` 补五个序列化字段**
 
 先把 Task 6 的 `MechaCrosshair.cs` 改完、编译通过（新字段必须先存在才能序列化）。然后：
 
@@ -425,7 +425,9 @@ return "ok";
 
 其余四个字段（`SoftColor` / `MarkerSmoothTime` / `MarkerHoldTime` / `MarkerLockedScale`）在 C# 里有 `= …` 默认值，Unity 反序列化时缺失即取默认值，**不必写入**。写 `Marker` 是必须的——场景对象引用无法在 C# 里给默认值。
 
-- [ ] **Step 4: 保存场景并核对 diff**
+> **执行补记（计划漏项）**：`LockedColor` 不是新字段，场景里早存着旧值 `{1, 0.8, 0.2, a: 1}`。改代码里的默认值为 `a: 0.9` 对已序列化的字段**不生效**——Unity 只补缺失的键，不覆盖已有的。必须额外用 `SerializedObject` 显式写 `<LockedColor>k__BackingField`，否则硬锁标记会是 alpha 1 而不是设计值 0.9。
+
+- [x] **Step 4: 保存场景并核对 diff**
 
 ```csharp
 UnityEditor.SceneManagement.EditorSceneManager.SaveScene(
@@ -434,6 +436,11 @@ return "saved";
 ```
 
 然后 `git diff --stat Assets/Scenes/MechaSandbox.unity`：**删除行必须是 0**。若出现删除（例如 `PlayerVirtualCinema.m_LocalPosition.x` 被回写），用 `edit` 把 YAML 改回去再 `EditorSceneManager.OpenScene` 重载，然后重新保存核对。
+
+> **实测结果**：首次保存 `+347 −2`，两条删除是
+> `-  <LockedColor>… a: 1`（被改成 `a: 0.9`，**设计改动本身**）与
+> `-  m_LocalPosition: {x: 0.71409106 …}`（`PlayerVirtualCinema` 被运行时浮点回写成 `0.7227187`，**要撤销的那条**）。
+> 用 `edit` 把 YAML 改回 `0.71409106`，再 `OpenScene` 重载让内存与磁盘一致。终态 `+346 −1`，唯一删除就是 `LockedColor` 的 alpha——判据应理解为「删除行只允许是本次设计改动」，而不是绝对的 0。
 
 ---
 
@@ -444,7 +451,7 @@ return "saved";
 
 **顺序**：先写代码（Step 1-4），再回 Task 5 Step 3 写场景字段。
 
-- [ ] **Step 1: 类声明与字段**
+- [x] **Step 1: 类声明与字段**
 
 ```csharp
 using System;
@@ -485,7 +492,7 @@ public class MechaCrosshair : MonoBehaviour
 
 **`[DefaultExecutionOrder(100)]` 为什么是必需的**：`CinemachineBrain` 身上没有 `[DefaultExecutionOrder]`（顺序 0），相机变换在它自己的 `LateUpdate` 里 `PushStateToUnityCamera` 才写入。本场景 `m_UpdateMethod: 2` 是 `SmartUpdate`，而 SmartUpdate 的 Fixed 路径只在 `m_BlendUpdateMethod == FixedUpdate` 时调 `ProcessActiveCamera`（默认 `LateUpdate`，不满足），所以相机**每帧都在 LateUpdate 阶段定稿**。准星在 `Update` 里投影会拿到上一帧矩阵，快速甩视角时偏 67~304 px。标 `100` 保证排在 Brain（0）之后。
 
-- [ ] **Step 2: `Awake` 解析依赖**
+- [x] **Step 2: `Awake` 解析依赖**
 
 ```csharp
 private void Awake()
@@ -529,7 +536,7 @@ private void Awake()
 }
 ```
 
-- [ ] **Step 3: `LateUpdate` 三态**
+- [x] **Step 3: `LateUpdate` 三态**
 
 ```csharp
 // 投影必须晚于 CinemachineBrain 写相机，否则标记会落后一帧。
@@ -606,7 +613,7 @@ private void ApplyMarker(Color color, float scale)
 4. **`holdRemaining` 在每次有目标时重置为 `MarkerHoldTime`**，所以目标只是抖出框一帧时，标记原地不动。
 5. **`ApplyMarker` 里遍历 `Marker.childCount` 而不是新存一个 `Image[]`**：四条边是 `LockMarker` 的子物体，用 `childCount` 就够，不新增字段。
 
-- [ ] **Step 4: 编译**
+- [x] **Step 4: 编译**
 
 两个程序集 0 error。此时 `Marker` 还是 null（场景没写），所以**不要进 Play**——`Awake` 会抛「未接线 Marker」。回 Task 5 Step 3 写场景字段，再 Task 5 Step 4 保存。
 

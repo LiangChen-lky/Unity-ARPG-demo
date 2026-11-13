@@ -611,7 +611,9 @@ private void ApplyMarker(Color color, float scale)
 2. **`Marker.localScale` 的插值**用的是和位移同一条指数曲线（`1 - exp(-dt/T)`），保证缩放和位移同步收尾；不要用 `Mathf.Lerp(a, b, dt)`——那样帧率一变速度就变。
 3. **`hasMarker` 只在「曾经有目标」时有效**：进入场景时 `hasMarker = false`，第一次 `Update` 没有目标就直走 `wanted = zero` 分支，不会误触停留逻辑。
 4. **`holdRemaining` 在每次有目标时重置为 `MarkerHoldTime`**，所以目标只是抖出框一帧时，标记原地不动。
-5. **`ApplyMarker` 里遍历 `Marker.childCount` 而不是新存一个 `Image[]`**：四条边是 `LockMarker` 的子物体，用 `childCount` 就够，不新增字段。
+5. ~~**`ApplyMarker` 里遍历 `Marker.childCount` 而不是新存一个 `Image[]`**：四条边是 `LockMarker` 的子物体，用 `childCount` 就够，不新增字段。~~
+
+> **2026-11-13 修订**：第 5 条已作废。用户看过实际效果后要求把「四条边围成的方框」改成「四角各一个 ∟ 括号」，于是 `LockMarker` 变成 4 个 `Corner*` 子物体、每个再带 `H_*`/`V_*` 两条臂，共 8 个 `Image`，层级深了一层。`childCount` 不能再直接当「边的数量」用，改为 `Awake` 里 `GetComponentsInChildren<Image>(true)` 缓存成 `markerEdges`，`ApplyMarker` 只遍历这个数组——顺带避免每帧 `GetChild + GetComponent`。
 
 - [x] **Step 4: 编译**
 
@@ -720,7 +722,7 @@ Console 必须为 `[]`（`read_console` 的 `types: ["error"]`）。然后跑全
 **Files:**
 - Modify: `AGENTS.md`
 
-- [ ] **Step 1: Lock-on 段补软锁**
+- [x] **Step 1: Lock-on 段补软锁**
 
 在 `**Lock-on (AC6-style light lock).**` 的三条职责列表里改 `MechaLockOnController` 那一条，并补一句关于软锁：
 
@@ -738,13 +740,17 @@ to read on the same frame, because `CinemachineBrain` has no execution order of
 its own and only writes the camera transform in its `LateUpdate`.
 ```
 
-- [ ] **Step 2: 补准星的执行顺序**
+- [x] **Step 2: 补准星的执行顺序**
 
 在讲 `[DefaultExecutionOrder(-100)]` 那段后面补：`MechaCrosshair` 用 `+100`，理由与 driver 相反——driver 要「早于消费者」，准星要「晚于生产者」（`CinemachineBrain` 顺序 0、在 `LateUpdate` 写相机）。**这两处是全工程仅有的两处执行顺序声明，且方向相反，不要合并理解。**
 
-- [ ] **Step 3: 更新准星描述**
+- [x] **Step 3: 更新准星描述**
 
-把「准星固定屏幕中心、锁定变色」改成「中心十字固定且不变色，锁定标记跟随当前目标」的三态描述（无目标 / 软锁 / 硬锁 各自的颜色与缩放）。
+> **执行补记**：`AGENTS.md` 此前**完全没有准星段落**（只有 `CurrentTarget` 那段顺带提了一次 "the crosshair"），所以这里不是「改」而是「新建一节」。同时补了两处计划外的内容：
+> ① 文件树里一直没有 `Scrips/UI/` 这一层——`MechaCrosshair.cs` 从硬锁那轮起就在那儿，本次一并登记；
+> ② 在弹簧那段补了 `omega * dt < 2` 的稳定条件。这条来自 Task 7 的实测翻车：MCP 阻塞把 dt 拍到 0.33 s 时相机被甩到朝后，反查出 `Pull` 在 < 10 fps 时发散。
+
+把「准星固定屏幕中心、锁定变色」改成「中心十字固定且不变色，锁定标记跟随当前目标」的三态描述（无目标 / 软锁 / 硬锁 各自的颜色与缩放）。「中心十字固定且不变色，锁定标记跟随当前目标」的三态描述（无目标 / 软锁 / 硬锁 各自的颜色与缩放）。
 
 ---
 

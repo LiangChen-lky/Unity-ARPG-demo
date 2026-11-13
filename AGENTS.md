@@ -100,10 +100,11 @@ authority and wins over any plan or spec.
 each answers exactly one question:
 
 - `MechaLockOnController` picks / switches / drops the target and never touches
-  the camera. `IsLockedOn` is the mode bit; **the middle mouse button is the only
-  thing that turns it on or off**. Target lost (unavailable, beyond
-  `MaximumDistance`, or out of the rect) only replaces the target — it never
-  clears the mode.
+  the camera. **Selection runs every frame**, so it also runs while the lock mode
+  is off (soft lock): `IsLockedOn` is only the mode bit the middle mouse button
+  toggles, and it says nothing about whether a target exists. Target lost
+  (unavailable, beyond `MaximumDistance`, or out of the rect) only replaces the
+  target — it never clears the mode.
 - `MechaCameraController` reads the look input and writes `CinemachinePOV`. It
   never sees the target list. While `IsPlayerDriving` it writes nothing at all,
   so the mouse always wins; `FollowResumeDelay` of stillness hands control back.
@@ -118,10 +119,28 @@ target you cannot see can never be aimed at. Consumers reach it as
 `mecha.LockOnDriver.LockOnController.CurrentTarget`; `MechaPlayer` exposes only
 the `VirtualCamera` field and the `LockOnDriver` property.
 
+Soft lock is that same query with the mode bit off: `CurrentTarget` is non-null
+whenever a target sits inside the rect, press or no press. Soft and hard lock
+share one set of rules (`ViewportSize`, `MaximumDistance`, the same
+`FindBestTargetInRect`), so a soft target always satisfies the hard-lock
+conditions and the middle button only sets the mode — it never re-picks. The
+camera is the one consumer that must tell the two apart, so `MechaLockOnDriver`
+filters at the call site (`IsLockedOn ? CurrentTarget : null`) instead of gaining
+a second accessor; `MechaCameraController` never reads `IsLockedOn` and decides
+purely on `target == null`.
+
 `[DefaultExecutionOrder(-100)]` puts the whole driver ahead of
 `MechaPlayer.Update`, so firing in that frame already sees this frame's target.
 Construction therefore waits for `Start`: `Data` / `Input` / the main camera are
 assigned in `MechaPlayer.Awake`, which runs after a -100 driver's own `Awake`.
+
+`MechaCrosshair` uses `+100` for the opposite reason. These are the only two
+execution-order declarations in the project and they point in opposite
+directions, so do not merge them: the driver wants to run **before** its
+consumers, while the crosshair must run **after** its producer —
+`CinemachineBrain` declares no execution order at all (so it is 0) and only
+writes the camera transform in its own `LateUpdate`, which is why the crosshair
+projects in `LateUpdate` at order +100 instead of in `Update`.
 
 Lock-on changes the camera only — never the body's facing. `MechaMovementState`
 stays the single `MoveRotation` writer, and because movement takes its direction
@@ -131,6 +150,9 @@ existing chain instead of being a new rule.
 Switching targets pulls the camera with an under-damped spring
 (`x'' + 2*zeta*omega*x' + omega^2*x = 0`, semi-implicit Euler) rather than
 snapping; `SwitchPullSmoothTime` is the period, `SwitchPullDamping` the ratio.
+This integration is stable only while `omega * dt < 2`, i.e. above 10 fps at the
+shipped `SwitchPullSmoothTime` of 0.1 — a frame hitch longer than that makes the
+gap oscillate instead of decay.
 
 - Aiming is Fire-only and self-contained: `MechaFiringAim` (`Utilities/Firing/`)
   builds a runtime rig at `MechaPlayer.Start` — Spine `MultiAimConstraint` plus a
@@ -141,6 +163,34 @@ snapping; `SwitchPullSmoothTime` is the period, `SwitchPullDamping` the ratio.
   so the waist holds on one side instead of flipping. The firing clip is a side-on
   stance (`AimAxis = X_NEG`), so the waist sits about 90° from the aim by design;
   Movement and the input layer are never touched.
+
+**Crosshair** (`Assets/Scrips/UI/MechaCrosshair.cs`) is two parts, not one:
+
+- The centre cross (`Parts`) is the muzzle direction as a fact — with no target
+  the shot still leaves along `cameraTransform.forward` — so it stays put and
+  never changes colour. Tinting it on lock would imply the bullet bends.
+- `Marker` is four corner brackets, not a box outline: each corner is a
+  `RectTransform` pinned to one corner of the marker with two `Image` arms (one
+  horizontal, one vertical), so the outline only exists near the corners and the
+  middle of each side is empty. Each arm stretches along one axis via anchors and
+  keeps a fixed `thickness` on the other, which is why resizing is a single
+  `sizeDelta` write on the marker root. `MechaCrosshair` caches the eight images
+  once in `Awake` (`GetComponentsInChildren<Image>`) instead of walking
+  `childCount` per frame, so depth can change without touching the update loop.
+  It follows `CurrentTarget` through three states:
+
+| State | On screen | Colour | Scale |
+|---|---|---|---|
+| no target | centre | `IdleColor` black `0/0/0/0.6` | 1.0 |
+| soft lock | on the target | `SoftColor` white `1/1/1/0.5` | 1.0 |
+| hard lock | on the target | `LockedColor` amber `1/0.8/0.2/0.9` | `MarkerLockedScale` 1.15 |
+
+Two visual rules exist because the marker is a projection, not a lookup:
+`SmoothDamp` with `MarkerSmoothTime` runs every frame so the bracket set trails
+rather than snaps, and a target that leaves the rect parks it for
+`MarkerHoldTime` before it flies back — `CurrentTarget` itself goes null the same
+frame, only the motion is deferred. Without the hold, an edge-hugging target
+makes the brackets sweep the half-width of the rect every few frames.
 
 **Input intent.** `MechaInputReader` (`Utilities/Input/`) is the only code that
 touches `MechaActions`, and the only code that knows the device. It translates
@@ -429,6 +479,7 @@ Assets/
 |   |       |-- StateMachine/Movement/
 |   |       `-- Utilities/              # Input (PlayerInput), Cameras, Colliders, Motion
 |   |-- StateMachine/
+|   |-- UI/                             # MechaCrosshair (centre cross + lock marker)
 |   `-- Weapons/
 |-- ScriptableObjects/
 `-- Tests/Editor/

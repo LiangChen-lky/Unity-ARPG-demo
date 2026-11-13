@@ -26,6 +26,7 @@ public class MechaCrosshair : MonoBehaviour
 
     private Camera viewCamera;
     private Canvas rootCanvas;
+    private Image[] markerEdges;
     private Vector2 markerPosition;
     private Vector2 markerVelocity;
     private float holdRemaining;
@@ -67,6 +68,13 @@ public class MechaCrosshair : MonoBehaviour
         for (int i = 0; i < Parts.Length; i++)
         {
             Parts[i].color = IdleColor;
+        }
+
+        // 四角各由一个 L 形括号组成，共八个图元；颜色统一改，缓存在这里避免每帧查找。
+        markerEdges = Marker.GetComponentsInChildren<Image>(true);
+        if (markerEdges.Length == 0)
+        {
+            throw new InvalidOperationException(nameof(MechaCrosshair) + " 的 " + nameof(Marker) + " 下没有 Image，锁定标记不会显示。");
         }
 
         markerPosition = Vector2.zero;
@@ -129,13 +137,9 @@ public class MechaCrosshair : MonoBehaviour
         markerScale = Mathf.Lerp(markerScale, scale, 1f - Mathf.Exp(-Time.deltaTime / MarkerSmoothTime));
         Marker.localScale = new Vector3(markerScale, markerScale, 1f);
 
-        for (int i = 0; i < Marker.childCount; i++)
+        for (int i = 0; i < markerEdges.Length; i++)
         {
-            Image edge = Marker.GetChild(i).GetComponent<Image>();
-            if (edge != null)
-            {
-                edge.color = color;
-            }
+            markerEdges[i].color = color;
         }
     }
 }

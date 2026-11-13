@@ -238,6 +238,53 @@ public class MechaLockOnTests
     }
 
     [Test]
+    public void SelectsTargetWithoutPressingMiddleButton()
+    {
+        Targetable center = CreateTarget(new Vector3(0f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+
+        Assert.That(controller.IsLockedOn, Is.False, "中键没按过，不应该处于锁定模式。");
+
+        controller.Update(false);
+
+        Assert.That(controller.CurrentTarget, Is.SameAs(center), "软锁应在未锁定模式下也常驻选中框内目标。");
+        Assert.That(controller.IsLockedOn, Is.False, "软锁不能把锁定模式打开。");
+    }
+
+    [Test]
+    public void TogglingLockOnKeepsTheSelectedTarget()
+    {
+        Targetable center = CreateTarget(new Vector3(0f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+        controller.Update(false);
+        Assert.That(controller.CurrentTarget, Is.SameAs(center));
+
+        controller.ToggleLock();
+
+        Assert.That(controller.IsLockedOn, Is.True);
+        Assert.That(controller.CurrentTarget, Is.SameAs(center), "硬锁与软锁共用索敌规则，按中键只置模式位，不该换目标。");
+    }
+
+    [Test]
+    public void TurningOffLockLeavesTheSoftTargetNextFrame()
+    {
+        Targetable center = CreateTarget(new Vector3(0f, 0f, 10f));
+        MechaLockOnController controller = CreateController();
+        controller.Update(false);
+        controller.ToggleLock();
+        Assert.That(controller.IsLockedOn, Is.True);
+
+        controller.ToggleLock();
+        Assert.That(controller.IsLockedOn, Is.False);
+        Assert.That(controller.CurrentTarget, Is.Null, "关闭锁定的当帧必须清空目标。");
+
+        controller.Update(false);
+
+        Assert.That(controller.IsLockedOn, Is.False);
+        Assert.That(controller.CurrentTarget, Is.SameAs(center), "下一帧软锁应重新选中同一目标。");
+    }
+
+    [Test]
     public void TogglingOffClearsBothModeAndTarget()
     {
         CreateTarget(new Vector3(0f, 0f, 10f));
@@ -249,6 +296,8 @@ public class MechaLockOnTests
 
         Assert.That(controller.IsLockedOn, Is.False, "中键第二次按下必须关掉锁定模式。");
         Assert.That(controller.CurrentTarget, Is.Null);
+
+        // 只验证关闭当帧；下一帧软锁会重新选中目标，见 TurningOffLockLeavesTheSoftTargetNextFrame。
     }
 
     [Test]

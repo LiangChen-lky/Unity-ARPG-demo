@@ -250,7 +250,7 @@ CameraController.Update(LockOnController.IsLockedOn ? LockOnController.CurrentTa
 
 三个用例分别守住软锁的三条硬约束。
 
-- [ ] **Step 1: 软锁在没有按中键时也选目标**
+- [x] **Step 1: 软锁在没有按中键时也选目标**
 
 ```csharp
 [Test]
@@ -268,7 +268,7 @@ public void SelectsTargetWithoutPressingMiddleButton()
 }
 ```
 
-- [ ] **Step 2: 按中键不改变已选中的目标**
+- [x] **Step 2: 按中键不改变已选中的目标**
 
 ```csharp
 [Test]
@@ -286,7 +286,7 @@ public void TogglingLockOnKeepsTheSelectedTarget()
 }
 ```
 
-- [ ] **Step 3: 关掉硬锁后下一帧回到软锁**
+- [x] **Step 3: 关掉硬锁后下一帧回到软锁**
 
 ```csharp
 [Test]
@@ -309,7 +309,7 @@ public void TurningOffLockLeavesTheSoftTargetNextFrame()
 }
 ```
 
-- [ ] **Step 4: 修正既有测试的误导性注释**
+- [x] **Step 4: 修正既有测试的误导性注释**
 
 `TogglingOffClearsBothModeAndTarget` 的断言仍然成立（它不调 `Update`，所以看不到下一帧的软锁恢复），但方法名与断言会让后来人以为「关锁 = 没有目标」。在方法体末尾补一行注释：
 
@@ -317,9 +317,9 @@ public void TurningOffLockLeavesTheSoftTargetNextFrame()
 // 只验证关闭当帧；下一帧软锁会重新选中目标，见 TurningOffLockLeavesTheSoftTargetNextFrame。
 ```
 
-- [ ] **Step 5: 跑测试**
+- [x] **Step 5: 跑测试**
 
-`run_tests`（`mode="EditMode"`、`test_names: ["MechaLockOnTests"]`）。**判据只认 `TestResults.xml`**。期望 26/26（21 原有 + Task 1 的 2 例 + 本 Task 的 3 例）。
+`run_tests`（`mode="EditMode"`、`test_names: ["MechaLockOnTests"]`）。**判据只认 `TestResults.xml`**。期望 26/26（21 原有 + Task 1 的 2 例 + 本 Task 的 3 例）。实测 **26/26**（`testcasecount="26" result="Passed"`），三新例均 `result="Passed"`；叠加两个架构护栏 69/69。
 
 ---
 

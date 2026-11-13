@@ -117,6 +117,30 @@ public class MechaLockOnTests
     }
 
     [Test]
+    public void TiesWithinOnePixelAreBrokenByWorldDistance()
+    {
+        // 视口横偏移差 4.87e-4（约 0.94 像素，在 5e-4 容差内）：必须由世界距离决胜。
+        CreateTarget(new Vector3(1.99f, 0f, 10f));
+        Targetable nearer = CreateTarget(new Vector3(1f, 0f, 5f));
+
+        Targetable best = FindBestInRect();
+
+        Assert.That(best, Is.SameAs(nearer), "不到一像素的视口差应视为打平，由世界距离（5.099 m < 10.196 m）决胜。");
+    }
+
+    [Test]
+    public void DifferencesBeyondOnePixelAreNotTies()
+    {
+        // 视口横偏移差 9.74e-4（约 1.87 像素，已超出 5e-4 容差）：按更靠中心选，即使它更远。
+        Targetable centered = CreateTarget(new Vector3(1.98f, 0f, 10f));
+        CreateTarget(new Vector3(1f, 0f, 5f));
+
+        Targetable best = FindBestInRect();
+
+        Assert.That(best, Is.SameAs(centered), "超过一像素的视口优势应直接胜出，不该被世界距离翻盘。");
+    }
+
+    [Test]
     public void ReleasingTheCameraReselectsWithoutHysteresis()
     {
         Targetable left = CreateTarget(new Vector3(0f, 0f, 10f));

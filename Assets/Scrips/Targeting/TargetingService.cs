@@ -11,6 +11,9 @@ public class TargetingService
     // 本轮候选数量，由 CollectCandidates 写入、PickBestInRect 读取。
     private int candidateCount;
 
+    // 视口距离视为打平的容差，折算到 1920 px 宽约 1 像素。
+    private const float ViewportTieTolerance = 5e-4f;
+
     // 以 origin 为中心搜索最靠近屏幕中心的可锁定目标；找不到时返回 null。
     // camera 用于真实的视口投影：既剔除相机后方目标，也据屏幕中心距离评分。
     public Targetable FindBestTarget(
@@ -193,15 +196,17 @@ public class TargetingService
             }
 
             float viewportDistance = offset.magnitude;
-            if (viewportDistance > bestViewportDistance)
+
+            // 超出容差才算更差，否则候选要在下面的打平分支里用世界距离竞争。
+            if (viewportDistance > bestViewportDistance + ViewportTieTolerance)
             {
                 continue;
             }
 
             float distanceSqr = (targetable.LockPoint.position - origin).sqrMagnitude;
 
-            if (viewportDistance < bestViewportDistance - Mathf.Epsilon
-                || (Mathf.Abs(viewportDistance - bestViewportDistance) <= Mathf.Epsilon
+            if (viewportDistance < bestViewportDistance - ViewportTieTolerance
+                || (Mathf.Abs(viewportDistance - bestViewportDistance) <= ViewportTieTolerance
                     && distanceSqr < bestDistanceSqr))
             {
                 best = targetable;

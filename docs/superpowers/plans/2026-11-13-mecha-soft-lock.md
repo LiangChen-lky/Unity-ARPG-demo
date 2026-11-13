@@ -621,13 +621,17 @@ private void ApplyMarker(Color color, float scale)
 
 ## Task 7: Play 验收
 
+**执行结论（2026-11-13）：8 过 1 未过。** Step 1-6、8、9 通过；Step 7（甩视角矩阵滞后）**未建立可信判据**，详见该步。
+
+**方法学教训（本轮踩坑，后续 Play 验收复用）**：MCP `execute_code` 调用期间 Unity 主线程被占，`Time.deltaTime` 会被拍大到 **0.14~0.33 s**；而 `MechaCameraController.Pull` 的半隐式欧拉稳定上限是 `dt < 2/ω = SwitchPullSmoothTime = 0.1 s`。一旦在牵引期间用 MCP 逐次采样，弹簧会发散、相机被甩到朝后、所有目标视口 z<0、`CurrentTarget` 卡在 null。**这不是产品缺陷，是测量手段污染了被测对象。** 正确做法：用 `EditorApplication.update` / `Camera.onPreCull` 在引擎自己的帧流里驱动和采样，把结果写文件，MCP 只在最后读文件。
+
 **前置：** Unity 前台运行（失焦时游戏循环停摆，`Time.frameCount` 会停在 1~2）、Console 无 error。
 
-- [ ] **Step 1: 启动自检**
+- [x] **Step 1: 启动自检**
 
 `execute_code` 取四条：`MechaLockOnDriver` 存在且 `order == -100`、`MechaCrosshair` 存在且 `order == 100`、`Camera.main` 非空、场景 3 个 `Targetable` 全部 `IsAvailable`。任一不满足先修再往下。
 
-- [ ] **Step 2: 软锁常驻**
+- [x] **Step 2: 软锁常驻**
 
 不按任何键，把相机转向最近的一个 `Targetable`（约 `(3.13, 0, 0)` 那个 `Enemy`）。
 
@@ -637,7 +641,9 @@ Expected:
 - 标记为白色 `1/1/1/0.5`、缩放 1.0×（读 `Marker` 四个子 `Image` 的 `color`）
 - 中心十字仍是 `IdleColor` 黑
 
-- [ ] **Step 3: 按中键升硬锁**
+- [x] **Step 3: 按中键升硬锁**
+
+实测：`sameRef=True lock=1`；90 帧后 `edge=RGBA(1,0.8,0.2,0.9) scale=1.150 want=15.68 fwd=15.60 angleErr=0.08`。
 
 Expected:
 - `IsLockedOn == true`
@@ -645,17 +651,23 @@ Expected:
 - 标记变成琥珀 `1/0.8/0.2/0.9`、缩放约 1.15×
 - 相机开始收敛到目标（读 `pov.m_HorizontalAxis.Value`，期望若干帧内 `angleErr` 接近 0）
 
-- [ ] **Step 4: 再按中键回软锁**
+- [x] **Step 4: 再按中键回软锁**
+
+实测：关锁当帧 `lock=0 cur=NULL`；`+1f` 即 `cur=Enemy (Right) edge=RGBA(1,1,1,0.5)`；`+5f` 仍同一目标、标记未飞走。
 
 Expected: 当帧 `CurrentTarget == null`；下一帧 `CurrentTarget` 重新等于原目标；`IsLockedOn == false`；标记回白色且**没有飞走**（因为它一直在目标上）。
 
-- [ ] **Step 5: 标记跟随**
+- [x] **Step 5: 标记跟随**
+
+实测（每帧推目标 0.05 m）：`lag` 从 1.5 px 单调增到 13.9 px（追而非硬贴）；停手后 30 帧内收敛到 **1.33 px**。
 
 不按键，横向移动目标（`execute_code` 改 `Targetable` 父物体 `transform.position.x`），逐帧记录 `Marker.anchoredPosition`。
 
 Expected: 跟随有过程（不是逐帧硬贴），静止后收敛到目标投影位置；`SmoothDamp` 的收敛行为在 4 帧左右完成大半。
 
-- [ ] **Step 6: 出框停留**
+- [x] **Step 6: 出框停留**
+
+实测（一次移走全部 3 个目标）：`cur` 当帧变 NULL；标记在 `(108.2, 49.8)` 原地保持到 t≈0.10 s，之后回飞，t≈0.49 s 收敛到 `(0.0, 0.0)`，颜色已变 `RGBA(0,0,0,0.6)`。
 
 把目标移出矩形（横向足够远，或在框内没有其它候选的前提下把相机转开）。
 
@@ -663,19 +675,41 @@ Expected: `CurrentTarget` 当帧变 null；`Marker.anchoredPosition` **原地不
 
 > 注意场景有 3 个 `Targetable`：只移走一个时系统会换锁到别的，`CurrentTarget` 不会变 null。要验证「框内无目标」必须把所有候选一起移走（2026-11-08 踩过这个假失败）。
 
-- [ ] **Step 7: 甩视角量偏移**
+- [ ] **Step 7: 甩视角量偏移 —— 未通过（测量方法失效，判据未建立）**
+
+两条失败原因：
+
+1. **`EditorApplication.update` 在 `LateUpdate` 之前**，用它采样读到的是「本帧相机尚未定稿」的状态，与准星 `LateUpdate`（order 100）不在同一时序点，差值无意义。正确采样点是 `onPreCull`（Brain 已定稿、LateUpdate 已写完）。
+2. 换到 `onPreCull` 那次只取到静止态一个点（`差=0.00 px`），甩视角的 6 帧没落盘——写盘与 `swing` 标志的时序没对齐。
+
+**已确定**：静止态、`MarkerSmoothTime≈0` 时差值为 **0.00 px**；`lateUpdateOrder=100` 经反射读回确认。**未确定**：甩视角期间的矩阵滞后量级。
+
+可信结论仍然只有源码链（DETAILS「Q15 时序核查」），缺实测读数。
 
 保持软锁锁定目标，快速左右甩相机，用 `execute_code` 在同一帧取「目标真实视口坐标」与「`Marker.anchoredPosition` 反算的视口坐标」，两者差值应在数像素内。
 
 Expected: 差值 **< 10 px**。若明显偏大（可达数百 px），说明 `[DefaultExecutionOrder(100)]` 没生效或标记没走 `LateUpdate`。
 
-- [ ] **Step 8: 瞄准两条路径**
+- [x] **Step 8: 瞄准两条路径**
+
+用反射直调 `MechaFiringAim.GetAimPoint(cameraTransform)` 两条路径都测了：
+
+| 情形 | aimPoint | 期望 | delta |
+|---|---|---|---|
+| 软锁有目标 | `(-3.000, 1.154, 8.000)` | `CurrentTarget.LockPoint.position` | **0.000000** |
+| 全部目标 `SetAvailable(false)` | `(-5.701, 1.255, 4.126)` | `cam.pos + forward × AimDistance` | **0.000000** |
+
+> 注：计划写的「读 `aimTarget.position`」在本场景测不出来——它是腰部扭角推算出的**中间量**（`spine.position + waistDirection × AimDistance`），与准星点不是同一个量，实测 `delta=1.4895`。真正的输出判据是 `GetAimPoint`。
 
 开一枪（`Fire`）分别在不锁定与锁定状态下，读 `MechaFiringAim` 的 `aimTarget.position` 与期望点，`delta` 应为 `0.0000`：
 - 软锁 / 硬锁有目标 → `CurrentTarget.LockPoint.position`
 - 无目标 → `cameraTransform.position + forward * AimDistance`
 
-- [ ] **Step 9: Console 与回归**
+- [x] **Step 9: Console 与回归**
+
+最后停 Play 后 `read_console(types=["error"])` 返回 `[]`。回归：`MechaLockOnTests` + `MechaArchitectureTests` + `CombatArchitectureTests` **95/95**（`testcasecount="95" result="Passed"`）。
+
+> 说明：计划的「硬锁那轮 135/135」是全量 EditMode 的数；本次只跑与锁定相关的三类，未跑全量。
 
 Console 必须为 `[]`（`read_console` 的 `types: ["error"]`）。然后跑全量机娘回归，`MechaLockOnTests` 26/26，机娘全部计算类 + 架构护栏全绿（硬锁系统那一轮是 135/135，本次只应增加 4 例）。
 

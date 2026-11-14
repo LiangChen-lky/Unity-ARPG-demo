@@ -135,6 +135,7 @@ MonoBehaviour:
         <Lifetime>k__BackingField: 0.5
     <SprintData>k__BackingField:
       <Speed>k__BackingField: 8.5
+      <ExitInputGrace>k__BackingField: 0.12
       <Animation>k__BackingField:
         _FadeDuration: 0.2
         _Speed: 1

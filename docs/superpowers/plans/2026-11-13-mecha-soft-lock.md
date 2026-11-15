@@ -607,11 +607,15 @@ private void ApplyMarker(Color color, float scale)
 
 **几个必须理解的细节：**
 
-1. **坐标系**：`Marker` 的锚点是 `(0.5, 0.5)`，所以 `anchoredPosition` 天然就是「相对屏幕中心的偏移（canvas 单位）」。这里用 `rootCanvas.pixelRect` 而不是 `Screen.width/height`，是因为 CanvasScaler 在 1920×1080 参考分辨率下会缩放，`pixelRect` 是缩放后的实际像素尺寸。
+1. **坐标系**：`Marker` 的锚点是 `(0.5, 0.5)`，所以 `anchoredPosition` 天然就是「相对屏幕中心的偏移（canvas 单位）」。**乘法必须是画布单位**：用 `((RectTransform)rootCanvas.transform).rect`（本例 1920×934.27），不是 `rootCanvas.pixelRect`（1418×690）。
 2. **`Marker.localScale` 的插值**用的是和位移同一条指数曲线（`1 - exp(-dt/T)`），保证缩放和位移同步收尾；不要用 `Mathf.Lerp(a, b, dt)`——那样帧率一变速度就变。
 3. **`hasMarker` 只在「曾经有目标」时有效**：进入场景时 `hasMarker = false`，第一次 `Update` 没有目标就直走 `wanted = zero` 分支，不会误触停留逻辑。
 4. **`holdRemaining` 在每次有目标时重置为 `MarkerHoldTime`**，所以目标只是抖出框一帧时，标记原地不动。
 5. ~~**`ApplyMarker` 里遍历 `Marker.childCount` 而不是新存一个 `Image[]`**：四条边是 `LockMarker` 的子物体，用 `childCount` 就够，不新增字段。~~
+
+> **2026-11-15 修订（第 1 条是 bug，不只是措辞）**：`pixelRect` 与 `rect` 在 CanvasScaler 下不相等，用错了单位后标记会按 `Screen/CSS` 比例偏离目标，**偏移量与离屏幕中心的距离成正比**——静止在中心时误差 ≈ 4 px 看不出来，一旦目标偏到 0.76 视口处误差就到 **96 px**。用户报「软锁状态下角色移动后 UI 会偏离锁定对象」，实测复现：`Screen=1418×690`、`scaleFactor=0.7385`、`canvas.pixelRect=1418×690`、`canvasRect.rect=1920×934.27`，两套单位比值 1.354，实测屏幕误差 96.45 px，`deltaXY=(-96.36, 4.14)`。改成 `rect` 后四个位置（含 ±8 m 横移、上下 4 m、近距 5 m）`SCREEN_ERR_PX` 全为 **0.00**，101/101 测试通过。
+>
+> 判据：`RectTransformUtility.WorldToScreenPoint(null, Marker.position)` 与 `camera.WorldToScreenPoint(target.LockPoint.position)` 的距离，这才是「标记有没有落在目标上」的唯一度量；比 `anchoredPosition` 与期望值更直接。
 
 > **2026-11-13 修订**：第 5 条已作废。用户看过实际效果后要求把「四条边围成的方框」改成「四角各一个 ∟ 括号」，于是 `LockMarker` 变成 4 个 `Corner*` 子物体、每个再带 `H_*`/`V_*` 两条臂，共 8 个 `Image`，层级深了一层。`childCount` 不能再直接当「边的数量」用，改为 `Awake` 里 `GetComponentsInChildren<Image>(true)` 缓存成 `markerEdges`，`ApplyMarker` 只遍历这个数组——顺带避免每帧 `GetChild + GetComponent`。
 

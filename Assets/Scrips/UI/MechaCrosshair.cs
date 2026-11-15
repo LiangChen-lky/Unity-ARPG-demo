@@ -127,7 +127,8 @@ public class MechaCrosshair : MonoBehaviour
     private Vector2 ProjectToCanvas(Vector3 worldPosition)
     {
         Vector3 viewport = viewCamera.WorldToViewportPoint(worldPosition);
-        Rect rect = rootCanvas.pixelRect;
+        // anchoredPosition 是画布单位，必须用画布的 rect 而不是像素尺寸，否则缩放后偏移会随距离放大。
+        Rect rect = ((RectTransform)rootCanvas.transform).rect;
         return new Vector2((viewport.x - 0.5f) * rect.width, (viewport.y - 0.5f) * rect.height);
     }
 

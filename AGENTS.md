@@ -192,6 +192,18 @@ rather than snaps, and a target that leaves the rect parks it for
 frame, only the motion is deferred. Without the hold, an edge-hugging target
 makes the brackets sweep the half-width of the rect every few frames.
 
+The projection unit is the canvas unit, not the pixel: `anchoredPosition` is
+measured in the scaled canvas, so the viewport offset is multiplied by
+`((RectTransform)rootCanvas.transform).rect`, never by `Canvas.pixelRect`.
+The two differ whenever `CanvasScaler` scales (here 1920x934.27 against
+1418x690, a ratio of 1.35), and because the error scales with the distance from
+screen centre it is invisible on a centred target and grows to ~96 px at 0.76
+viewport — the symptom is "the marker drifts off the target while the mecha
+moves". The pass criterion is the distance between
+`RectTransformUtility.WorldToScreenPoint(null, Marker.position)` and
+`camera.WorldToScreenPoint(target.LockPoint.position)`, which is 0.00 px at
+every target position once the unit is right.
+
 **Input intent.** `MechaInputReader` (`Utilities/Input/`) is the only code that
 touches `MechaActions`, and the only code that knows the device. It translates
 input into an immutable `MechaIntent` (`Move`, `Gear`, `ThrottleHeld`,

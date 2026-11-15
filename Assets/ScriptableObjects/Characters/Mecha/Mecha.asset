@@ -114,7 +114,7 @@ MonoBehaviour:
     <DashData>k__BackingField:
       <Animation>k__BackingField:
         _FadeDuration: 0.25
-        _Speed: 1
+        _Speed: 0.5
         _Events:
           _NormalizedTimes:
           - 1
@@ -134,7 +134,7 @@ MonoBehaviour:
         <FollowAnchor>k__BackingField: 1
         <Lifetime>k__BackingField: 0.5
     <SprintData>k__BackingField:
-      <Speed>k__BackingField: 8.5
+      <Speed>k__BackingField: 13
       <ExitInputGrace>k__BackingField: 0.12
       <Animation>k__BackingField:
         _FadeDuration: 0.2

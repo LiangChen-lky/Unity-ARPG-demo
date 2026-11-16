@@ -29,6 +29,9 @@ public class MechaCrosshair : MonoBehaviour
     private Image[] markerEdges;
     private Vector2 markerPosition;
     private Vector2 markerVelocity;
+    private Vector2 previousWanted;
+    private Targetable previousTarget;
+    private bool hasPreviousWanted;
     private float holdRemaining;
     private bool hasMarker;
     private float markerScale;
@@ -99,6 +102,9 @@ public class MechaCrosshair : MonoBehaviour
 
         if (target == null)
         {
+            previousTarget = null;
+            hasPreviousWanted = false;
+
             // 目标刚离开时先原地停一会，避免贴边徘徊导致标记在目标与中心之间来回飞。
             if (hasMarker && holdRemaining > 0f)
             {
@@ -115,9 +121,27 @@ public class MechaCrosshair : MonoBehaviour
         {
             hasMarker = true;
             holdRemaining = MarkerHoldTime;
-            wanted = ProjectToCanvas(target.LockPoint.position);
+            Vector2 projected = ProjectToCanvas(target.LockPoint.position);
             wantedColor = isLockedOn ? LockedColor : SoftColor;
             wantedScale = isLockedOn ? MarkerLockedScale : 1f;
+
+            // 换目标时两个投影之差不是速度，先断开一帧再重新起算。
+            if (target != previousTarget)
+            {
+                hasPreviousWanted = false;
+                previousTarget = target;
+            }
+
+            // 平滑追匀速目标会恒定落后「屏幕速度 × 平滑时间」，按本帧位移把目标提前这个量补回来。
+            wanted = projected;
+            if (hasPreviousWanted && Time.deltaTime > 0f)
+            {
+                float lookAhead = Mathf.Max(0f, MarkerSmoothTime - Time.deltaTime * 0.5f);
+                wanted = projected + (projected - previousWanted) / Time.deltaTime * lookAhead;
+            }
+
+            previousWanted = projected;
+            hasPreviousWanted = true;
         }
 
         markerPosition = Vector2.SmoothDamp(markerPosition, wanted, ref markerVelocity, MarkerSmoothTime);

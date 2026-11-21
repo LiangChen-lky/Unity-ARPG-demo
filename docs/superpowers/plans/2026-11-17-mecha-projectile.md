@@ -478,7 +478,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 
 > **为什么它在角色侧而不是 `Weapons/`：** 这个类在 `Awake` 里写 `GetComponent<MechaPlayer>()`，并用 `mecha.name` 拼报错文本——它认识的类型是机娘。而 `Weapons/` 当前的边界是「不认识任何角色」：`Sword` 与 `Firearm` 里出现的角色词全在注释里。把它放进 `Weapons/Firearms/`，`Weapons/` 就从「可被任何角色使用」退化成「只服务机娘」。同理，它与 `MechaEffectController`、`MechaLockOnDriver` 是同一类东西：都 `[RequireComponent(typeof(MechaPlayer))]`、都直接读 `mecha.XXX`，而这两个都在 `MechaPlayer/Utilities/` 下。
 
-- [ ] **Step 1: 写挂载组件**
+- [x] **Step 1: 写挂载组件**
 
 新建 `Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaWeaponMount.cs`：
 
@@ -556,7 +556,7 @@ public class MechaWeaponMount : MonoBehaviour
 }
 ```
 
-- [ ] **Step 2: 接进组合根**
+- [x] **Step 2: 接进组合根**
 
 `MechaPlayer.cs` 在 `LockOnDriver` 属性（`:35`）下方加：
 
@@ -581,7 +581,7 @@ public class MechaWeaponMount : MonoBehaviour
         WeaponMount.Remount();
 ```
 
-- [ ] **Step 3: 编译**
+- [x] **Step 3: 编译**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore

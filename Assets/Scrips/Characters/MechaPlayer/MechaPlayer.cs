@@ -34,6 +34,8 @@ public class MechaPlayer : MonoBehaviour
 
     public MechaLockOnDriver LockOnDriver { get; private set; }
 
+    public MechaWeaponMount WeaponMount { get; private set; }
+
     private void Awake()
     {
         ResolveDependencies();
@@ -70,6 +72,7 @@ public class MechaPlayer : MonoBehaviour
 
     private void Start()
     {
+        WeaponMount.Remount();
         FiringStateMachine.BuildAim();
 
         MovementStateMachine.ChangeState(MovementStateMachine.IdlingState);
@@ -107,6 +110,13 @@ public class MechaPlayer : MonoBehaviour
         {
             throw new InvalidOperationException(
                 nameof(MechaPlayer) + " 所在物体缺少 " + nameof(MechaLockOnDriver) + "，锁定与相机跟随都不会运行。");
+        }
+
+        WeaponMount = GetComponent<MechaWeaponMount>();
+        if (WeaponMount == null)
+        {
+            throw new InvalidOperationException(
+                nameof(MechaPlayer) + " 所在物体缺少 " + nameof(MechaWeaponMount) + "，武器不会生成。");
         }
     }
 }

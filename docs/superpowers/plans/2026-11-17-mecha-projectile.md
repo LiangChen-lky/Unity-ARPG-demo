@@ -655,7 +655,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 **Files:**
 - Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/Firing/MechaFiringAim.cs:79`
 
-- [ ] **Step 1: 加只读属性**
+- [x] **Step 1: 加只读属性**
 
 `MechaFiringAim.cs` 在 `Update()` 收尾（`:79` 的 `}`）之后加：
 
@@ -666,7 +666,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 
 `GetAimPoint` 保持 `private`，签名不动。
 
-- [ ] **Step 2: 编译**
+- [x] **Step 2: 编译**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore

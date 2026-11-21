@@ -78,6 +78,9 @@ public class MechaFiringAim
         elbowHint.position = leftUpperArm.position + handDirection * 0.3f + Vector3.down * 0.6f;
     }
 
+    // 开火与瞄准必须共用同一个瞄准点，否则腰部被限幅钳到界时枪口方向会与准星分叉。
+    public Vector3 AimPoint => GetAimPoint(mecha.MainCameraTransform);
+
     // 有可锁定目标就瞄它，否则取相机前方一段距离上的点。
     private Vector3 GetAimPoint(Transform cameraTransform)
     {

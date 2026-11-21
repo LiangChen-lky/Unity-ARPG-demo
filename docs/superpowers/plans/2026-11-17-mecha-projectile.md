@@ -627,7 +627,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 **Files:**
 - Modify: `Assets/Scrips/Characters/MechaPlayer/Data/States/Firing/MechaFiringData.cs:29`
 
-- [ ] **Step 1: 加字段**
+- [x] **Step 1: 加字段**
 
 `MechaFiringData.cs` 在 `HandTargetDistance`（`:29`）之后、类内收尾处加：
 
@@ -640,7 +640,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 
 `[Range]` 已经封住 Inspector 的输入区间，属性本身是 `private set`、外人改不到，所以**不加运行期校验**。真被写坏时的表现是「子弹永远不出膛」（`NormalizedTime < ShootTime` 恒成立）或「进状态当帧就出膛」，一按扳机就能发现——属于会自己暴露的错误，不做防御。
 
-- [ ] **Step 2: 编译**
+- [x] **Step 2: 编译**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore

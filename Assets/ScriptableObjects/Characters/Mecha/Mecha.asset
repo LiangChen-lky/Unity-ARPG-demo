@@ -2208,6 +2208,7 @@ MonoBehaviour:
     <AimAxis>k__BackingField: 1
     <TwistLimits>k__BackingField: {x: -90, y: 90}
     <HandTargetDistance>k__BackingField: 1
+    <ShootTime>k__BackingField: 0.35
   <LockOnData>k__BackingField:
     <ViewportSize>k__BackingField: {x: 0.6, y: 0.5}
     <MaximumDistance>k__BackingField: 30

@@ -27,4 +27,9 @@ public class MechaFiringData
     [field: Tooltip("左臂 IK 目标距肩部的米数；越近越保留弯肘。")]
     [field: SerializeField]
     public float HandTargetDistance { get; private set; } = 1f;
+
+    [field: Tooltip("开火剪辑的归一化进度：到这里才真正射出子弹，用来对齐抬枪动作。")]
+    [field: Range(0f, 0.99f)]
+    [field: SerializeField]
+    public float ShootTime { get; private set; } = 0.35f;
 }

@@ -2458,6 +2458,7 @@ GameObject:
   - component: {fileID: 727762879}
   - component: {fileID: 727762880}
   - component: {fileID: 727762881}
+  - component: {fileID: 727762882}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -2623,6 +2624,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b06ef0a2c72eddb429c829a6d4753b76, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MechaLockOnDriver
+--- !u!114 &727762882
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 727762870}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28e3d90f932e0a74a8b3177c4e55375e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MechaWeaponMount
+  <WeaponPrefab>k__BackingField: {fileID: 487906212354016620, guid: 89f2a6925b223024db76faf88c149a2d,
+    type: 3}
 --- !u!1 &767594228
 GameObject:
   m_ObjectHideFlags: 0

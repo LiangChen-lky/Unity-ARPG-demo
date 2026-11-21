@@ -597,13 +597,13 @@ dotnet build Assembly-CSharp.csproj --no-restore
 - Modify: `Assets/Scenes/MechaSandbox.unity`（通过 Inspector）
 - Modify: `Assets/Prefabs/Characters/Players/*.prefab`（节点改名）
 
-- [ ] **Step 1: 给 `Player` 加挂载组件**
+- [x] **Step 1: 给 `Player` 加挂载组件**
 
 1. 打开 `Assets/Scenes/MechaSandbox.unity`。
 2. 选 `Player` 根物体，`Add Component` 加 `MechaWeaponMount`。
 3. `WeaponPrefab` 拖 `Assets/Prefabs/Weapons/Firearm_Test.prefab`。
 
-- [ ] **Step 2: 模型挂点改名**
+- [x] **Step 2: 模型挂点改名**
 
 在场景里展开 `Player` 下的洁塔薇模型实例，找到 `Right wrist/WeaponAttacking`（父链 `Right wrist ← Right elbow ← Right arm ← Right shoulder ← Chest ← Spine`，相对手腕位置 `(0, 0.202, 0)`），**改名为 `WeaponSocket`**。
 
@@ -616,7 +616,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 
 > `SampleScene` 里 `Sword.WeaponAttackingPosition` 是对这个 Transform 的 `fileID` 序列化引用，**改名不影响它**，不需要重绑。
 
-- [ ] **Step 3: 进 Play 验挂载**
+- [x] **Step 3: 进 Play 验挂载**
 
 进 Play，展开 `Player/洁塔薇_泛用式_破晓/.../Right wrist/WeaponSocket`，应出现 `Firearm_Test(Clone)` 且位置与 `WeaponSocket` 重合。Console 无异常。退出 Play。
 

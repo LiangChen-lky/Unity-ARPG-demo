@@ -260,7 +260,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 **Files:**
 - Modify: `Assets/Scrips/Weapons/Firearms/Projectile.cs`
 
-- [ ] **Step 1: 补字段**
+- [x] **Step 1: 补字段**
 
 在 `Projectile.cs` 的 `public class Projectile : MonoBehaviour` 之后、`TryFindHit` 之前插入：
 
@@ -292,7 +292,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 ```
 
-- [ ] **Step 2: 补 `Initialize` 与 `Update`**
+- [x] **Step 2: 补 `Initialize` 与 `Update`**
 
 在 `TryFindHit` 方法之后（类内）追加：
 
@@ -350,7 +350,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
     }
 ```
 
-- [ ] **Step 3: 编译并回归**
+- [x] **Step 3: 编译并回归**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -359,7 +359,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 期望两个程序集 0 error；`ProjectileTests` 仍 3/3。
 
-- [ ] **Step 4: 建弹丸预制体（手工，约 2 分钟）**
+- [x] **Step 4: 建弹丸预制体（手工，约 2 分钟）**
 
 在 Unity 里：
 
@@ -370,7 +370,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 5. 底下挂一个球体子物体当占位外观（Scale 0.15，材质随意），或先留空。
 6. 拖进 `Assets/Prefabs/Combat/` 存成预制体，从场景里删掉临时对象。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add Assets/Scrips/Weapons/Firearms Assets/Tests/Editor/ProjectileTests.cs Assets/Prefabs/Combat

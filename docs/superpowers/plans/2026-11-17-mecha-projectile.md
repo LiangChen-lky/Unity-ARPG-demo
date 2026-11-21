@@ -385,7 +385,7 @@ git commit -m "子弹：弹丸本体与扫掠判定，命中跳过发射者"
 - Create: `Assets/Scrips/Weapons/Firearms/IFirearm.cs`
 - Create: `Assets/Scrips/Weapons/Firearms/Firearm.cs`
 
-- [ ] **Step 1: 写契约**
+- [x] **Step 1: 写契约**
 
 新建 `Assets/Scrips/Weapons/Firearms/IFirearm.cs`：
 
@@ -399,7 +399,7 @@ public interface IFirearm
 }
 ```
 
-- [ ] **Step 2: 写实现**
+- [x] **Step 2: 写实现**
 
 新建 `Assets/Scrips/Weapons/Firearms/Firearm.cs`：
 
@@ -449,7 +449,7 @@ public class Firearm : MonoBehaviour, IFirearm
 
 > **为什么 `Muzzle` / `ProjectilePrefab` 的空检查要留：** 不检查也会在 `Instantiate` 处抛 `NullReferenceException`，但那段报错不告诉你缺的是哪个字段。这与 `ShootTime` 越界不同——后者一按扳机就表现为「打不出子弹」，直接可见，所以不做防御；前者表现为一堆引擎栈，需要人翻代码找原因。
 
-- [ ] **Step 3: 编译**
+- [x] **Step 3: 编译**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -457,7 +457,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 
 期望 0 error。
 
-- [ ] **Step 4: 建武器预制体（手工，约 3 分钟）**
+- [x] **Step 4: 建武器预制体（手工，约 3 分钟）**
 
 在 Unity 里：
 

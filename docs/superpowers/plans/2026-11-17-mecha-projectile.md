@@ -70,10 +70,12 @@ Assets/Tests/Editor/
     ProjectileTests.cs                         # 新建：判定三例
     MechaArchitectureTests.cs                  # 改：+两条护栏
 
-Assets/Prefabs/
-    Combat/Projectile_Test.prefab              # 新建（手工）
-    Weapons/Firearm_Test.prefab                # 新建（手工）
+Assets/Prefabs/Weapons/
+    Firearm_Test.prefab                        # 新建（手工）
+    Projectile_Test.prefab                     # 新建（手工）
 ```
+
+> 预制体按源码目录镜像：`Weapons/` 平铺。出现第二把枪或多颗弹时一次性切成 `Weapons/Firearms/<武器族>/`（枪与自己的弹同目录），共用弹放 `Weapons/Firearms/Projectiles/`；不要边加边挪。
 
 **职责边界：** `MechaWeaponMount` 只回答「枪挂在哪、从哪个预制体来」；`Firearm` 只回答「从哪打、打什么」；`Projectile` 只回答「怎么飞、打中谁、打完怎么结算」。三者互不引用对方的内部状态。
 
@@ -363,17 +365,17 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 在 Unity 里：
 
-1. `Assets/Prefabs/` 下新建目录 `Combat`。
+1. `Assets/Prefabs/` 下新建目录 `Weapons`。
 2. 新建空 GameObject，命名 `Projectile_Test`，加 `Projectile` 组件。
 3. 字段保留默认（Speed 200 / HitRadius 0.08 / MaxDistance 60 / Lifetime 2 / Damage 10 / Force Medium）。
 4. **不要**加 Collider、不要加 Rigidbody。
 5. 底下挂一个球体子物体当占位外观（Scale 0.15，材质随意），或先留空。
-6. 拖进 `Assets/Prefabs/Combat/` 存成预制体，从场景里删掉临时对象。
+6. 拖进 `Assets/Prefabs/Weapons/` 存成预制体，从场景里删掉临时对象。
 
 - [x] **Step 5: 提交**
 
 ```bash
-git add Assets/Scrips/Weapons/Firearms Assets/Tests/Editor/ProjectileTests.cs Assets/Prefabs/Combat
+git add Assets/Scrips/Weapons/Firearms Assets/Tests/Editor/ProjectileTests.cs Assets/Prefabs/Weapons
 git commit -m "子弹：弹丸本体与扫掠判定，命中跳过发射者"
 ```
 
@@ -681,7 +683,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 **Files:**
 - Modify: `Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/State/MechaFireShootingState.cs`
 
-- [ ] **Step 1: 加 `fired` 标记与 `Update`**
+- [x] **Step 1: 加 `fired` 标记与 `Update`**
 
 `MechaFireShootingState.cs` 改为：
 
@@ -742,7 +744,7 @@ public class MechaFireShootingState : MechaFireState
 
 `base.Update()` 保持 `MechaFiringAim` 每帧更新，这是锁定目标时枪口跟手的前提。
 
-- [ ] **Step 2: 编译**
+- [x] **Step 2: 编译**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -751,7 +753,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 期望两个程序集 0 error。
 
-- [ ] **Step 3: 回归已有护栏**
+- [x] **Step 3: 回归已有护栏**
 
 ```powershell
 & "<UnityEditorPath>\Unity.exe" -batchmode -runTests -projectPath . `
@@ -907,7 +909,7 @@ own yet, so bullets aimed at the player do nothing.
 |---|---|
 | Q1 实体弹丸 + 扫掠 | Task 1/2 `Projectile.TryFindHit` |
 | Q2 `ShootTime` 发射时机（只加字段，不加运行期校验） | Task 6/8 |
-| Q3 弹丸归 `Combat/` | Task 1 路径 |
+| Q3 弹丸归 `Weapons/`（被 :80 的目录定稿推翻，预制体跟随源码） | Task 1/2 路径 |
 | Q4 不建池、实例化收在一处 | `Firearm.Fire` 是唯一弹丸实例化点 |
 | Q5 复用 `HitContext` | Task 2 `ResolveHit` |
 | Q6 枪口在武器预制体 | Task 3 `Firearm.Muzzle` |

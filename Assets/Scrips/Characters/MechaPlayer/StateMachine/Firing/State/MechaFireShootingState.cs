@@ -3,11 +3,13 @@ using Animancer;
 public class MechaFireShootingState : MechaFireState
 {
     private AnimancerState shootingState;
+    private bool fired;
 
     public MechaFireShootingState(MechaFiringStateMachine stateMachine) : base(stateMachine) { }
 
     public override void Enter()
     {
+        fired = false;
         shootingState = Layer.Play(FiringData.Animation, FiringData.Animation.FadeDuration, FadeMode.FromStart);
         shootingState.Events(this).OnEnd = OnShootingEnded;
     }
@@ -22,6 +24,25 @@ public class MechaFireShootingState : MechaFireState
 
         // 淡出层，避免上半身卡在剪辑末帧。
         Layer.StartFade(0f, FiringData.Animation.FadeDuration);
+    }
+
+    public override void Update()
+    {
+        base.Update();
+
+        if (fired || shootingState == null)
+        {
+            return;
+        }
+
+        // 剪辑还没走到抬枪帧就不出膛，否则子弹早于动作。
+        if (shootingState.NormalizedTime < FiringData.ShootTime)
+        {
+            return;
+        }
+
+        fired = true;
+        StateMachine.MechaPlayer.WeaponMount.Weapon.Fire(StateMachine.FiringAim.AimPoint);
     }
 
     private void OnShootingEnded()

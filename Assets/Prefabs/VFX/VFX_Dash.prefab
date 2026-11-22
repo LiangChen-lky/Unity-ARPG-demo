@@ -19519,7 +19519,7 @@ GameObject:
   - component: {fileID: 4580325160271238323}
   - component: {fileID: 129410531225371544}
   m_Layer: 0
-  m_Name: top_down_beam_dot_purple
+  m_Name: VFX_Dash
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

@@ -40,8 +40,7 @@ public class CombatArchitectureTests
         Assert.That(receiveHit.GetParameters()[0].ParameterType, Is.EqualTo(typeof(HitContext)));
         Assert.That(typeof(PlayerAttackData).GetProperty("HitFXList"), Is.Null);
         Assert.That(typeof(PlayerAttackData).GetProperty("HitFXPosition"), Is.Null);
-        Assert.That(typeof(HitReceiverBase).GetProperty("FXPositionList"), Is.Null);
-        Assert.That(typeof(HitReceiverBase).GetProperty("HitFXPosition").PropertyType, Is.EqualTo(typeof(Transform)));
+        Assert.That(typeof(HitReceiverBase).GetProperty("HitFXList"), Is.Null);
     }
 
     [Test]
@@ -86,11 +85,11 @@ public class CombatArchitectureTests
         {
             "Assets/Scrips/Hit/HitContract.cs",
             "Assets/Scrips/Characters/Player/AttackSystem/CombatEffectSpawner.cs",
-            "Assets/Scrips/Characters/Combat/HitFXConfig.cs",
             "Assets/Scrips/Characters/Combat/HitReceiverBase.cs"
         };
         string[] removedNestedCombatPaths =
         {
+            "Assets/Scrips/Characters/Combat/HitFXConfig.cs",
             "Assets/Scrips/Characters/Combat/Contracts/IHitReceiver.cs",
             "Assets/Scrips/Characters/Combat/Contracts/HitContext.cs",
             "Assets/Scrips/Characters/Combat/Contracts/AttackForce.cs",

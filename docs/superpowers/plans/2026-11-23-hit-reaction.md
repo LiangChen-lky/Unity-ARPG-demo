@@ -66,7 +66,7 @@ Assets/ScriptableObjects/Characters/Player/CombatSO/
 - Move: `Assets/Scrips/Characters/Combat/HitContract.cs.meta` → `Assets/Scrips/Hit/HitContract.cs.meta`
 - Modify: `Assets/Tests/Editor/CombatArchitectureTests.cs:87`
 
-- [ ] **Step 1: 建目录并移动（连同 `.meta`）**
+- [x] **Step 1: 建目录并移动（连同 `.meta`）**
 
 ```bash
 mkdir -p Assets/Scrips/Hit
@@ -76,7 +76,7 @@ git mv Assets/Scrips/Characters/Combat/HitContract.cs.meta Assets/Scrips/Hit/Hit
 
 > 必须用 `git mv` 且两件一起搬，`.meta` 丢了 guid 就变。
 
-- [ ] **Step 2: 确认无命名空间、无需改 `using`**
+- [x] **Step 2: 确认无命名空间、无需改 `using`**
 
 ```bash
 grep -c "^namespace" Assets/Scrips/Hit/HitContract.cs
@@ -85,7 +85,7 @@ grep -c "^namespace" Assets/Scrips/Characters/Player/AttackSystem/CombatExecutor
 
 期望：两行都是 `0`。全工程 0 个命名空间声明，移动不需要改任何 `using`，`CombatExecutor.cs` 一行不动。
 
-- [ ] **Step 3: 更新测试里硬编码的路径**
+- [x] **Step 3: 更新测试里硬编码的路径**
 
 `CombatArchitectureTests.cs` 第 87 行，`sharedCombatPaths` 数组第一项：
 
@@ -93,7 +93,7 @@ grep -c "^namespace" Assets/Scrips/Characters/Player/AttackSystem/CombatExecutor
             "Assets/Scrips/Hit/HitContract.cs",
 ```
 
-- [ ] **Step 4: 编译并跑测试**
+- [x] **Step 4: 编译并跑测试**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -123,7 +123,7 @@ git 历史显示它本来就是从 `Player/AttackSystem/Effect/` 搬出来的（
 - Move: `Assets/Scrips/Characters/Combat/CombatEffectSpawner.cs` → `Assets/Scrips/Characters/Player/AttackSystem/CombatEffectSpawner.cs`
 - Move: `Assets/Scrips/Characters/Combat/CombatEffectSpawner.cs.meta` → `Assets/Scrips/Characters/Player/AttackSystem/CombatEffectSpawner.cs.meta`
 
-- [ ] **Step 1: 移动（连同 `.meta`）**
+- [x] **Step 1: 移动（连同 `.meta`）**
 
 ```bash
 git mv Assets/Scrips/Characters/Combat/CombatEffectSpawner.cs \
@@ -132,7 +132,7 @@ git mv Assets/Scrips/Characters/Combat/CombatEffectSpawner.cs.meta \
        Assets/Scrips/Characters/Player/AttackSystem/CombatEffectSpawner.cs.meta
 ```
 
-- [ ] **Step 2: 确认 `CombatExecutor` 无需改动**
+- [x] **Step 2: 确认 `CombatExecutor` 无需改动**
 
 ```bash
 grep -n "ICombatEffectSpawner\|new CombatEffectSpawner" Assets/Scrips/Characters/Player/AttackSystem/CombatExecutor.cs
@@ -140,7 +140,7 @@ grep -n "ICombatEffectSpawner\|new CombatEffectSpawner" Assets/Scrips/Characters
 
 期望输出三行（第 8、18、22 行）。它们靠全局命名空间解析，文件换位置不影响，**`CombatExecutor.cs` 一个字都不用改**。
 
-- [ ] **Step 3: 编译并跑测试**
+- [x] **Step 3: 编译并跑测试**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -151,7 +151,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 期望：两个程序集 `0 Error(s)`；测试全绿（`SharedCombatTypesStayOutsidePlayerAttackSystem` 里 `CombatEffectSpawner.cs` 仍列在「必须存在」表中，但路径需要改——见下）。
 
-- [ ] **Step 4: 更新测试里的路径**
+- [x] **Step 4: 更新测试里的路径**
 
 `CombatArchitectureTests.cs` 第 88 行，`sharedCombatPaths` 数组中：
 
@@ -161,7 +161,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 > 注意：`removedNestedCombatPaths` 里已经有一条 `Assets/Scrips/Characters/Player/AttackSystem/Effect/CombatEffectSpawner.cs`（带 `Effect/` 子目录），那是另一条历史路径，保留不动。
 
-- [ ] **Step 5: 再跑一次测试**
+- [x] **Step 5: 再跑一次测试**
 
 ```powershell
 & "<UnityEditorPath>\Unity.exe" -batchmode -runTests -projectPath . `
@@ -193,7 +193,7 @@ git commit -m "受击：特效播放器归位到唯一消费者所在目录"
 - Delete: `Assets/Scrips/Characters/Combat/HitFXConfig.cs`（+ `.meta`）
 - Modify: `Assets/Scrips/Characters/Combat/HitReceiverBase.cs:7, 29-63`
 
-- [ ] **Step 1: 先让 `HitReceiverBase` 不再依赖 `HitFXConfig`**
+- [x] **Step 1: 先让 `HitReceiverBase` 不再依赖 `HitFXConfig`**
 
 `HitFXConfig.cs` 不能先删——`HitReceiverBase.cs:7` 声明了 `HitFXConfig[] HitFXList`。先把 `HitReceiverBase` 的特效部分整体去掉。
 
@@ -219,7 +219,7 @@ public class HitReceiverBase : MonoBehaviour, IHitReceiver
 
 > 这一步只删特效，保留转身。原因：本任务只处理「特效资产」，转身在 Task 4 随 `EnemyHitReceiver` 一起断。**`EnemyHitReceiver` 此刻仍在调 `base.ReceiveHit`，行为不变。**
 
-- [ ] **Step 2: 编译确认 `HitFXConfig` 已无人引用**
+- [x] **Step 2: 编译确认 `HitFXConfig` 已无人引用**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -233,7 +233,7 @@ grep -rn "HitFXConfig" Assets/Scrips
 
 期望：只剩 `Assets/Scrips/Characters/Combat/HitFXConfig.cs` 自己。
 
-- [ ] **Step 3: 删资产与脚本**
+- [x] **Step 3: 删资产与脚本**
 
 ```bash
 git rm Assets/ScriptableObjects/Characters/Player/CombatSO/EasyHitFXConfig.asset \
@@ -247,7 +247,7 @@ git rm Assets/Scrips/Characters/Combat/HitFXConfig.cs \
        Assets/Scrips/Characters/Combat/HitFXConfig.cs.meta
 ```
 
-- [ ] **Step 4: 编译并跑测试**
+- [x] **Step 4: 编译并跑测试**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -258,7 +258,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 期望：两个程序集 `0 Error(s)`；测试需要小改——`HitReceiverBaseUsesHitContextContract` 第 44 行断言 `HitFXPosition` 是 `Transform`，而该字段已随本任务删除。
 
-- [ ] **Step 5: 改测试**
+- [x] **Step 5: 改测试**
 
 `HitReceiverBaseUsesHitContextContract`（第 32-45 行）删掉这两行：
 
@@ -275,7 +275,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 > 注意此时 `HitReceiverBase` 仍存在（Task 4 才删），所以这个方法名暂时不改。
 
-- [ ] **Step 6: 再跑测试**
+- [x] **Step 6: 再跑测试**
 
 ```powershell
 & "<UnityEditorPath>\Unity.exe" -batchmode -runTests -projectPath . `

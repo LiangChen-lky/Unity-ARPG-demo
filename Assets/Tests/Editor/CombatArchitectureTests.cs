@@ -84,7 +84,7 @@ public class CombatArchitectureTests
     {
         string[] sharedCombatPaths =
         {
-            "Assets/Scrips/Characters/Combat/HitContract.cs",
+            "Assets/Scrips/Hit/HitContract.cs",
             "Assets/Scrips/Characters/Combat/CombatEffectSpawner.cs",
             "Assets/Scrips/Characters/Combat/HitFXConfig.cs",
             "Assets/Scrips/Characters/Combat/HitReceiverBase.cs"

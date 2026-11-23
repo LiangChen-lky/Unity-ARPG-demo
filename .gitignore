@@ -36,6 +36,7 @@
 
 # Local agent state
 /.workbuddy/
+/.dsh-pilot/
 
 # Local Unity screenshots and generated model sweep experiments
 /Assets/Screenshots*

@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 36ca9429689f5594ca560fb4165b5b6a
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 2100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 315464
+  packageName: Triple-A MOBA Projectiles
+  packageVersion: 1.3
+  assetPath: Assets/Hovl Studio/HSFiles/Materials/Fresnel8.mat
+  uploadId: 819358

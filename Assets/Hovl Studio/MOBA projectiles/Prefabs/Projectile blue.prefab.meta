@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 92c0774fe64ffba4da0f535983347f75
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 315464
+  packageName: Triple-A MOBA Projectiles
+  packageVersion: 1.3
+  assetPath: Assets/Hovl Studio/MOBA projectiles/Prefabs/Projectile blue.prefab
+  uploadId: 819358

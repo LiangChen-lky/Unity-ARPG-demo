@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 7214821a8847b1743bc0d65db792e70c
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 315464
+  packageName: Triple-A MOBA Projectiles
+  packageVersion: 1.3
+  assetPath: Assets/Hovl Studio/MOBA projectiles/Prefabs/Projectile grafity.prefab
+  uploadId: 819358

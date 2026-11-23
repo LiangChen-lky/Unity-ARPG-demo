@@ -12,6 +12,7 @@
     "com.unity.mathematics": "1.4.0",
     "com.unity.probuilder": "6.1.2",
     "com.unity.render-pipelines.universal": "17.5.0",
+    "com.unity.shadergraph": "17.5.0",
     "com.unity.test-framework": "1.7.0",
     "com.unity.textmeshpro": "5.0.0",
     "com.unity.timeline": "1.8.12",

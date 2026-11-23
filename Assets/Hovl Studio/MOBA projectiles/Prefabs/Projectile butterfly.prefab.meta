@@ -1,0 +1,15 @@
+fileFormatVersion: 2
+guid: 5e78252662e47c94fa293ac3695ceaec
+NativeFormatImporter:
+  externalObjects: {}
+  mainObjectFileID: 100100000
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 315464
+  packageName: Triple-A MOBA Projectiles
+  packageVersion: 1.3
+  assetPath: Assets/Hovl Studio/MOBA projectiles/Prefabs/Projectile butterfly.prefab
+  uploadId: 819358

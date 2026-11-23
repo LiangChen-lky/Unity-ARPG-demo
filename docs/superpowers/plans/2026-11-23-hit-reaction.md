@@ -104,7 +104,8 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 期望：两个程序集 `0 Error(s)`；`CombatArchitectureTests` 全绿（此时还没有任何文件被删除，所有断言都还成立）。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
+> 已提交：3111f86
 
 ```bash
 git add Assets/Scrips/Hit Assets/Scrips/Characters/Combat/HitContract.cs \
@@ -170,7 +171,8 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 期望：全绿。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
+> 已提交：9be6e1a
 
 ```bash
 git add Assets/Scrips/Characters/Combat/CombatEffectSpawner.cs \
@@ -284,7 +286,8 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 期望：全绿。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
+> 已提交：fb571dc
 
 ```bash
 git add -A Assets/ScriptableObjects/Characters/Player/CombatSO \

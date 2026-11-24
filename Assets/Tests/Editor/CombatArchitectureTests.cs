@@ -30,17 +30,18 @@ public class CombatArchitectureTests
     }
 
     [Test]
-    public void HitReceiverBaseUsesHitContextContract()
+    public void EnemyHitReceiverUsesHitContextContract()
     {
-        Assert.That(typeof(IHitReceiver).IsAssignableFrom(typeof(HitReceiverBase)), Is.True);
+        Assert.That(typeof(IHitReceiver).IsAssignableFrom(typeof(EnemyHitReceiver)), Is.True);
 
-        MethodInfo receiveHit = typeof(HitReceiverBase).GetMethod(nameof(IHitReceiver.ReceiveHit));
+        MethodInfo receiveHit = typeof(EnemyHitReceiver).GetMethod(nameof(IHitReceiver.ReceiveHit));
         Assert.That(receiveHit, Is.Not.Null);
         Assert.That(receiveHit.GetParameters(), Has.Length.EqualTo(1));
         Assert.That(receiveHit.GetParameters()[0].ParameterType, Is.EqualTo(typeof(HitContext)));
+        Assert.That(typeof(EnemyHitReceiver).GetProperty("HitFXList"), Is.Null);
+        Assert.That(typeof(EnemyHitReceiver).GetProperty("HitFXPosition"), Is.Null);
         Assert.That(typeof(PlayerAttackData).GetProperty("HitFXList"), Is.Null);
         Assert.That(typeof(PlayerAttackData).GetProperty("HitFXPosition"), Is.Null);
-        Assert.That(typeof(HitReceiverBase).GetProperty("HitFXList"), Is.Null);
     }
 
     [Test]
@@ -49,7 +50,7 @@ public class CombatArchitectureTests
         string executorSource = File.ReadAllText(ProjectPath(
             "Assets/Scrips/Characters/Player/AttackSystem/CombatExecutor.cs"));
         string receiverSource = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Combat/HitReceiverBase.cs"));
+            "Assets/Scrips/Characters/Enemy/EnemyHitReceiver.cs"));
 
         Assert.That(executorSource, Does.Not.Contain("TryGetTargetMoveOffsetConfig"));
         Assert.That(executorSource, Does.Not.Contain("HitAnimationName"));
@@ -79,17 +80,19 @@ public class CombatArchitectureTests
     }
 
     [Test]
-    public void SharedCombatTypesStayOutsidePlayerAttackSystem()
+    public void CombatTypesLiveAtTheirOwningPaths()
     {
-        string[] sharedCombatPaths =
+        string[] owningPaths =
         {
             "Assets/Scrips/Hit/HitContract.cs",
-            "Assets/Scrips/Characters/Player/AttackSystem/CombatEffectSpawner.cs",
-            "Assets/Scrips/Characters/Combat/HitReceiverBase.cs"
+            "Assets/Scrips/Characters/Player/AttackSystem/CombatEffectSpawner.cs"
         };
-        string[] removedNestedCombatPaths =
+        string[] removedCombatPaths =
         {
+            "Assets/Scrips/Characters/Combat/HitContract.cs",
+            "Assets/Scrips/Characters/Combat/CombatEffectSpawner.cs",
             "Assets/Scrips/Characters/Combat/HitFXConfig.cs",
+            "Assets/Scrips/Characters/Combat/HitReceiverBase.cs",
             "Assets/Scrips/Characters/Combat/Contracts/IHitReceiver.cs",
             "Assets/Scrips/Characters/Combat/Contracts/HitContext.cs",
             "Assets/Scrips/Characters/Combat/Contracts/AttackForce.cs",
@@ -104,12 +107,12 @@ public class CombatArchitectureTests
             "Assets/Scrips/Characters/Player/AttackSystem/Effect/HitFXConfig.cs"
         };
 
-        foreach (string path in sharedCombatPaths)
+        foreach (string path in owningPaths)
         {
             Assert.That(File.Exists(ProjectPath(path)), Is.True, path);
         }
 
-        foreach (string path in removedNestedCombatPaths)
+        foreach (string path in removedCombatPaths)
         {
             Assert.That(File.Exists(ProjectPath(path)), Is.False, path);
         }
@@ -192,7 +195,6 @@ public class CombatArchitectureTests
         // 受击组件只转发命中伤害，生命值写入始终由 EnemyStats 负责。
         Assert.That(stats.CurrentHealth, Is.EqualTo(2f));
         Assert.That(typeof(IHitReceiver).IsAssignableFrom(typeof(EnemyHitReceiver)), Is.True);
-        Assert.That(typeof(HitReceiverBase).IsAssignableFrom(typeof(EnemyHitReceiver)), Is.True);
 
         stats.TakeDamage(2f);
         hitReceiver.ReceiveHit(context);
@@ -327,26 +329,21 @@ public class CombatArchitectureTests
             "Assets/Scrips/Characters/Enemy/EnemyStats.cs.meta"));
         string receiverMeta = File.ReadAllText(ProjectPath(
             "Assets/Scrips/Characters/Enemy/EnemyHitReceiver.cs.meta"));
-        string baseReceiverMeta = File.ReadAllText(ProjectPath(
-            "Assets/Scrips/Characters/Combat/HitReceiverBase.cs.meta"));
         string enemyAssetMeta = File.ReadAllText(ProjectPath(
             "Assets/ScriptableObjects/Characters/Enemy/Enemy.asset.meta"));
         Match enemyGuid = Regex.Match(enemyMeta, @"(?m)^guid:\s*(\w+)\s*$");
         Match statsGuid = Regex.Match(statsMeta, @"(?m)^guid:\s*(\w+)\s*$");
         Match receiverGuid = Regex.Match(receiverMeta, @"(?m)^guid:\s*(\w+)\s*$");
-        Match baseReceiverGuid = Regex.Match(baseReceiverMeta, @"(?m)^guid:\s*(\w+)\s*$");
         Match enemyAssetGuid = Regex.Match(enemyAssetMeta, @"(?m)^guid:\s*(\w+)\s*$");
 
         Assert.That(enemyGuid.Success, Is.True);
         Assert.That(statsGuid.Success, Is.True);
         Assert.That(receiverGuid.Success, Is.True);
-        Assert.That(baseReceiverGuid.Success, Is.True);
         Assert.That(enemyAssetGuid.Success, Is.True);
         Assert.That(scene, Does.Contain($"guid: {enemyGuid.Groups[1].Value}"));
         Assert.That(scene, Does.Contain($"guid: {statsGuid.Groups[1].Value}"));
         Assert.That(scene, Does.Contain($"guid: {receiverGuid.Groups[1].Value}"));
         Assert.That(scene, Does.Contain($"guid: {enemyAssetGuid.Groups[1].Value}"));
-        Assert.That(scene, Does.Not.Contain($"guid: {baseReceiverGuid.Groups[1].Value}"));
     }
 
     [Test]

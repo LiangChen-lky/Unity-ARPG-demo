@@ -402,7 +402,7 @@ git commit -m "受击：敌人受击组件脱离通用基类，命中不再强�
 - Delete: `Assets/Scrips/Characters/Combat/` 目录（+ `.meta`）
 - Test: `Assets/Tests/Editor/CombatArchitectureTests.cs:32-45, 82-118, 196, 301-331`
 
-- [ ] **Step 1: 确认无引用**
+- [x] **Step 1: 确认无引用**
 
 ```bash
 grep -rn "HitReceiverBase" Assets/Scrips
@@ -410,7 +410,7 @@ grep -rn "HitReceiverBase" Assets/Scrips
 
 期望：只有 `Assets/Scrips/Characters/Combat/HitReceiverBase.cs` 自己。
 
-- [ ] **Step 2: 改测试**
+- [x] **Step 2: 改测试**
 
 `HitReceiverBaseUsesHitContextContract`（第 32-45 行）整条替换为：
 
@@ -479,7 +479,7 @@ grep -rn "HitReceiverBase" Assets/Scrips
         Assert.That(scene, Does.Not.Contain($"guid: {baseReceiverGuid.Groups[1].Value}"));
 ```
 
-- [ ] **Step 3: 删文件与目录**
+- [x] **Step 3: 删文件与目录**
 
 ```bash
 git rm Assets/Scrips/Characters/Combat/HitReceiverBase.cs \
@@ -491,7 +491,7 @@ ls -1 Assets/Scrips/Characters/
 
 期望 `ls` 输出：`Enemy`、`Enemy.meta`、`MechaPlayer`、`MechaPlayer.meta`、`Player`、`Player.meta`——**不含 `Combat`**。若目录还在（空目录），`rmdir Assets/Scrips/Characters/Combat`。
 
-- [ ] **Step 4: 编译并跑三组测试**
+- [x] **Step 4: 编译并跑三组测试**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -506,7 +506,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 期望：两个程序集 `0 Error(s)`；三组测试全绿。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add -A Assets/Scrips/Characters/Combat \

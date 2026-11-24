@@ -108,16 +108,17 @@ public class Projectile : MonoBehaviour
 
     private void ResolveHit(RaycastHit hit)
     {
-        // 打敌人：敌人自己决定扣血与受击表现，弹着特效交给它；打场景：只有弹着痕迹。
+        // 命中点特效归弹药：打敌人和打环境都播，位置与朝向都取命中事实。
+        if (ImpactEffect != null)
+        {
+            GameObject instance = Instantiate(ImpactEffect, hit.point, Quaternion.LookRotation(hit.normal));
+            Destroy(instance, ImpactLifetime);
+        }
+
         IHitReceiver receiver = hit.collider.GetComponentInParent<IHitReceiver>();
         if (receiver != null)
         {
             receiver.ReceiveHit(new HitContext(hit.point, direction, Force, Damage));
-        }
-        else if (ImpactEffect != null)
-        {
-            GameObject instance = Instantiate(ImpactEffect, hit.point, Quaternion.LookRotation(hit.normal));
-            Destroy(instance, ImpactLifetime);
         }
 
         Destroy(gameObject);

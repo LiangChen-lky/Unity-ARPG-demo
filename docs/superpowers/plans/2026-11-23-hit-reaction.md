@@ -522,7 +522,7 @@ git commit -m "受击：删除通用受击基类，Combat 目录退场"
 **Files:**
 - Modify: `Assets/Scrips/Weapons/Firearms/Projectile.cs:109-124`
 
-- [ ] **Step 1: 替换 `ResolveHit`**
+- [x] **Step 1: 替换 `ResolveHit`**
 
 现状：
 
@@ -569,7 +569,7 @@ git commit -m "受击：删除通用受击基类，Combat 目录退场"
 
 > `HitContext` 的四个参数**照原顺序传**，一个字不改：`hit.point` 落到 `SourcePosition`（它本来就是这个意思，见设计文档「`SourcePosition` 已经是命中点」），`direction` 落到 `SourceForward`，`Force` 与 `Damage` 不变。
 
-- [ ] **Step 2: 编译并跑测试**
+- [x] **Step 2: 编译并跑测试**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -580,7 +580,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 期望：两个程序集 `0 Error(s)`；`ProjectileTests` 3/3（`TryFindHit` 未改动）。
 
-- [ ] **Step 3: 提交**
+- [x] **Step 3: 提交**
 
 ```bash
 git add Assets/Scrips/Weapons/Firearms/Projectile.cs

@@ -202,6 +202,26 @@ public class CombatArchitectureTests
     }
 
     [Test]
+    public void EnemyHitReceiverDoesNotRotateOnHit()
+    {
+        GameObject enemyObject = new GameObject();
+        enemyObject.transform.rotation = Quaternion.identity;
+        EnemyStats stats = enemyObject.AddComponent<EnemyStats>();
+        EnemyHitReceiver hitReceiver = enemyObject.AddComponent<EnemyHitReceiver>();
+
+        stats.Initialize(3f);
+        hitReceiver.Initialize(stats);
+
+        // 从正前方打来的命中：若受击方仍按旧基类转身，forward 会翻成 -Z。
+        hitReceiver.ReceiveHit(new HitContext(
+            Vector3.zero, Vector3.forward, AttackForce.Medium, 1f));
+
+        Assert.That(enemyObject.transform.forward, Is.EqualTo(Vector3.forward));
+
+        Object.DestroyImmediate(enemyObject);
+    }
+
+    [Test]
     public void CombatExecutorDoesNotDependOnConcreteEnemyComponents()
     {
         string executorSource = File.ReadAllText(ProjectPath(

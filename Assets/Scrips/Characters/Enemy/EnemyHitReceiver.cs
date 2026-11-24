@@ -1,7 +1,8 @@
 using UnityEngine;
 
-// 将通用命中契约转换为 Enemy 的属性变化，再复用通用受击表现。
-public class EnemyHitReceiver : HitReceiverBase
+// 敌人被命中的唯一入口：把命中事实转换成属性变化。
+// 将来的受击动画、硬直、击退都落在这里，不进 EnemyStats。
+public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
 {
     private EnemyStats stats;
 
@@ -11,15 +12,13 @@ public class EnemyHitReceiver : HitReceiverBase
         stats = enemyStats;
     }
 
-    public override void ReceiveHit(HitContext context)
+    public void ReceiveHit(HitContext context)
     {
         if (stats.IsDead)
         {
             return;
         }
 
-        // 当前命中先改变运行时生命值，再由基类处理该次受击的朝向和 FX。
         stats.TakeDamage(context.Damage);
-        base.ReceiveHit(context);
     }
 }

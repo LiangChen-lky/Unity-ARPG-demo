@@ -305,7 +305,7 @@ git commit -m "受击：删除三档占位特效资产与其配置类"
 - Modify: `Assets/Scrips/Characters/Enemy/EnemyHitReceiver.cs`
 - Test: `Assets/Tests/Editor/CombatArchitectureTests.cs:177-203`
 
-- [ ] **Step 1: 先改测试，加一条「不再转身」的断言**
+- [x] **Step 1: 先改测试，加一条「不再转身」的断言**
 
 在 `EnemyHitReceiverConvertsHitContextDamageToStats` 之后新增一个测试：
 
@@ -331,7 +331,7 @@ git commit -m "受击：删除三档占位特效资产与其配置类"
     }
 ```
 
-- [ ] **Step 2: 跑测试确认是红的**
+- [x] **Step 2: 跑测试确认是红的**
 
 ```powershell
 & "<UnityEditorPath>\Unity.exe" -batchmode -runTests -projectPath . `
@@ -340,7 +340,7 @@ git commit -m "受击：删除三档占位特效资产与其配置类"
 
 期望：`EnemyHitReceiverDoesNotRotateOnHit` FAIL——当前 `base.ReceiveHit` 会把 `forward` 写成 `-Vector3.forward`。
 
-- [ ] **Step 3: 改 `EnemyHitReceiver`**
+- [x] **Step 3: 改 `EnemyHitReceiver`**
 
 全文替换为：
 
@@ -373,7 +373,7 @@ public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
 
 > 相对原版删掉三样：`: HitReceiverBase` 继承、`HitFXList` / `HitFXPosition` 字段（已在 Task 3 删）、`base.ReceiveHit(context)` 调用。`Enemy.cs:18` 的 `HitReceiver.Initialize(Stats)` 不用改。
 
-- [ ] **Step 4: 跑测试确认转绿**
+- [x] **Step 4: 跑测试确认转绿**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -383,7 +383,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 
 期望：`0 Error(s)`；新测试通过。但 `HitReceiverBaseUsesHitContextContract`（第 196 行断言 `HitReceiverBase.IsAssignableFrom(EnemyHitReceiver)`）现在会红——下个 Task 处理。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add Assets/Scrips/Characters/Enemy/EnemyHitReceiver.cs \

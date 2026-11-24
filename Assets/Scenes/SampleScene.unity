@@ -152,11 +152,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d8bcb8030bc7495d9c3f8e0a1c8ebc55, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  <HitFXList>k__BackingField:
-  - {fileID: 11400000, guid: 4338f2e5cc694d04081fe301ec6cb657, type: 2}
-  - {fileID: 11400000, guid: 32c25a595591ab049a351e21946cc753, type: 2}
-  - {fileID: 11400000, guid: bda6ccd951f9d814ea2dcfd4c0278b86, type: 2}
-  <HitFXPosition>k__BackingField: {fileID: 278826226}
 --- !u!136 &100654881
 CapsuleCollider:
   m_ObjectHideFlags: 0

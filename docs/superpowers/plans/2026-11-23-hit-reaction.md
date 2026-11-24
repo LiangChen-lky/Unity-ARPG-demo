@@ -597,11 +597,11 @@ Task 3 删掉了 `HitFXList` / `HitFXPosition` 字段，Unity 会在下次保存
 - Modify: `Assets/Scenes/MechaSandbox.unity`（由 Unity 保存，不手改）
 - Modify: `Assets/Scenes/SampleScene.unity`（同上）
 
-- [ ] **Step 1: 让 Unity 重写场景**
+- [x] **Step 1: 让 Unity 重写场景**
 
 用 MCP 触发一次资源刷新，然后对两个场景各执行一次「打开 → 保存」。
 
-- [ ] **Step 2: 校验失效字段已消失**
+- [x] **Step 2: 校验失效字段已消失**
 
 ```bash
 grep -c "HitFXList\|HitFXPosition" Assets/Scenes/MechaSandbox.unity Assets/Scenes/SampleScene.unity
@@ -609,7 +609,7 @@ grep -c "HitFXList\|HitFXPosition" Assets/Scenes/MechaSandbox.unity Assets/Scene
 
 期望：两个文件都报 `0`。若仍有残留，说明场景没被 Unity 保存，回 Step 1。
 
-- [ ] **Step 3: 校验 `EnemyHitReceiver` 引用仍完好**
+- [x] **Step 3: 校验 `EnemyHitReceiver` 引用仍完好**
 
 ```bash
 grep -c "d8bcb8030bc7495d9c3f8e0a1c8ebc55" Assets/Scenes/MechaSandbox.unity Assets/Scenes/SampleScene.unity
@@ -617,7 +617,7 @@ grep -c "d8bcb8030bc7495d9c3f8e0a1c8ebc55" Assets/Scenes/MechaSandbox.unity Asse
 
 期望：`MechaSandbox.unity:3`、`SampleScene.unity:1`。guid 没变，四处组件引用必须仍在。
 
-- [ ] **Step 4: 进 Play 打一发敌人**
+- [x] **Step 4: 进 Play 打一发敌人**
 
 打开 `MechaSandbox`，对 `Enemy` 开火，逐项确认：
 
@@ -629,21 +629,21 @@ grep -c "d8bcb8030bc7495d9c3f8e0a1c8ebc55" Assets/Scenes/MechaSandbox.unity Asse
 | 敌人朝向 | **不因命中而转身** |
 | 弹丸 | 命中后立刻消失 |
 
-- [ ] **Step 5: 打墙验证环境路径**
+- [x] **Step 5: 打墙验证环境路径**
 
 对地面或 `Cube` 开火。期望：弹着特效出现，Console **无**伤害日志。
 
-- [ ] **Step 6: 连打验证泄漏**
+- [x] **Step 6: 连打验证泄漏**
 
 连续开火 20 次，然后 Hierarchy 搜索 `Hit blue projectile`。
 
 期望：实例数为 `0`。若残留 20 个以上，说明 `ImpactLifetime` 被配成 0 或负。
 
-- [ ] **Step 7: 退出 Play 并回读**
+- [x] **Step 7: 退出 Play 并回读**
 
 必须 stop，并在同一次运行里确认 `is_playing == false`。未确认则本轮验收结论无效。
 
-- [ ] **Step 8: 提交场景**
+- [x] **Step 8: 提交场景**
 
 ```bash
 git add Assets/Scenes/MechaSandbox.unity Assets/Scenes/SampleScene.unity

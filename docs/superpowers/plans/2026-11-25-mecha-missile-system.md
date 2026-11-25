@@ -40,8 +40,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 | Create | `Assets/Model/Weapons/Missiles/*.fbx` | 四份模型导入副本 |
 | Create | `Assets/Prefabs/Weapons/Missiles/MissileLauncher_Mk12.prefab` | 发射器资产 |
 | Create | `Assets/Prefabs/Weapons/Missiles/Missile_Mk12.prefab` | 飞行导弹资产 |
-| Modify | `Assets/Prefabs/Characters/Players/洁塔薇_泛用式_破晓.prefab` | 左右肩挂点 |
-| Modify | `Assets/Scenes/MechaSandbox.unity` | 添加 Mount 并绑定两侧 prefab |
+| Modify | `Assets/Scenes/MechaSandbox.unity` | 角色根节点左右挂点、Mount 与 prefab 绑定 |
 | Modify | `AGENTS.md`、`.codebuddy/rules/combat-and-animation-motion.md`、`.codebuddy/rules/conventions-and-layout.md`、`.codebuddy/rules/development-and-tests.md` | 同步架构事实 |
 
 ### Task 1: `Missile` 两段飞行与直接命中
@@ -488,19 +487,18 @@ git commit -m "导弹：接入左右输入与角色挂载"
 - Create: `Assets/Model/Weapons/Missiles/` 下四个 FBX
 - Create: `Assets/Prefabs/Weapons/Missiles/MissileLauncher_Mk12.prefab`
 - Create: `Assets/Prefabs/Weapons/Missiles/Missile_Mk12.prefab`
-- Modify: `Assets/Prefabs/Characters/Players/洁塔薇_泛用式_破晓.prefab`
 - Modify: `Assets/Scenes/MechaSandbox.unity`
 - Test: `Assets/Tests/Editor/MissileAssetTests.cs`
 
-- [ ] **Step 1: 写资产失败测试**
+- [x] **Step 1: 写资产失败测试**
 
-用 `AssetDatabase.LoadAssetAtPath<MissileLauncher>` 和 `SerializedObject` 断言：两个 prefab 存在；launcher 恰好六个 Tube、每个 Muzzle/LoadedVisual 非空；Missile prefab 不含 Rigidbody/Collider；左右挂点在角色 prefab 各恰一个且缩放为正；MechaSandbox 的 Player 恰有一个 `MechaMissileMount`，左右 prefab 引用一致。测试还要记录角色 prefab 中左右 Socket 的世界位置不相同，防止两侧挂点误用同一节点；左右 Muzzle 的运行时位置放入 Play 验收。
+用 `AssetDatabase.LoadAssetAtPath<MissileLauncher>` 和 `SerializedObject` 断言：两个 prefab 存在；launcher 恰好六个 Tube、每个 Muzzle/LoadedVisual 非空；Missile prefab 不含 Rigidbody/Collider；角色 prefab 不包含导弹 Socket；MechaSandbox 的 Player 根下左右 Socket 各恰一个、直接父节点为 Player、位置不相同且缩放为正；Player 恰有一个 `MechaMissileMount`，左右 prefab 引用一致。左右 Muzzle 的运行时位置放入 Play 验收。
 
-- [ ] **Step 2: 运行资产测试确认缺失**
+- [x] **Step 2: 运行资产测试确认缺失**
 
 预期：prefab 路径不存在、场景无 Mount 等断言失败。
 
-- [ ] **Step 3: 导入模型并建立 prefab**
+- [x] **Step 3: 导入模型并建立 prefab**
 
 ```bash
 mkdir -p Assets/Model/Weapons/Missiles Assets/Prefabs/Weapons/Missiles
@@ -525,20 +523,21 @@ Missile_Mk12（Missile）
 
 六个 Muzzle 分别放在实际管口中心、forward 朝管外；六个 LoadedVisual 引用对应管内弹头，若模型把六弹头合为一个 Mesh，则在 Blender 交付副本中按管拆分后重导出，不用“整巢一起隐藏”代替。左右共用同一 prefab，不设置负缩放。
 
-角色 prefab 的 `Left shoulder`、`Right shoulder` 下分别新建 `MissileSocket_L/R`；两侧 Socket 的世界姿态关于角色中线对称，`forward` 与角色 `transform.forward` 同向。位置先用 `shoulder.position + root.up*0.28f + root.right*(left?-0.25f:0.25f)`，随后按实测 Renderer.bounds 调整，确保模型不插肩、不悬空；所有缩放为正。
+不修改角色模型 prefab 的骨骼层级；在 `MechaSandbox` 的 `Player` 根下分别新建 `MissileSocket_L/R`，使发射器只跟随角色整体位移与转向，不受肩骨动画影响。两侧位置先用肩部世界坐标映射到根节点局部空间，再按实测 Renderer.bounds 调整，确保模型不插肩、不悬空；所有缩放为正。
 
 在 MechaSandbox 的 Player 上添加 Mount，左右 LauncherPrefab 都引用 `MissileLauncher_Mk12`，挂点名保持 L/R。不要改 `MechaPlayer.cs`。
 
-- [ ] **Step 4: 编译并运行资产测试**
+- [x] **Step 4: 编译并运行资产测试**
 
 `refresh_unity`、构建、运行 `MissileAssetTests`。
 预期：全绿；Console 无 error；预制体 .meta 保留且场景引用未断。
+结果：`MissileAssetTests` 4/4；四份 FBX 已导入，两个 Mk12 prefab 已建立；角色模型骨骼保持原层级，`MechaSandbox.Player` 根下左右 Socket 与 Mount 均已接线；根挂点调整后资产/弹丸定向 7/7、导弹相关定向 64/64；全库 255 通过/3 个既有失败/1 个显式跳过；Task 4 已授权提交。
 
-- [ ] **Step 5: 经用户明确授权后提交**
+- [x] **Step 5: 经用户明确授权后提交**
 
 ```bash
-git add Assets/Model/Weapons/Missiles Assets/Prefabs/Weapons/Missiles Assets/Prefabs/Characters/Players/洁塔薇_泛用式_破晓.prefab* Assets/Scenes/MechaSandbox.unity Assets/Tests/Editor/MissileAssetTests.cs*
-git commit -m "导弹：接入六管模型与左右肩挂点"
+git add Assets/Model/Weapons/Missiles Assets/Prefabs/Weapons/Missiles Assets/Scenes/MechaSandbox.unity Assets/Tests/Editor/MissileAssetTests.cs*
+git commit -m "导弹：接入六管模型与角色根挂点"
 ```
 
 ### Task 5: 架构护栏与文档同步

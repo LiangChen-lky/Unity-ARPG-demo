@@ -222,7 +222,7 @@ Assets/Prefabs/Weapons/Missiles/
    └─ ImpactEffect → 爆炸特效引用
 ```
 
-左右共用同一 prefab，靠各自挂点朝向区分左右，**不用负缩放镜像**。挂点约定：角色模型左右肩各一个空节点（`MissileSocket_L / _R`），mount 按名查找，找不到抛异常。
+左右共用同一 prefab，靠各自挂点朝向区分左右，**不用负缩放镜像**。挂点约定：角色根节点左右各一个空节点（`MissileSocket_L / _R`），发射器只跟随角色整体位移与转向，不随肩骨动画；mount 按名查找，找不到抛异常。
 
 导弹序列化：`LaunchSpeed`、`CruiseSpeed`、`Acceleration`、`TurnRate`、`EjectionDistance`、`Lifetime`、`MaxDistance`、`HitRadius`、`Damage`、`Force`、`ImpactEffect`、`ImpactLifetime`。
 

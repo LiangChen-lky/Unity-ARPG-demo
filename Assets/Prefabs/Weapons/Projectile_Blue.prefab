@@ -51,7 +51,7 @@ MonoBehaviour:
   <Lifetime>k__BackingField: 2
   <Damage>k__BackingField: 10
   <Force>k__BackingField: 1
-  <ImpactEffect>k__BackingField: {fileID: 7164076170028182511, guid: 99cbab2d9b5e3dc4988f7abb19912a15,
+  <ImpactEffect>k__BackingField: {fileID: 7872575487208294859, guid: 838f011e3c3ccc64680fe76b0304e602,
     type: 3}
   <ImpactLifetime>k__BackingField: 2
 --- !u!1001 &6359160704812396984

@@ -390,6 +390,24 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
                     ""initialStateCheck"": false
                 },
                 {
+                    ""name"": ""MissileLeft"",
+                    ""type"": ""Button"",
+                    ""id"": ""c999c9a1-1e66-4e1c-ac1f-1871d40f1183"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
+                },
+                {
+                    ""name"": ""MissileRight"",
+                    ""type"": ""Button"",
+                    ""id"": ""878c3261-eef6-480a-8666-af3e204d187d"",
+                    ""expectedControlType"": """",
+                    ""processors"": """",
+                    ""interactions"": """",
+                    ""initialStateCheck"": false
+                },
+                {
                     ""name"": ""Look"",
                     ""type"": ""Value"",
                     ""id"": ""1db678cc-e41a-44f3-97a8-667f207f9941"",
@@ -576,6 +594,28 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
                 },
                 {
                     ""name"": """",
+                    ""id"": ""04f9d2c5-cd81-457a-933a-b45feacfbbf7"",
+                    ""path"": ""<Keyboard>/q"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""MissileLeft"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
+                    ""id"": ""b8383350-ce57-4b04-a115-3f21595000ae"",
+                    ""path"": ""<Keyboard>/e"",
+                    ""interactions"": """",
+                    ""processors"": """",
+                    ""groups"": """",
+                    ""action"": ""MissileRight"",
+                    ""isComposite"": false,
+                    ""isPartOfComposite"": false
+                },
+                {
+                    ""name"": """",
                     ""id"": ""5fbf45f2-beba-4a88-819a-a6374f49decb"",
                     ""path"": ""<Mouse>/delta"",
                     ""interactions"": """",
@@ -620,6 +660,8 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
         m_Mecha_Ascend = m_Mecha.FindAction("Ascend", throwIfNotFound: true);
         m_Mecha_Descend = m_Mecha.FindAction("Descend", throwIfNotFound: true);
         m_Mecha_Fire = m_Mecha.FindAction("Fire", throwIfNotFound: true);
+        m_Mecha_MissileLeft = m_Mecha.FindAction("MissileLeft", throwIfNotFound: true);
+        m_Mecha_MissileRight = m_Mecha.FindAction("MissileRight", throwIfNotFound: true);
         m_Mecha_Look = m_Mecha.FindAction("Look", throwIfNotFound: true);
         m_Mecha_LockOn = m_Mecha.FindAction("LockOn", throwIfNotFound: true);
     }
@@ -893,6 +935,8 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
     private readonly InputAction m_Mecha_Ascend;
     private readonly InputAction m_Mecha_Descend;
     private readonly InputAction m_Mecha_Fire;
+    private readonly InputAction m_Mecha_MissileLeft;
+    private readonly InputAction m_Mecha_MissileRight;
     private readonly InputAction m_Mecha_Look;
     private readonly InputAction m_Mecha_LockOn;
     /// <summary>
@@ -930,6 +974,14 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
         /// Provides access to the underlying input action "Mecha/Fire".
         /// </summary>
         public InputAction @Fire => m_Wrapper.m_Mecha_Fire;
+        /// <summary>
+        /// Provides access to the underlying input action "Mecha/MissileLeft".
+        /// </summary>
+        public InputAction @MissileLeft => m_Wrapper.m_Mecha_MissileLeft;
+        /// <summary>
+        /// Provides access to the underlying input action "Mecha/MissileRight".
+        /// </summary>
+        public InputAction @MissileRight => m_Wrapper.m_Mecha_MissileRight;
         /// <summary>
         /// Provides access to the underlying input action "Mecha/Look".
         /// </summary>
@@ -982,6 +1034,12 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
             @Fire.started += instance.OnFire;
             @Fire.performed += instance.OnFire;
             @Fire.canceled += instance.OnFire;
+            @MissileLeft.started += instance.OnMissileLeft;
+            @MissileLeft.performed += instance.OnMissileLeft;
+            @MissileLeft.canceled += instance.OnMissileLeft;
+            @MissileRight.started += instance.OnMissileRight;
+            @MissileRight.performed += instance.OnMissileRight;
+            @MissileRight.canceled += instance.OnMissileRight;
             @Look.started += instance.OnLook;
             @Look.performed += instance.OnLook;
             @Look.canceled += instance.OnLook;
@@ -1017,6 +1075,12 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
             @Fire.started -= instance.OnFire;
             @Fire.performed -= instance.OnFire;
             @Fire.canceled -= instance.OnFire;
+            @MissileLeft.started -= instance.OnMissileLeft;
+            @MissileLeft.performed -= instance.OnMissileLeft;
+            @MissileLeft.canceled -= instance.OnMissileLeft;
+            @MissileRight.started -= instance.OnMissileRight;
+            @MissileRight.performed -= instance.OnMissileRight;
+            @MissileRight.canceled -= instance.OnMissileRight;
             @Look.started -= instance.OnLook;
             @Look.performed -= instance.OnLook;
             @Look.canceled -= instance.OnLook;
@@ -1176,6 +1240,20 @@ public partial class @PlayerInputAction: IInputActionCollection2, IDisposable
         /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
         /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
         void OnFire(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "MissileLeft" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnMissileLeft(InputAction.CallbackContext context);
+        /// <summary>
+        /// Method invoked when associated input action "MissileRight" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
+        /// </summary>
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.started" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.performed" />
+        /// <seealso cref="UnityEngine.InputSystem.InputAction.canceled" />
+        void OnMissileRight(InputAction.CallbackContext context);
         /// <summary>
         /// Method invoked when associated input action "Look" is either <see cref="UnityEngine.InputSystem.InputAction.started" />, <see cref="UnityEngine.InputSystem.InputAction.performed" /> or <see cref="UnityEngine.InputSystem.InputAction.canceled" />.
         /// </summary>

@@ -11,6 +11,7 @@ public class MissileLauncherTests
     private const float IsolationHeight = 1000f;
 
     private readonly List<GameObject> spawned = new List<GameObject>();
+    private readonly List<PlayerInputAction> createdInputs = new List<PlayerInputAction>();
 
     private GameObject missilePrefabRoot;
     private Missile missilePrefab;
@@ -50,6 +51,17 @@ public class MissileLauncherTests
         {
             UnityEngine.Object.DestroyImmediate(missilePrefabRoot);
         }
+
+        // Dispose 内部走 Destroy，在 EditMode 下会报错，直接销毁资产对象。
+        foreach (PlayerInputAction input in createdInputs)
+        {
+            if (input?.asset != null)
+            {
+                UnityEngine.Object.DestroyImmediate(input.asset);
+            }
+        }
+
+        createdInputs.Clear();
     }
 
     [Test]
@@ -345,6 +357,13 @@ public class MissileLauncherTests
         Assert.That(exception.Message, Does.Contain(fieldName), "异常消息必须指明缺哪个字段。");
     }
 
+    private PlayerInputAction CreateInput()
+    {
+        PlayerInputAction input = new PlayerInputAction();
+        createdInputs.Add(input);
+        return input;
+    }
+
     private Targetable CreateTarget(Vector3 position, string name)
     {
         GameObject go = new GameObject(name);
@@ -399,7 +418,57 @@ public class MissileLauncherTests
             BindingFlags.Instance | BindingFlags.NonPublic).Invoke(launcher, new object[] { deltaTime });
     }
 
-    // 序列化字段是 private set 的自动属性，测试只能从 backing field 注入。
+    [Test]
+    public void MissileInputsUseSeparateLeftAndRightButtons()
+    {
+        // 左右动作分别绑定 Q/E，不复用枪械 Fire。
+        PlayerInputAction input = CreateInput();
+        Assert.That(input.Mecha.MissileLeft.bindings[0].path, Is.EqualTo("<Keyboard>/q"));
+        Assert.That(input.Mecha.MissileRight.bindings[0].path, Is.EqualTo("<Keyboard>/e"));
+    }
+
+    [Test]
+    public void MissileInputsAreNotBoundToFire()
+    {
+        // 导弹与枪械同帧互不干扰的前提是动作完全独立。
+        PlayerInputAction input = CreateInput();
+        Assert.That(input.Mecha.Fire, Is.Not.SameAs(input.Mecha.MissileLeft));
+        Assert.That(input.Mecha.Fire, Is.Not.SameAs(input.Mecha.MissileRight));
+        Assert.That(input.Mecha.MissileLeft, Is.Not.SameAs(input.Mecha.MissileRight));
+    }
+
+    [Test]
+    public void SocketLookupRejectsMissingAndDuplicateNames()
+    {
+        // 找不到与重名都属于配置错误，必须明确暴露。
+        GameObject root = new GameObject("Root");
+        spawned.Add(root);
+
+        Assert.Throws<InvalidOperationException>(
+            () => MechaMissileMount.FindSocket(root.transform, "MissileSocket_L"));
+
+        new GameObject("MissileSocket_L").transform.SetParent(root.transform);
+        new GameObject("MissileSocket_L").transform.SetParent(root.transform);
+
+        Assert.Throws<InvalidOperationException>(
+            () => MechaMissileMount.FindSocket(root.transform, "MissileSocket_L"));
+    }
+
+    [Test]
+    public void SocketLookupReturnsTheOnlyMatch()
+    {
+        // 唯一同名节点必须原样返回，且允许未激活的节点参与查找。
+        GameObject root = new GameObject("Root");
+        spawned.Add(root);
+
+        GameObject socket = new GameObject("MissileSocket_R");
+        socket.transform.SetParent(root.transform);
+        socket.SetActive(false);
+
+        Assert.That(MechaMissileMount.FindSocket(root.transform, "MissileSocket_R"), Is.SameAs(socket.transform));
+    }
+
+        // 序列化字段是 private set 的自动属性，测试只能从 backing field 注入。
     private static void SetAutoProperty(object target, string propertyName, object value)
     {
         FieldInfo field = target.GetType().GetField(

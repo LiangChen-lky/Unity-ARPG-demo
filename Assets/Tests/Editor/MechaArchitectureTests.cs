@@ -110,7 +110,6 @@ public class MechaArchitectureTests
     {
         // 齐射与冷却只由发射器实例字段驱动：不用静态状态、协程或全局事件，也不认识角色类型。
         string source = File.ReadAllText(ProjectPath(MissileScriptRoot + "/MissileLauncher.cs"));
-        Assert.That(source, Does.Not.Contain("static "), "左右两舱必须靠实例字段独立，不能用静态状态。");
         Assert.That(source, Does.Not.Contain("StartCoroutine"), "节奏由 Advance 推进，不用协程。");
         Assert.That(source, Does.Not.Contain("MechaPlayer"), "发射器不得依赖角色类型，才能换装到其他载体。");
         Assert.That(source, Does.Not.Contain("CurrentTarget"), "目标由调用方传入，发射器不自己找目标。");

@@ -4,6 +4,8 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
 
 public class MissileLauncherTests
 {
@@ -12,6 +14,7 @@ public class MissileLauncherTests
 
     private readonly List<GameObject> spawned = new List<GameObject>();
     private readonly List<PlayerInputAction> createdInputs = new List<PlayerInputAction>();
+    private readonly List<ScriptableObject> createdData = new List<ScriptableObject>();
 
     private GameObject missilePrefabRoot;
     private Missile missilePrefab;
@@ -62,6 +65,16 @@ public class MissileLauncherTests
         }
 
         createdInputs.Clear();
+
+        foreach (ScriptableObject data in createdData)
+        {
+            if (data != null)
+            {
+                UnityEngine.Object.DestroyImmediate(data);
+            }
+        }
+
+        createdData.Clear();
     }
 
     [Test]
@@ -169,19 +182,37 @@ public class MissileLauncherTests
     [Test]
     public void BusySalvoDoesNotRestartOrReplaceTarget()
     {
-        // 忙碌输入既不新增导弹，也不覆盖本轮目标。
+        // 忙碌重按不得重置已推进的出膛相位、目标快照和冷却终点。
         Targetable first = CreateTarget(new Vector3(0f, IsolationHeight, 60f), "First");
         Targetable second = CreateTarget(new Vector3(0f, IsolationHeight, -60f), "Second");
 
         MissileLauncher launcher = CreateLauncher("Left", out MissileTubeData[] tubes, out _);
 
         launcher.FireSalvo(first);
-        int countAfterFirst = LiveMissileCount();
+        Advance(launcher, launcher.LaunchInterval * 0.5f);
         launcher.FireSalvo(second);
 
-        Assert.That(LiveMissileCount(), Is.EqualTo(countAfterFirst));
+        Assert.That(LiveMissileCount(), Is.EqualTo(1));
         Assert.That(launcher.State, Is.EqualTo(MissileLauncherState.Salvo));
-        Assert.That(TargetOf(MissileAt(tubes[0])), Is.SameAs(first), "忙碌时的输入不得覆盖本轮目标。");
+
+        // 绝对时刻 1.25 个间隔时必须有第二发，重按不能从零重新计时。
+        Advance(launcher, launcher.LaunchInterval * 0.75f);
+        Assert.That(LiveMissileCount(), Is.EqualTo(2));
+        Assert.That(TargetOf(MissileAt(tubes[1])), Is.SameAs(first));
+
+        // 原时间线的冷却终点前半秒仍冷却，六发始终沿用首轮目标。
+        Advance(launcher, launcher.LaunchInterval * 3.75f + launcher.Cooldown - 0.5f);
+        Assert.That(LiveMissileCount(), Is.EqualTo(6));
+        Assert.That(launcher.State, Is.EqualTo(MissileLauncherState.Cooldown));
+        foreach (MissileTubeData tube in tubes)
+        {
+            Assert.That(TargetOf(MissileAt(tube)), Is.SameAs(first));
+        }
+
+        // 越过原冷却终点后整舱恢复待命，不能按重按时刻另算冷却。
+        Advance(launcher, 1f);
+        Assert.That(launcher.State, Is.EqualTo(MissileLauncherState.Ready));
+        Assert.That(tubes.All(tube => tube.LoadedVisual.activeSelf), Is.True);
     }
 
     [Test]
@@ -207,7 +238,7 @@ public class MissileLauncherTests
     [Test]
     public void FireSalvoDuringCooldownIsIgnored()
     {
-        // 冷却中不接受新批次，也不提前装填。
+        // 冷却过半后重按不得提前装填，也不能把冷却终点向后推迟。
         MissileLauncher launcher = CreateLauncher("Left", out MissileTubeData[] tubes, out _);
 
         launcher.FireSalvo(null);
@@ -217,11 +248,18 @@ public class MissileLauncherTests
         }
 
         int countAfterSalvo = LiveMissileCount();
+        Advance(launcher, launcher.Cooldown * 0.5f);
         launcher.FireSalvo(null);
 
         Assert.That(LiveMissileCount(), Is.EqualTo(countAfterSalvo));
         Assert.That(launcher.State, Is.EqualTo(MissileLauncherState.Cooldown));
         Assert.That(tubes.All(tube => !tube.LoadedVisual.activeSelf), Is.True);
+
+        Advance(launcher, launcher.Cooldown * 0.5f - 0.1f);
+        Assert.That(launcher.State, Is.EqualTo(MissileLauncherState.Cooldown));
+        Advance(launcher, 0.2f);
+        Assert.That(launcher.State, Is.EqualTo(MissileLauncherState.Ready));
+        Assert.That(tubes.All(tube => tube.LoadedVisual.activeSelf), Is.True);
     }
 
     [Test]
@@ -239,29 +277,88 @@ public class MissileLauncherTests
     }
 
     [Test]
+    public void LongFrameAcrossSixthLaunchAndCooldownEndsReady()
+    {
+        // 一帧跨过第六发的 0.60 秒与整个 4 秒冷却后，绝对时刻 4.60 秒必须已装填。
+        MissileLauncher launcher = CreateLauncher("Left", out MissileTubeData[] tubes, out _);
+
+        launcher.FireSalvo(null);
+        float readyTime = launcher.LaunchInterval * (tubes.Length - 1) + launcher.Cooldown;
+        Advance(launcher, readyTime + 0.5f);
+
+        Assert.That(LiveMissileCount(), Is.EqualTo(6));
+        Assert.That(launcher.State, Is.EqualTo(MissileLauncherState.Ready));
+        Assert.That(tubes.All(tube => tube.LoadedVisual.activeSelf), Is.True);
+    }
+
+    [TestCase(1, -0.1f, 1)]
+    [TestCase(1, 0f, 2)]
+    [TestCase(1, 0.1f, 2)]
+    [TestCase(3, -0.1f, 3)]
+    [TestCase(3, 0f, 4)]
+    [TestCase(3, 0.1f, 4)]
+    [TestCase(5, -0.1f, 5)]
+    [TestCase(5, 0f, 6)]
+    [TestCase(5, 0.1f, 6)]
+    public void LaunchCountAtIntervalThreshold(int intervalCount, float thresholdOffset, int expectedCount)
+    {
+        // 出膛数量由绝对阈值决定，阈值前后各留十分之一间隔避免非边界断言受误差影响。
+        MissileLauncher launcher = CreateLauncher("Left", out _, out _);
+
+        launcher.FireSalvo(null);
+        Advance(launcher, launcher.LaunchInterval * (intervalCount + thresholdOffset));
+
+        Assert.That(LiveMissileCount(), Is.EqualTo(expectedCount));
+    }
+
+    [Test]
     public void TwoLauncherInstancesAreIndependent()
     {
-        // 左右两舱状态完全独立：左舱齐射期间右舱照常接受。
+        // 左右 Muzzle 使用不同世界坐标，逐舱核对出膛数量和填装视觉，避免 MissileAt 串弹。
         MissileLauncher left = CreateLauncher("Left", out MissileTubeData[] leftTubes, out _);
         MissileLauncher right = CreateLauncher("Right", out MissileTubeData[] rightTubes, out _);
+        foreach (MissileTubeData tube in rightTubes)
+        {
+            tube.Muzzle.position += new Vector3(20f, 0f, 0f);
+        }
 
         left.FireSalvo(null);
         Advance(left, left.LaunchInterval);
-
         right.FireSalvo(null);
 
         Assert.That(right.State, Is.EqualTo(MissileLauncherState.Salvo));
-        Assert.That(MissileAt(rightTubes[0]), Is.Not.Null, "右舱必须能有自己的第一发。");
-        Assert.That(MissileAt(leftTubes[1]), Is.Not.Null, "左舱进度不得被右舱重置。");
+        Assert.That(leftTubes.Count(tube => MissileAt(tube) != null), Is.EqualTo(2));
+        Assert.That(rightTubes.Count(tube => MissileAt(tube) != null), Is.EqualTo(1));
+        Assert.That(LiveMissileCount(), Is.EqualTo(3));
+        Assert.That(leftTubes.Take(2).All(tube => !tube.LoadedVisual.activeSelf), Is.True);
+        Assert.That(leftTubes.Skip(2).All(tube => tube.LoadedVisual.activeSelf), Is.True);
+        Assert.That(rightTubes[0].LoadedVisual.activeSelf, Is.False);
+        Assert.That(rightTubes.Skip(1).All(tube => tube.LoadedVisual.activeSelf), Is.True);
 
-        // 右舱装填只恢复右舱。
+        // 右舱完成整舱装填后，左舱仍保留自己的两发出膛状态。
         for (int i = 0; i < 5; i++)
         {
             Advance(right, right.LaunchInterval);
         }
+        Advance(right, right.Cooldown + 0.5f);
 
-        Assert.That(right.State, Is.EqualTo(MissileLauncherState.Cooldown));
-        Assert.That(left.State, Is.EqualTo(MissileLauncherState.Salvo), "右舱冷却不得改变左舱状态。");
+        Assert.That(right.State, Is.EqualTo(MissileLauncherState.Ready));
+        Assert.That(left.State, Is.EqualTo(MissileLauncherState.Salvo));
+        Assert.That(rightTubes.All(tube => tube.LoadedVisual.activeSelf), Is.True);
+        Assert.That(leftTubes.Take(2).All(tube => !tube.LoadedVisual.activeSelf), Is.True);
+        Assert.That(leftTubes.Skip(2).All(tube => tube.LoadedVisual.activeSelf), Is.True);
+        Assert.That(leftTubes.Count(tube => MissileAt(tube) != null), Is.EqualTo(2));
+        Assert.That(rightTubes.Count(tube => MissileAt(tube) != null), Is.EqualTo(6));
+
+        // 右舱装填后左舱仍从自己的第三管继续，双方不共享计时或下标。
+        Advance(left, left.LaunchInterval);
+        Assert.That(left.State, Is.EqualTo(MissileLauncherState.Salvo));
+        Assert.That(right.State, Is.EqualTo(MissileLauncherState.Ready));
+        Assert.That(leftTubes.Count(tube => MissileAt(tube) != null), Is.EqualTo(3));
+        Assert.That(rightTubes.Count(tube => MissileAt(tube) != null), Is.EqualTo(6));
+        Assert.That(leftTubes.Take(3).All(tube => !tube.LoadedVisual.activeSelf), Is.True);
+        Assert.That(leftTubes.Skip(3).All(tube => tube.LoadedVisual.activeSelf), Is.True);
+        Assert.That(rightTubes.All(tube => tube.LoadedVisual.activeSelf), Is.True);
     }
 
     [Test]
@@ -468,7 +565,210 @@ public class MissileLauncherTests
         Assert.That(MechaMissileMount.FindSocket(root.transform, "MissileSocket_R"), Is.SameAs(socket.transform));
     }
 
-        // 序列化字段是 private set 的自动属性，测试只能从 backing field 注入。
+
+    [Test]
+    public void MountLauncherAttachesAndInitializesPrefab()
+    {
+        MountHarness harness = CreateMountHarness();
+        MissileLauncher prefab = CreateLauncher("MountTemplate", out _, out _);
+        GameObject socket = new GameObject("MissileSocket_L");
+        socket.transform.SetParent(harness.Root.transform, false);
+        socket.transform.localPosition = new Vector3(1f, 2f, 3f);
+
+        MissileLauncher mounted = (MissileLauncher)InvokeMount(
+            harness.Mount, "MountLauncher", prefab, "MissileSocket_L", "左");
+
+        Assert.That(mounted.transform.parent, Is.SameAs(socket.transform));
+        Assert.That(mounted.transform.localPosition, Is.EqualTo(Vector3.zero));
+        Assert.That(mounted.transform.localRotation, Is.EqualTo(Quaternion.identity));
+        FieldInfo ownerField = typeof(MissileLauncher).GetField(
+            "fireOwner", BindingFlags.Instance | BindingFlags.NonPublic);
+        FieldInfo bodyField = typeof(MissileLauncher).GetField(
+            "ownerBody", BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(ownerField.GetValue(mounted), Is.SameAs(harness.Root.transform));
+        Assert.That(bodyField.GetValue(mounted), Is.SameAs(harness.Mecha.Rigidbody));
+    }
+
+    [Test]
+    public void MissingRightPrefabNamesRightField()
+    {
+        MountHarness harness = CreateMountHarness();
+
+        TargetInvocationException exception = Assert.Throws<TargetInvocationException>(() =>
+            InvokeMount(harness.Mount, "MountLauncher", null, "MissileSocket_R", "右"));
+
+        Assert.That(exception.InnerException, Is.TypeOf<InvalidOperationException>());
+        Assert.That(exception.InnerException.Message, Does.Contain(nameof(MechaMissileMount.RightLauncherPrefab)));
+        Assert.That(exception.InnerException.Message, Does.Not.Contain(nameof(MechaMissileMount.LeftLauncherPrefab)));
+    }
+
+    [Test]
+    public void DestroyingMountDestroysMountedLaunchersButNotLiveMissiles()
+    {
+        MountHarness harness = CreateMountHarness();
+        MissileLauncher prefab = CreateLauncher("DestroyTemplate", out _, out _);
+        GameObject leftSocket = new GameObject("MissileSocket_L");
+        leftSocket.transform.SetParent(harness.Root.transform, false);
+        GameObject rightSocket = new GameObject("MissileSocket_R");
+        rightSocket.transform.SetParent(harness.Root.transform, false);
+        MissileLauncher left = (MissileLauncher)InvokeMount(
+            harness.Mount, "MountLauncher", prefab, "MissileSocket_L", "左");
+        MissileLauncher right = (MissileLauncher)InvokeMount(
+            harness.Mount, "MountLauncher", prefab, "MissileSocket_R", "右");
+        SetPrivateField(harness.Mount, "leftLauncher", left);
+        SetPrivateField(harness.Mount, "rightLauncher", right);
+        left.FireSalvo(null);
+        Missile liveMissile = MissileAt(left.Tubes[0]);
+        Assert.That(liveMissile, Is.Not.Null);
+
+        InvokeMount(harness.Mount, "OnDestroy");
+
+        Assert.That(left == null, Is.True, "左侧发射器必须随 Mount 清理。");
+        Assert.That(right == null, Is.True, "右侧发射器必须随 Mount 清理。");
+        Assert.That(liveMissile != null, Is.True, "在飞弹不能随发射器销毁。");
+    }
+
+    [Test]
+    public void MountInputForwardsTargetAndRestoresAfterDisable()
+    {
+        MountHarness harness = CreateMountHarness();
+        InputAction leftAction = harness.Input.MechaActions.MissileLeft;
+        InputAction rightAction = harness.Input.MechaActions.MissileRight;
+        Assert.That(StartedCallbackCount(leftAction), Is.Zero);
+        Assert.That(StartedCallbackCount(rightAction), Is.Zero);
+
+        InvokeMount(harness.Mount, "OnEnable");
+        Assert.That(StartedCallbackCount(leftAction), Is.EqualTo(1));
+        Assert.That(StartedCallbackCount(rightAction), Is.EqualTo(1));
+
+        InvokeMount(harness.Mount, "OnDisable");
+        Assert.That(StartedCallbackCount(leftAction), Is.Zero);
+        Assert.That(StartedCallbackCount(rightAction), Is.Zero);
+
+        InvokeMount(harness.Mount, "OnEnable");
+        InvokeMount(harness.Mount, "OnDisable");
+        InvokeMount(harness.Mount, "OnEnable");
+        Assert.That(StartedCallbackCount(leftAction), Is.EqualTo(1), "重复启停不能叠加左侧回调。");
+        Assert.That(StartedCallbackCount(rightAction), Is.EqualTo(1), "重复启停不能叠加右侧回调。");
+
+        InvokeMount(harness.Mount, "OnLeftStarted", default(InputAction.CallbackContext));
+        Assert.That(harness.Left.FireCount, Is.EqualTo(1));
+        Assert.That(harness.Left.LastTarget, Is.SameAs(harness.Target));
+        Assert.That(harness.Right.FireCount, Is.Zero);
+
+        InvokeMount(harness.Mount, "OnRightStarted", default(InputAction.CallbackContext));
+        Assert.That(harness.Right.FireCount, Is.EqualTo(1));
+        Assert.That(harness.Right.LastTarget, Is.SameAs(harness.Target));
+        InvokeMount(harness.Mount, "OnDisable");
+    }
+
+    private MountHarness CreateMountHarness()
+    {
+        GameObject root = new GameObject("MountHarness");
+        root.SetActive(false);
+        spawned.Add(root);
+
+        bool previousIgnore = LogAssert.ignoreFailingMessages;
+        MechaPlayer mecha;
+        try
+        {
+            LogAssert.ignoreFailingMessages = true;
+            mecha = root.AddComponent<MechaPlayer>();
+        }
+        finally
+        {
+            LogAssert.ignoreFailingMessages = previousIgnore;
+        }
+
+        MechaSO data = ScriptableObject.CreateInstance<MechaSO>();
+        createdData.Add(data);
+        SetAutoProperty(mecha, "Data", data);
+        PlayerInput input = root.GetComponent<PlayerInput>();
+        input.EnsureInitialized();
+        createdInputs.Add(input.InputAction);
+        SetAutoProperty(mecha, "Input", input);
+        SetAutoProperty(mecha, "Rigidbody", root.GetComponent<Rigidbody>());
+
+        MechaLockOnDriver driver = root.AddComponent<MechaLockOnDriver>();
+        SetAutoProperty(mecha, "LockOnDriver", driver);
+        GameObject cameraObject = new GameObject("MountTestCamera");
+        spawned.Add(cameraObject);
+        Camera camera = cameraObject.AddComponent<Camera>();
+        MechaLockOnController controller = new MechaLockOnController(
+            input.MechaActions, root.transform, camera, new MechaLockOnData());
+        SetAutoProperty(driver, "LockOnController", controller);
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 10f), "MountTarget");
+        SetAutoProperty(controller, "CurrentTarget", target);
+
+        MechaMissileMount mount = root.AddComponent<MechaMissileMount>();
+        SetPrivateField(mount, "mecha", mecha);
+        RecordingLauncher left = new RecordingLauncher();
+        RecordingLauncher right = new RecordingLauncher();
+        SetPrivateField(mount, "leftLauncher", left);
+        SetPrivateField(mount, "rightLauncher", right);
+        return new MountHarness
+        {
+            Root = root,
+            Mount = mount,
+            Mecha = mecha,
+            Input = input,
+            Left = left,
+            Right = right,
+            Target = target
+        };
+    }
+
+    private static int StartedCallbackCount(InputAction action)
+    {
+        object callbackArray = typeof(InputAction).GetField(
+            "m_OnStarted", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(action);
+        object callbacks = callbackArray.GetType().GetField(
+            "m_Callbacks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(callbackArray);
+        return (int)callbacks.GetType().GetField("length").GetValue(callbacks);
+    }
+
+    private static object InvokeMount(MechaMissileMount mount, string methodName, params object[] args)
+    {
+        return typeof(MechaMissileMount).GetMethod(
+            methodName, BindingFlags.Instance | BindingFlags.NonPublic).Invoke(mount, args);
+    }
+
+    private static void SetPrivateField(object target, string fieldName, object value)
+    {
+        FieldInfo field = target.GetType().GetField(
+            fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+        Assert.That(field, Is.Not.Null, target.GetType().Name + " 没有名为 " + fieldName + " 的字段。");
+        field.SetValue(target, value);
+    }
+
+    private sealed class RecordingLauncher : IMissileLauncher
+    {
+        public int FireCount;
+        public Targetable LastTarget;
+
+        public void Initialize(Transform fireOwner, Rigidbody ownerBody)
+        {
+        }
+
+        public void FireSalvo(Targetable target)
+        {
+            FireCount++;
+            LastTarget = target;
+        }
+    }
+
+    private sealed class MountHarness
+    {
+        public GameObject Root;
+        public MechaMissileMount Mount;
+        public MechaPlayer Mecha;
+        public PlayerInput Input;
+        public RecordingLauncher Left;
+        public RecordingLauncher Right;
+        public Targetable Target;
+    }
+
+    // 序列化字段是 private set 的自动属性，测试只能从 backing field 注入。
     private static void SetAutoProperty(object target, string propertyName, object value)
     {
         FieldInfo field = target.GetType().GetField(

@@ -1,6 +1,6 @@
-using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -44,23 +44,18 @@ public class MissileTests
     [Test]
     public void EjectionVelocityIncludesOwnerVelocityOnce()
     {
-        // 角色速度只在初始化时叠加一次，出膛方向仍由炮管决定。
+        // 角色速度只在初始化时叠加一次，后续推进按该初速积分且不再重复继承。
         Missile missile = CreateMissile();
+        Vector3 startPosition = missile.transform.position;
+        Vector3 expectedVelocity = Vector3.right * 20f + Vector3.forward * missile.LaunchSpeed;
         missile.Initialize(null, null, Vector3.right * 20f, Vector3.forward);
+        const float DeltaTime = 0.25f;
+        Advance(missile, DeltaTime);
 
+        Assert.That(missile.Velocity, Is.EqualTo(expectedVelocity));
         Assert.That(
-            missile.Velocity,
-            Is.EqualTo(Vector3.right * 20f + Vector3.forward * missile.LaunchSpeed));
-    }
-
-    [Test]
-    public void ZeroDirectionThrows()
-    {
-        Missile missile = CreateMissile();
-
-        Assert.That(
-            () => missile.Initialize(null, null, Vector3.zero, Vector3.zero),
-            Throws.ArgumentException);
+            Vector3.Distance(missile.transform.position, startPosition + expectedVelocity * DeltaTime),
+            Is.LessThan(0.001f));
     }
 
     [Test]
@@ -94,6 +89,41 @@ public class MissileTests
         target.SetAvailable(true);
         Advance(missile, 0.02f);
         Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Ballistic));
+    }
+
+    [Test]
+    public void DestroyedTargetSwitchesToBallisticWithoutChangingVelocity()
+    {
+        // Homing 中目标被直接销毁后保持失效前速度，并永久退化为直飞。
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 50f));
+
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+        AdvancePastEjection(missile);
+        Vector3 velocityBeforeTargetLoss = missile.Velocity;
+
+        UnityEngine.Object.DestroyImmediate(target.gameObject);
+        Advance(missile, 0.02f);
+
+        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Ballistic));
+        Assert.That(missile.Velocity, Is.EqualTo(velocityBeforeTargetLoss));
+    }
+
+    [UnityTest]
+    public IEnumerator ZeroCombinedVelocityStaysInPlaceUntilLifetimeExpires()
+    {
+        // 反向等速继承得到零速度时不旋转、不位移，仍由寿命正常销毁。
+        Missile missile = CreateMissile();
+        missile.Initialize(
+            null, null, Vector3.back * missile.LaunchSpeed, Vector3.forward);
+        Vector3 startPosition = missile.transform.position;
+
+        Assert.That(missile.Velocity, Is.EqualTo(Vector3.zero));
+        Assert.DoesNotThrow(() => Advance(missile, 0.02f));
+        Assert.That(missile.transform.position, Is.EqualTo(startPosition));
+        Assert.That(AdvanceUntilDestroyed(missile, missile.Lifetime + 1f), Is.True);
+        Assert.That(missile == null, Is.True);
+        yield return null;
     }
 
     [Test]
@@ -150,6 +180,34 @@ public class MissileTests
         yield return null;
     }
 
+    [Test]
+    public void ImpactEffectSpawnsOnceAtHitPoseAndCleansUpInEditor()
+    {
+        // 命中特效只生成一次并贴合命中点法线，EditMode 下用简单 stub 验证清理。
+        GameObject wall = CreateWall(3f);
+        GameObject effectPrefab = new GameObject("ImpactEffectPrefab");
+        effectPrefab.AddComponent<ImpactMarker>();
+        spawned.Add(effectPrefab);
+        ImpactMarker.SpawnCount = 0;
+
+        Missile missile = CreateMissile();
+        typeof(Missile).GetProperty(nameof(Missile.ImpactEffect)).SetValue(missile, effectPrefab);
+        missile.Initialize(null, null, Vector3.zero, Vector3.forward);
+        Advance(missile, 1f);
+
+        // Editor 中命中特效记录一次生成姿态，随后同步销毁，不残留到 TearDown。
+        Vector3 expectedPoint = wall.transform.position + Vector3.back * 0.1f;
+        Assert.That(ImpactMarker.SpawnCount, Is.EqualTo(1));
+        Assert.That(Vector3.Distance(ImpactMarker.SpawnPosition, expectedPoint), Is.LessThan(0.001f));
+        Assert.That(
+            Quaternion.Angle(ImpactMarker.SpawnRotation, Quaternion.LookRotation(Vector3.back)),
+            Is.LessThan(0.001f));
+        ImpactMarker[] markers = UnityEngine.Object.FindObjectsByType<ImpactMarker>(
+            FindObjectsInactive.Include, FindObjectsSortMode.None);
+        Assert.That(markers.Count(marker => marker.gameObject != effectPrefab), Is.Zero);
+        Assert.That(missile == null, Is.True);
+    }
+
     [UnityTest]
     public IEnumerator OwnerHierarchyIsIgnored()
     {
@@ -174,24 +232,6 @@ public class MissileTests
 
         Assert.That(counter.HitCount, Is.EqualTo(1), "命中必须落在 owner 之后的墙上。");
         yield return null;
-    }
-
-    [Test]
-    public void UninitializedAdvanceThrows()
-    {
-        Missile missile = CreateMissile();
-
-        InvalidOperationException inner = null;
-        try
-        {
-            Advance(missile, 0.02f);
-        }
-        catch (TargetInvocationException exception)
-        {
-            inner = exception.InnerException as InvalidOperationException;
-        }
-
-        Assert.That(inner, Is.Not.Null, "未 Initialize 就推进必须抛 InvalidOperationException。");
     }
 
     [UnityTest]
@@ -288,6 +328,22 @@ public class MissileTests
             "Advance",
             BindingFlags.Instance | BindingFlags.NonPublic).Invoke(missile, new object[] { deltaTime });
         return missile != null;
+    }
+
+    [ExecuteAlways]
+    private class ImpactMarker : MonoBehaviour
+    {
+        public static int SpawnCount;
+        public static Vector3 SpawnPosition;
+        public static Quaternion SpawnRotation;
+
+        private void Awake()
+        {
+            // 在实例被同步销毁前记录这次生成的位置与朝向。
+            SpawnCount++;
+            SpawnPosition = transform.position;
+            SpawnRotation = transform.rotation;
+        }
     }
 
     private class HitCounter : MonoBehaviour, IHitReceiver

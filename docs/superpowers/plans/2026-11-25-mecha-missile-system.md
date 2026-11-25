@@ -224,7 +224,7 @@ private void ResolveHit(RaycastHit hit)
 预期：导弹测试全绿，`ProjectileTests` 3/3 回归全绿。
 结果：`MissileTests` 12/12、`ProjectileTests`+`MechaArchitectureTests`+`CombatArchitectureTests` 75/75 全通过。
 
-- [ ] **Step 5: 经用户明确授权后提交**
+- [x] **Step 5: 经用户明确授权后提交（已完成：`6b640d6`）**
 
 ```bash
 git add Assets/Scrips/Weapons/Missiles/Missile.cs* Assets/Tests/Editor/MissileTests.cs*
@@ -371,7 +371,7 @@ Initialize 注入 owner 并校验：Tubes 必须恰好 6 项，Muzzle/LoadedVisu
 预期：`MissileLauncherTests`、`MissileTests` 全绿。
 结果：`MissileLauncherTests` 11/11、`MissileTests` 12/12 共 23/23；加 `MechaArchitectureTests`（含两条新增发射器护栏）35/35；含 `ProjectileTests`/`CombatArchitectureTests` 的全量回归 100/100。
 
-- [ ] **Step 5: 经用户明确授权后提交**
+- [x] **Step 5: 经用户明确授权后提交（已完成：`9eafa85`）**
 
 ```bash
 git add Assets/Scrips/Weapons/Missiles/*.cs* Assets/Tests/Editor/MissileLauncherTests.cs*
@@ -468,14 +468,14 @@ public class MechaMissileMount : MonoBehaviour
 }
 ```
 
-`MountLauncher` 先检查该侧 prefab 非空，否则抛 `InvalidOperationException` 指明左右侧和字段；再用 `FindSocket` 找节点，实例化 prefab 并 `Initialize(transform.root, mecha.Rigidbody)`。`FindSocket` 用 `GetComponentsInChildren<Transform>(true)` 收集同名节点，找不到/重复名称抛 `InvalidOperationException`。Start 首次订阅；OnEnable 仅在已挂载后恢复；OnDisable 退订。角色销毁时子级发射器随层级销毁，不销毁在飞弹。不要在 Mount 写 `Equip`。
+`MountLauncher` 先检查该侧 prefab 非空，否则抛 `InvalidOperationException` 指明左右侧和字段；再用 `FindSocket` 找节点，实例化 prefab 并 `Initialize(transform.root, mecha.Rigidbody)`。`FindSocket` 用 `GetComponentsInChildren<Transform>(true)` 收集同名节点，找不到/重复名称抛 `InvalidOperationException`。Start 首次订阅；OnEnable 仅在已挂载后恢复；OnDisable 退订；OnDestroy 清理两侧发射器但不销毁在飞弹。角色销毁时子级发射器随层级销毁，不销毁在飞弹。不要在 Mount 写 `Equip`。
 
 - [x] **Step 4: 构建并运行输入测试**
 
 预期：`MissileLauncherTests` 全绿；`PlayerInputAction.cs` 由 Unity 生成，未新建第二个输入所有者。
-结果：`MissileLauncherTests` 15/15、`MissileTests` 12/12、`MechaArchitectureTests`（含三条 Mount 护栏）15/15，合 42/42；加其余套件 135/135。
+结果：原始 Task 3 测试 15/15；审查整改后 `MissileLauncherTests` 29/29，`MissileTests` 13/13、`MechaArchitectureTests` 15/15，合 57/57。
 
-- [ ] **Step 5: 经用户明确授权后提交**
+- [x] **Step 5: 经用户明确授权后提交（已完成：`d448512`）**
 
 ```bash
 git add Assets/InputActions/Character/Player/PlayerInputAction.* Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs* Assets/Tests/Editor/MissileLauncherTests.cs*

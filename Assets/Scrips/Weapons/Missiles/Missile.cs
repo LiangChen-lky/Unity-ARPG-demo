@@ -1,7 +1,5 @@
-using System;
 using UnityEngine;
 
-// 导弹的飞行阶段：出膛段只沿炮管直飞，追踪段限速限转弯率，直飞段一旦退化不再回头。
 public enum MissileFlightPhase
 {
     Ejection,
@@ -9,7 +7,6 @@ public enum MissileFlightPhase
     Ballistic
 }
 
-// 单枚导弹：自己管飞行、制导、命中与寿命，不认识发射器、齐射和角色输入。
 public class Missile : MonoBehaviour
 {
     [field: Tooltip("出膛初速（米/秒）：只由炮管方向决定，不含继承来的角色速度。")]
@@ -49,7 +46,6 @@ public class Missile : MonoBehaviour
     private Transform fireOwner;
     private Vector3 origin;
     private float elapsed;
-    private bool initialized;
 
     public Vector3 Velocity { get; private set; }
 
@@ -83,11 +79,6 @@ public class Missile : MonoBehaviour
         Vector3 inheritedVelocity,
         Vector3 launchDirection)
     {
-        if (launchDirection.sqrMagnitude < 1e-8f)
-        {
-            throw new ArgumentException("导弹发射方向是零向量，无法确定出膛弹道。", nameof(launchDirection));
-        }
-
         // 初始化时固定目标和发射者，之后不再读取角色速度。
         this.target = target;
         this.fireOwner = fireOwner;
@@ -96,7 +87,6 @@ public class Missile : MonoBehaviour
         Velocity = inheritedVelocity + launchDirection.normalized * LaunchSpeed;
         Phase = MissileFlightPhase.Ejection;
         transform.rotation = Quaternion.LookRotation(launchDirection);
-        initialized = true;
     }
 
     private void Update()
@@ -107,15 +97,11 @@ public class Missile : MonoBehaviour
 
     private void Advance(float deltaTime)
     {
-        if (!initialized)
-        {
-            throw new InvalidOperationException("导弹必须先 Initialize 再推进。");
-        }
-
         elapsed += deltaTime;
 
         // 目标失效只退化一次，保持当前速度直飞且不重新捕获。
-        if (target != null && !target.IsAvailable)
+        if ((Phase == MissileFlightPhase.Homing && target == null) ||
+            (target != null && !target.IsAvailable))
         {
             target = null;
             Phase = MissileFlightPhase.Ballistic;
@@ -133,11 +119,8 @@ public class Missile : MonoBehaviour
         if (Phase == MissileFlightPhase.Homing && target != null)
         {
             Vector3 toTarget = target.LockPoint.position - transform.position;
-            if (toTarget.sqrMagnitude > 1e-8f)
-            {
-                Velocity = CalculateGuidedVelocity(
-                    Velocity, toTarget, CruiseSpeed, Acceleration, TurnRate, deltaTime);
-            }
+            Velocity = CalculateGuidedVelocity(
+                Velocity, toTarget, CruiseSpeed, Acceleration, TurnRate, deltaTime);
         }
 
         // 扫掠本帧线段，命中结算先于位移写入。
@@ -175,7 +158,15 @@ public class Missile : MonoBehaviour
         {
             GameObject effect = Instantiate(
                 ImpactEffect, hit.point, Quaternion.LookRotation(hit.normal));
-            Destroy(effect, ImpactLifetime);
+            // 编辑器内命中立即清理，Play 中按配置寿命保留。
+            if (Application.isPlaying)
+            {
+                Destroy(effect, ImpactLifetime);
+            }
+            else
+            {
+                DestroyImmediate(effect);
+            }
         }
 
         // 伤害只通过共享契约传递，不读取具体敌人类型。

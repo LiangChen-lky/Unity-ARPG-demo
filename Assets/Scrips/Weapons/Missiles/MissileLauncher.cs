@@ -1,7 +1,6 @@
 using System;
 using UnityEngine;
 
-// 一舱炮管的序列化描述：出膛点决定位置与朝向，填装视觉只管显示。
 [Serializable]
 public class MissileTubeData
 {
@@ -12,7 +11,6 @@ public class MissileTubeData
     [field: SerializeField] public GameObject LoadedVisual { get; private set; }
 }
 
-// 单舱周期的三态：待命接受齐射，齐射中逐管出膛，第六发后整舱冷却。
 public enum MissileLauncherState
 {
     Ready,
@@ -20,7 +18,6 @@ public enum MissileLauncherState
     Cooldown
 }
 
-// 一舱导弹发射器：自己管齐射节奏、炮管与装填，不认识角色输入与移动状态。
 public class MissileLauncher : MonoBehaviour, IMissileLauncher
 {
     [field: Tooltip("六根炮管，出膛顺序就是数组顺序。")]
@@ -36,14 +33,19 @@ public class MissileLauncher : MonoBehaviour, IMissileLauncher
     [field: SerializeField] public float Cooldown { get; private set; } = 4f;
 
     private const int TubeCount = 6;
+    private const double TimeEpsilon = 1e-6;
 
     private Targetable target;
     private Transform fireOwner;
     private Rigidbody ownerBody;
     private int nextTubeIndex;
-    private float elapsed;
+    private double elapsed;
 
     public MissileLauncherState State { get; private set; } = MissileLauncherState.Ready;
+
+    // 绝对时间线保留长帧余量，微秒容差吸收 deltaTime 的 float 量化误差。
+    private double LaunchTime => nextTubeIndex * (double)LaunchInterval;
+    private double ReadyTime => (Tubes.Length - 1) * (double)LaunchInterval + Cooldown;
 
     // 由角色侧挂载注入发射者与刚体，之后发射器不再依赖任何角色类型。
     public void Initialize(Transform fireOwner, Rigidbody ownerBody)
@@ -115,19 +117,19 @@ public class MissileLauncher : MonoBehaviour, IMissileLauncher
 
     private void Advance(float deltaTime)
     {
-        // 用累计时间驱动逐管出膛和整舱装填。
+        // 同一条绝对时间线依次推进出膛和冷却，不丢弃长帧余量。
         elapsed += deltaTime;
 
         if (State == MissileLauncherState.Salvo)
         {
-            // 帧时间变长时补发到当前应出的管数，不永久拖延后续节奏。
-            while (State == MissileLauncherState.Salvo && elapsed >= LaunchInterval)
+            // 按当前应出管数补齐，第六发出膛后立即进入冷却。
+            while (State == MissileLauncherState.Salvo && elapsed + TimeEpsilon >= LaunchTime)
             {
-                elapsed -= LaunchInterval;
                 LaunchNext();
             }
         }
-        else if (State == MissileLauncherState.Cooldown && elapsed >= Cooldown)
+
+        if (State == MissileLauncherState.Cooldown && elapsed + TimeEpsilon >= ReadyTime)
         {
             Reload();
         }
@@ -141,10 +143,9 @@ public class MissileLauncher : MonoBehaviour, IMissileLauncher
         missile.Initialize(target, fireOwner, ownerBody.linearVelocity, tube.Muzzle.forward);
         tube.LoadedVisual.SetActive(false);
 
-        // 最后一发出膛即开始计时，冷却结束整舱一起装填。
+        // 第六发只切换阶段，绝对时间继续累计到整舱装填终点。
         if (nextTubeIndex == Tubes.Length)
         {
-            elapsed = 0f;
             State = MissileLauncherState.Cooldown;
         }
     }
@@ -158,7 +159,6 @@ public class MissileLauncher : MonoBehaviour, IMissileLauncher
         }
 
         target = null;
-        elapsed = 0f;
         State = MissileLauncherState.Ready;
     }
 }

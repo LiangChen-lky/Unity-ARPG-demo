@@ -2,14 +2,13 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// 角色侧唯一的导弹组件：读左右键、找挂点、持有两侧发射器，其余全交给发射器自己。
 [RequireComponent(typeof(MechaPlayer))]
 public class MechaMissileMount : MonoBehaviour
 {
-    [field: Tooltip("左巢的发射器预制体；留空表示左巢不装。")]
+    [field: Tooltip("左巢的发射器预制体；必须指定，缺失时启动抛错。")]
     [field: SerializeField] public MissileLauncher LeftLauncherPrefab { get; private set; }
 
-    [field: Tooltip("右巢的发射器预制体；留空表示右巢不装。")]
+    [field: Tooltip("右巢的发射器预制体；必须指定，缺失时启动抛错。")]
     [field: SerializeField] public MissileLauncher RightLauncherPrefab { get; private set; }
 
     [field: Tooltip("左巢挂点节点名，在角色模型下按名查找。")]
@@ -94,6 +93,34 @@ public class MechaMissileMount : MonoBehaviour
         Unsubscribe();
     }
 
+    private void OnDestroy()
+    {
+        // Mount 单独销毁时也清理两侧发射器，在飞弹不随层级销毁。
+        if (leftLauncher is Component left)
+        {
+            if (Application.isPlaying)
+            {
+                Destroy(left.gameObject);
+            }
+            else
+            {
+                DestroyImmediate(left.gameObject);
+            }
+        }
+
+        if (rightLauncher is Component right)
+        {
+            if (Application.isPlaying)
+            {
+                Destroy(right.gameObject);
+            }
+            else
+            {
+                DestroyImmediate(right.gameObject);
+            }
+        }
+    }
+
     private void OnLeftStarted(InputAction.CallbackContext context)
     {
         // 只转发当帧目标，不读取移动或射击状态。
@@ -111,8 +138,9 @@ public class MechaMissileMount : MonoBehaviour
     {
         if (prefab == null)
         {
+            string fieldName = side == "右" ? nameof(RightLauncherPrefab) : nameof(LeftLauncherPrefab);
             throw new InvalidOperationException(
-                name + " 的" + side + "侧没有指定 " + nameof(LeftLauncherPrefab) + "，该侧不会有导弹。");
+                name + " 的" + side + "侧没有指定 " + fieldName + "，该侧不会有导弹。");
         }
 
         Transform socket = FindSocket(transform.root, socketName);

@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+> **状态（2026-11-25）：已完成。** Task 1-8 全部落地并提交：`3111f86` / `9be6e1a` / `fb571dc`／`0738d25`（Task 1-3 与提交步骤补勾）、`4e2b4bf`（Task 4）、`4847752`（Task 5）、`7dd2222`（Task 6）、`1b6aaec`（Task 7）、`78d0a09`（Task 8）。回归：`CombatArchitectureTests` 64/64、`ProjectileTests` 3/3；Task 7 的 Play 验收（伤害、命中特效、不转身、零泄漏、已 stop）已通过。
+
 **Goal:** 让命中点特效由弹药无条件决定、受击方不再配置任何命中特效、命中不再强制敌人转身，并把 `Characters/Combat/` 这个玩家旧地址拆掉。
 
 **Architecture:** `HitContext` 契约**冻结**（签名与字段全不变，只是文件从 `Characters/Combat/` 搬到顶层 `Hit/`）。`EnemyHitReceiver` 去掉 `HitReceiverBase` 继承、删除特效字段与 `base` 调用，成为敌人命中的唯一入口。`Projectile` 在 `hit.point` 无条件播放弹着特效后再通知接收方。
@@ -707,12 +709,14 @@ ls -1 Assets/Scrips/Characters/Player/AttackSystem/
 
 期望：第一层含 `Hit` 不含 `Combat`；第二层不含 `Combat`；第三层含 `CombatExecutor.cs` 与 `CombatEffectSpawner.cs`。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add AGENTS.md
 git commit -m "文档：命中契约迁到 Hit 域，同步模块边界与目录树"
 ```
+
+> 已提交：78d0a09（与《子弹系统》计划 Task 9-11 同笔；实际信息「文档：补齐武器与弹丸边界，子弹计划 Task 9-11 与受击计划 Task 8 收官」）
 
 ---
 

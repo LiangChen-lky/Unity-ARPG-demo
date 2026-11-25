@@ -16,8 +16,6 @@ public class Projectile : MonoBehaviour
 
     [field: SerializeField] public float Damage { get; private set; } = 10f;
 
-    [field: SerializeField] public AttackForce Force { get; private set; } = AttackForce.Medium;
-
     [field: Tooltip("命中点瞬时特效；留空表示不打特效。")]
     [field: SerializeField] public GameObject ImpactEffect { get; private set; }
 
@@ -118,7 +116,7 @@ public class Projectile : MonoBehaviour
         IHitReceiver receiver = hit.collider.GetComponentInParent<IHitReceiver>();
         if (receiver != null)
         {
-            receiver.ReceiveHit(new HitContext(hit.point, direction, Force, Damage));
+            receiver.ReceiveHit(new HitContext(hit.point, direction, AttackForce.Medium, Damage));
         }
 
         Destroy(gameObject);

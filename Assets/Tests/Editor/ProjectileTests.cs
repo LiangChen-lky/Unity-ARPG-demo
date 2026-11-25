@@ -19,6 +19,12 @@ public class ProjectileTests
     }
 
     [Test]
+    public void ProjectileDoesNotExposeAttackForce()
+    {
+        Assert.That(typeof(Projectile).GetProperty("Force"), Is.Null);
+    }
+
+    [Test]
     public void ThinWallIsNotTunneledThrough()
     {
         // 墙放在 2.5 m：位于这一帧的位移区间（0 → 3.33 m）内，且只有 0.1 m 厚。

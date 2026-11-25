@@ -29,6 +29,12 @@ public class MissileTests
     }
 
     [Test]
+    public void MissileDoesNotExposeAttackForce()
+    {
+        Assert.That(typeof(Missile).GetProperty("Force"), Is.Null);
+    }
+
+    [Test]
     public void GuidedVelocityRespectsTurnRateAndAcceleration()
     {
         // 90°/s 转 0.1 秒最多转 9°，速率同期从 10 增至 11。

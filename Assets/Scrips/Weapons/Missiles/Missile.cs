@@ -35,8 +35,6 @@ public class Missile : MonoBehaviour
 
     [field: SerializeField] public float Damage { get; private set; } = 35f;
 
-    [field: SerializeField] public AttackForce Force { get; private set; } = AttackForce.Hard;
-
     [field: Tooltip("命中点瞬时特效；留空表示不打特效。")]
     [field: SerializeField] public GameObject ImpactEffect { get; private set; }
 
@@ -174,7 +172,7 @@ public class Missile : MonoBehaviour
         if (receiver != null)
         {
             receiver.ReceiveHit(new HitContext(
-                hit.point, Velocity.normalized, Force, Damage));
+                hit.point, Velocity.normalized, AttackForce.Medium, Damage));
         }
 
         // 单点命中后销毁当前导弹，不穿透也不重复结算。

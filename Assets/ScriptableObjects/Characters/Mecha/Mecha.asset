@@ -114,7 +114,7 @@ MonoBehaviour:
     <DashData>k__BackingField:
       <Animation>k__BackingField:
         _FadeDuration: 0.25
-        _Speed: 0.5
+        _Speed: 0.9
         _Events:
           _NormalizedTimes:
           - 1
@@ -122,9 +122,9 @@ MonoBehaviour:
           _Names: []
         _Clip: {fileID: 7400000, guid: 17b09b4475c9d714f8b2ef04b6795e26, type: 2}
         _NormalizedStartTime: NaN
-      <PeakSpeed>k__BackingField: 25
-      <AccelDuration>k__BackingField: 0.08
-      <DecelDuration>k__BackingField: 0.09
+      <PeakSpeed>k__BackingField: 40
+      <AccelDuration>k__BackingField: 0.01
+      <DecelDuration>k__BackingField: 0.15
       <Effect>k__BackingField:
         <Prefab>k__BackingField: {fileID: 4580325160271238322, guid: d614ecdb5cd94a54fa2571c5ba2ebacd,
           type: 3}

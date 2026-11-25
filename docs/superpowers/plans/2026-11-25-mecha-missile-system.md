@@ -386,7 +386,7 @@ git commit -m "导弹：实现左右独立齐射与整舱冷却"
 - Create: `Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs`
 - Test: `Assets/Tests/Editor/MissileLauncherTests.cs`
 
-- [ ] **Step 1: 写输入和挂点失败测试**
+- [x] **Step 1: 写输入和挂点失败测试**
 
 ```csharp
 [Test]
@@ -414,11 +414,11 @@ public void SocketLookupRejectsMissingAndDuplicateNames()
 }
 ```
 
-- [ ] **Step 2: 运行构建确认失败**
+- [x] **Step 2: 运行构建确认失败**
 
 预期：生成类尚无 `MissileLeft/MissileRight`，Mount 尚不存在。
 
-- [ ] **Step 3: 在 Mecha map 添加动作并由 Unity 重生成**
+- [x] **Step 3: 在 Mecha map 添加动作并由 Unity 重生成**
 
 在 `Fire` 后加入 `MissileLeft`、`MissileRight`，均 `type=Button`；绑定分别 `<Keyboard>/q`、`<Keyboard>/e`。新 action/binding 的 id 用 `Guid.NewGuid()` 写入，不复用现有 id。通过 Unity 的 Input Actions 编辑器执行 **Generate C# Class**，确认 `PlayerInputAction.cs` 出现：
 
@@ -470,9 +470,10 @@ public class MechaMissileMount : MonoBehaviour
 
 `MountLauncher` 先检查该侧 prefab 非空，否则抛 `InvalidOperationException` 指明左右侧和字段；再用 `FindSocket` 找节点，实例化 prefab 并 `Initialize(transform.root, mecha.Rigidbody)`。`FindSocket` 用 `GetComponentsInChildren<Transform>(true)` 收集同名节点，找不到/重复名称抛 `InvalidOperationException`。Start 首次订阅；OnEnable 仅在已挂载后恢复；OnDisable 退订。角色销毁时子级发射器随层级销毁，不销毁在飞弹。不要在 Mount 写 `Equip`。
 
-- [ ] **Step 4: 构建并运行输入测试**
+- [x] **Step 4: 构建并运行输入测试**
 
 预期：`MissileLauncherTests` 全绿；`PlayerInputAction.cs` 由 Unity 生成，未新建第二个输入所有者。
+结果：`MissileLauncherTests` 15/15、`MissileTests` 12/12、`MechaArchitectureTests`（含三条 Mount 护栏）15/15，合 42/42；加其余套件 135/135。
 
 - [ ] **Step 5: 经用户明确授权后提交**
 

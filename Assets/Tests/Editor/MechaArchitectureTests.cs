@@ -126,10 +126,65 @@ public class MechaArchitectureTests
             "LaunchInterval 只属于 MissileLauncher。");
     }
 
+    [Test]
+    public void MissileMountDoesNotBecomeASecondInputOwner()
+    {
+        // 单一输入所有者：Mount 只能从 MechaPlayer.Input 取动作，不许自己 new 一个输入资产。
+        string source = File.ReadAllText(ProjectPath(MechaScriptRoot + "/Utilities/Weapons/MechaMissileMount.cs"));
+        Assert.That(source, Does.Not.Contain("new PlayerInputAction"), "输入所有者只能是 PlayerInput。");
+        Assert.That(source, Does.Not.Contain("InputSystem.actions"), "不得改用全局默认动作资产。");
+        Assert.That(source, Does.Contain("mecha.Input.MechaActions"), "动作必须取自角色唯一的输入实例。");
+    }
+
+    [Test]
+    public void MissileMountOnlyForwardsInputAndTarget()
+    {
+        // Mount 不判断能否发射、不数间隔、不碰移动或射击状态。
+        string source = File.ReadAllText(ProjectPath(MechaScriptRoot + "/Utilities/Weapons/MechaMissileMount.cs"));
+        Assert.That(source, Does.Not.Contain("LaunchInterval"), "节奏属于发射器。");
+        Assert.That(source, Does.Not.Contain("Cooldown"), "冷却属于发射器。");
+        Assert.That(source, Does.Not.Contain("MovementStateMachine"), "导弹与移动状态无关。");
+        Assert.That(source, Does.Not.Contain("FiringStateMachine"), "导弹与射击状态无关。");
+        Assert.That(source, Does.Not.Contain("Equip"), "本轮不实现换装入口。");
+    }
+
+    [Test]
+    public void MissileInputsLiveOnlyInTheMechaMap()
+    {
+        // 左右导弹是机娘专属动作，ARPG 旧栈的动作表不许被改动。
+        string asset = File.ReadAllText(ProjectPath(
+            "Assets/InputActions/Character/Player/PlayerInputAction.inputactions"));
+        int leftCount = CountBindingsFor(asset, "MissileLeft");
+        int rightCount = CountBindingsFor(asset, "MissileRight");
+        Assert.That(leftCount, Is.EqualTo(1), "MissileLeft 只能有一个绑定。");
+        Assert.That(rightCount, Is.EqualTo(1), "MissileRight 只能有一个绑定。");
+    }
+
     // 逐个机娘脚本读源码，按「哪些文件出现了该 token」判定，新增违规文件会被抓住。
     private static string[] FilesContaining(string token)
     {
         return FilesContainingUnder(MechaScriptRoot, token);
+    }
+
+    // 只数绑定条目：action 定义块里也会出现同名，数 token 会重复计算。
+    private static int CountBindingsFor(string asset, string actionName)
+    {
+        string token = "\"action\": \"" + actionName + "\"";
+        return CountOccurrences(asset, token);
+    }
+
+    // 数某个 token 在文本里出现的次数，用于断言绑定没有重复。
+    private static int CountOccurrences(string text, string token)
+    {
+        int count = 0;
+        int index = text.IndexOf(token, System.StringComparison.Ordinal);
+        while (index >= 0)
+        {
+            count++;
+            index = text.IndexOf(token, index + token.Length, System.StringComparison.Ordinal);
+        }
+
+        return count;
     }
 
     // 同一套扫描，用于机娘目录以外的域（例如 Weapons/Missiles）。

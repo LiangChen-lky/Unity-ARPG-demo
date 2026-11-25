@@ -50,7 +50,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 - Create: `Assets/Scrips/Weapons/Missiles/Missile.cs`
 - Test: `Assets/Tests/Editor/MissileTests.cs`
 
-- [ ] **Step 1: 写飞行失败测试**
+- [x] **Step 1: 写飞行失败测试**
 
 新建 `MissileTests.cs`，用临时 GameObject 和 `TearDown.DestroyImmediate` 清理。测试必须包含：
 
@@ -101,7 +101,7 @@ private static void Advance(Missile missile, float deltaTime)
 - `LifetimeDestroysMissile` 与 `MaxDistanceDestroysMissile`：写成 `[UnityTest] IEnumerator`，无碰撞环境下分别推进到阈值，`yield return null` 等 Unity 完成延迟销毁后用 `missile == null` 断言；不写成同步 `[Test]`。
 - `ZeroDirectionThrows`：`Initialize(..., Vector3.zero)` 抛 `ArgumentException`。
 
-- [ ] **Step 2: 运行测试，确认因 `Missile` 不存在而失败**
+- [x] **Step 2: 运行测试，确认因 `Missile` 不存在而失败**
 
 ```powershell
 dotnet build Assembly-CSharp.csproj --no-restore
@@ -109,7 +109,7 @@ dotnet build Assembly-CSharp.csproj --no-restore
 
 预期：`CS0246: The type or namespace name 'Missile' could not be found`。
 
-- [ ] **Step 3: 实现导弹**
+- [x] **Step 3: 实现导弹**
 
 在 `Missile.cs` 定义 `MissileFlightPhase { Ejection, Homing, Ballistic }`。字段默认：`LaunchSpeed=8`、`CruiseSpeed=35`、`Acceleration=25`、`TurnRate=120`（度/秒）、`EjectionDistance=1.5`、`Lifetime=8`、`MaxDistance=200`、`HitRadius=0.12`、`Damage=35`、`Force=Hard`、`ImpactLifetime=2`；`ImpactEffect` 可空。
 
@@ -218,10 +218,11 @@ private void ResolveHit(RaycastHit hit)
 }
 ```
 
-- [ ] **Step 4: 运行测试**
+- [x] **Step 4: 运行测试**
 
 `refresh_unity` 后构建，MCP 运行 `MissileTests`。
 预期：导弹测试全绿，`ProjectileTests` 3/3 回归全绿。
+结果：`MissileTests` 12/12、`ProjectileTests`+`MechaArchitectureTests`+`CombatArchitectureTests` 75/75 全通过。
 
 - [ ] **Step 5: 经用户明确授权后提交**
 
@@ -237,7 +238,7 @@ git commit -m "导弹：实现两段制导与直接命中"
 - Create: `Assets/Scrips/Weapons/Missiles/MissileLauncher.cs`
 - Test: `Assets/Tests/Editor/MissileLauncherTests.cs`
 
-- [ ] **Step 1: 写发射器失败测试**
+- [x] **Step 1: 写发射器失败测试**
 
 用六个带独立 Muzzle/LoadedVisual 的临时 Tube、一个 `hideFlags=HideAndDontSave` 的临时 `Missile` prefab 根、一个 `Rigidbody` owner 构造 launcher；计数只统计 `missile.hideFlags == HideFlags.None` 的实际出膛实例，避免把 prefab 根算进去。测试：
 
@@ -271,11 +272,11 @@ public void SixthLaunchStartsWholePodCooldownAndReloadsTogether()
 
 覆盖其余断言：`FirstLaunchIsImmediate`、`LaunchSequenceFollowsTubeArray`（第 N 发位置 = `Tubes[N-1].Muzzle.position`）、`EachLaunchReadsCurrentOwnerVelocity`（两发之间改 owner 速度）、`SalvoUsesSameTargetSnapshot`、`TwoLauncherInstancesAreIndependent`、`InvalidTubeConfigurationThrows`。推进反射与 Task 1 同法，但目标方法为 `MissileLauncher.Advance(float)`。`LiveMissileCount()` 定义为 `Object.FindObjectsByType<Missile>().Count(m => m.hideFlags == HideFlags.None)`。
 
-- [ ] **Step 2: 运行构建，确认缺少类型**
+- [x] **Step 2: 运行构建，确认缺少类型**
 
 预期：`IMissileLauncher` / `MissileLauncher` / `MissileLauncherState` 相关 `CS0246`。
 
-- [ ] **Step 3: 实现接口和发射器**
+- [x] **Step 3: 实现接口和发射器**
 
 接口固定为：
 
@@ -365,9 +366,10 @@ private void Update()
 
 Initialize 注入 owner 并校验：Tubes 必须恰好 6 项，Muzzle/LoadedVisual/MissilePrefab 均非空，LaunchInterval>0、Cooldown>=0；否则 `InvalidOperationException` 指明侧别/字段。左右独立只靠实例字段，不用静态状态、协程或全局事件。
 
-- [ ] **Step 4: 运行发射器与导弹测试**
+- [x] **Step 4: 运行发射器与导弹测试**
 
 预期：`MissileLauncherTests`、`MissileTests` 全绿。
+结果：`MissileLauncherTests` 11/11、`MissileTests` 12/12 共 23/23；加 `MechaArchitectureTests`（含两条新增发射器护栏）35/35；含 `ProjectileTests`/`CombatArchitectureTests` 的全量回归 100/100。
 
 - [ ] **Step 5: 经用户明确授权后提交**
 

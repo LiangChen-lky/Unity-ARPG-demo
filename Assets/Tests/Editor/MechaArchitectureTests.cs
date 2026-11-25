@@ -6,6 +6,7 @@ using UnityEngine;
 public class MechaArchitectureTests
 {
     private const string MechaScriptRoot = "Assets/Scrips/Characters/MechaPlayer";
+    private const string MissileScriptRoot = "Assets/Scrips/Weapons/Missiles";
 
     [Test]
     public void OnlyThrusterAndGroundingWriteLinearVelocity()
@@ -74,14 +75,71 @@ public class MechaArchitectureTests
         Assert.That(FilesContaining("new HitContext"), Is.Empty);
     }
 
+    [Test]
+    public void MissileDomainDoesNotTouchMovementAuthority()
+    {
+        // 导弹是独立装备：它既不改角色运动权威，也不认识机娘状态机与具体敌人。
+        string[] paths = Directory.GetFiles(ProjectPath(MissileScriptRoot), "*.cs", SearchOption.AllDirectories);
+        Assert.That(paths.Length, Is.GreaterThan(0), MissileScriptRoot + " 下没有导弹脚本，护栏形同虚设。");
+
+        foreach (string path in paths)
+        {
+            string source = File.ReadAllText(path);
+            Assert.That(source, Does.Not.Contain("linearVelocity ="), Path.GetFileName(path));
+            Assert.That(source, Does.Not.Contain("MoveRotation"), Path.GetFileName(path));
+            Assert.That(source, Does.Not.Contain("AddForce"), Path.GetFileName(path));
+            Assert.That(source, Does.Not.Contain("MechaMovementStateMachine"), Path.GetFileName(path));
+            Assert.That(source, Does.Not.Contain("MechaFiringStateMachine"), Path.GetFileName(path));
+            Assert.That(source, Does.Not.Contain("Enemy"), Path.GetFileName(path));
+        }
+    }
+
+    [Test]
+    public void MissilesReuseTheProjectileSweepInsteadOfTheirOwn()
+    {
+        // 命中判定只有一份：导弹借用 Projectile.TryFindHit，不另写一遍 SphereCastAll。
+        string source = File.ReadAllText(ProjectPath(MissileScriptRoot + "/Missile.cs"));
+        Assert.That(source, Does.Contain("Projectile.TryFindHit"));
+        Assert.That(source, Does.Not.Contain("SphereCastAll"));
+        Assert.That(source, Does.Contain("IHitReceiver"), "伤害只能经共享契约传递。");
+        Assert.That(source, Does.Not.Contain("Enemy"));
+    }
+
+    [Test]
+    public void MissileLauncherKeepsItsOwnRhythmAndKnowsNoCharacter()
+    {
+        // 齐射与冷却只由发射器实例字段驱动：不用静态状态、协程或全局事件，也不认识角色类型。
+        string source = File.ReadAllText(ProjectPath(MissileScriptRoot + "/MissileLauncher.cs"));
+        Assert.That(source, Does.Not.Contain("static "), "左右两舱必须靠实例字段独立，不能用静态状态。");
+        Assert.That(source, Does.Not.Contain("StartCoroutine"), "节奏由 Advance 推进，不用协程。");
+        Assert.That(source, Does.Not.Contain("MechaPlayer"), "发射器不得依赖角色类型，才能换装到其他载体。");
+        Assert.That(source, Does.Not.Contain("CurrentTarget"), "目标由调用方传入，发射器不自己找目标。");
+    }
+
+    [Test]
+    public void MissileLauncherIsTheOnlyOwnerOfItsRhythm()
+    {
+        // 齐射计时只允许出现在发射器里，导弹与挂载都不许自己数间隔。
+        Assert.That(
+            FilesContainingUnder(MissileScriptRoot, "LaunchInterval"),
+            Is.EquivalentTo(new[] { "MissileLauncher.cs" }),
+            "LaunchInterval 只属于 MissileLauncher。");
+    }
+
     // 逐个机娘脚本读源码，按「哪些文件出现了该 token」判定，新增违规文件会被抓住。
     private static string[] FilesContaining(string token)
     {
-        string root = ProjectPath(MechaScriptRoot);
+        return FilesContainingUnder(MechaScriptRoot, token);
+    }
+
+    // 同一套扫描，用于机娘目录以外的域（例如 Weapons/Missiles）。
+    private static string[] FilesContainingUnder(string relativeRoot, string token)
+    {
+        string root = ProjectPath(relativeRoot);
         string[] paths = Directory.GetFiles(root, "*.cs", SearchOption.AllDirectories);
         if (paths.Length == 0)
         {
-            throw new DirectoryNotFoundException(root + " 下没有机娘脚本，护栏形同虚设。");
+            throw new DirectoryNotFoundException(root + " 下没有脚本，护栏形同虚设。");
         }
 
         List<string> matches = new List<string>();

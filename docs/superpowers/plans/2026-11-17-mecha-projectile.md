@@ -771,7 +771,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 
 两条护栏，守的是「武器与弹丸的实现不许长回机娘子树」。
 
-- [ ] **Step 1: 加两条测试**
+- [x] **Step 1: 加两条测试**
 
 在 `CurveSamplerBeginAndStopArePaired` 之后、`FilesContaining` 之前插入：
 
@@ -791,7 +791,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
     }
 ```
 
-- [ ] **Step 2: 跑测试**
+- [x] **Step 2: 跑测试**
 
 ```powershell
 dotnet build Assembly-CSharp-Editor.csproj --no-restore
@@ -806,7 +806,7 @@ dotnet build Assembly-CSharp-Editor.csproj --no-restore
 **Files:**
 - Modify: `AGENTS.md`
 
-- [ ] **Step 1: 补模块边界**
+- [x] **Step 1: 补模块边界**
 
 在 `AGENTS.md` 的 `## File Organization` 段之前插入一节：
 
@@ -838,7 +838,7 @@ only bridge: nothing else in the mecha stack knows what a weapon is.
   Do not add a bullet layer mask.
 ```
 
-- [ ] **Step 2: 更新目录树**
+- [x] **Step 2: 更新目录树**
 
 把 `AGENTS.md` 目录树里的 `Weapons/` 一行展开成（`Projectile` 与枪同层，见「为什么弹丸和枪同目录」）：
 
@@ -849,7 +849,7 @@ only bridge: nothing else in the mecha stack knows what a weapon is.
 |   |   `-- Firearms/                   # IFirearm + Firearm + Projectile
 ```
 
-- [ ] **Step 3: 删掉过时表述**
+- [x] **Step 3: 删掉过时表述**
 
 `AGENTS.md` 的 `### Combat` 段现在写着 "Combat is wired to the legacy stack only" 与 "The mecha has no weapon, hit receiver, or lock-on integration yet"。锁定的前半句已经过期，把这两句改成：
 
@@ -867,25 +867,25 @@ own yet, so bullets aimed at the player do nothing.
 
 **Files:** 无（仅验证）
 
-- [ ] **Step 1: 打一发**
+- [x] **Step 1: 打一发**
 
 打开 `MechaSandbox` 进 Play，站在开阔地对着场景里的 `Enemy` 按左键。
 
 期望：抬枪动作走到约 35% 时，一颗弹丸从右手枪口射出，沿准星方向飞行，命中敌人后消失，Console 出现 `Enemy 受到 10 点伤害，当前生命：…`（`EnemyStats.TakeDamage` 的日志）。
 
-- [ ] **Step 2: 打墙不报错**
+- [x] **Step 2: 打墙不报错**
 
 对着地面或 `Cube` 开火。期望：弹丸命中后立刻消失，Console 无异常、无伤害日志。
 
-- [ ] **Step 3: 不打自己**
+- [x] **Step 3: 不打自己**
 
 贴着墙、各种朝向各打一枪。期望**不会**出现「子弹刚出生就消失且没有命中任何东西」。若出现，检查 `Firearm.transform.root` 是否真的是 `Player`。
 
-- [ ] **Step 4: 锁定目标命中**
+- [x] **Step 4: 锁定目标命中**
 
 中键锁定 `Enemy`，转身到腰部限幅边缘（约 ±90°）再开火。期望弹丸仍飞向 `Enemy`，不是飞向准星之外。
 
-- [ ] **Step 5: 退出 Play 并回读**
+- [x] **Step 5: 退出 Play 并回读**
 
 必须 stop 并在同一次运行里确认 `is_playing=false`，否则结论无效。
 

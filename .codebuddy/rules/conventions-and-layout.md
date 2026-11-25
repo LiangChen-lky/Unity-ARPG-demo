@@ -8,7 +8,7 @@
     container (`MechaReusableData`).
   - Immutable values passed across a layer boundary (one-shot, read-only, never
     serialized) are named after their content, without the suffix. The existing
-    precedent is `HitContext` (`Characters/Combat/HitContract.cs`); `MechaIntent`
+    precedent is `HitContext` (`Hit/HitContract.cs`); `MechaIntent`
     follows that tier rather than `...Data`.
 - ScriptableObjects use the existing `ScriptableObject/` menu paths.
 - Keep state `Enter`/`Exit` subscriptions paired.
@@ -32,24 +32,30 @@ Assets/
 |-- Prefabs/Characters/Players/
 |-- Scenes/
 |-- Scrips/
+|   |-- Hit/                            # HitContract (HitContext + IHitReceiver)
 |   |-- Characters/
-|   |   |-- Combat/                     # HitContract, HitReceiverBase, spawner
 |   |   |-- Enemy/
 |   |   |-- MechaPlayer/                # target stack (final form)
-|   |   |   |-- Data/                   # Mecha*Data, States/, ScriptableObject/MechaSO
+|   |   |   |-- Data/                   # Mecha*Data, States/{Movement,Firing}, ScriptableObject/MechaSO
 |   |   |   |-- Editor/                 # CharacterModelSwitcher (character swap tool)
 |   |   |   |-- MechaPlayer.cs
-|   |   |   |-- StateMachine/Movement/  # State/, State/{Grounded, Airborne, Maneuver, Stopping}
-|   |   |   `-- Utilities/              # Input, Motion, Velocity, Colliders, Debug
+|   |   |   |-- StateMachine/
+|   |   |   |   |-- Movement/           # State/, State/{Grounded, Airborne, Maneuver, Stopping}
+|   |   |   |   `-- Firing/             # State/ (Idling, Shooting)
+|   |   |   `-- Utilities/              # Input, Motion, Velocity, Colliders, Effects, Firing, Debug
 |   |   `-- Player/                     # legacy stack + shared character infra
-|   |       |-- AttackSystem/           # CombatExecutor
+|   |       |-- AttackSystem/           # CombatExecutor, CombatEffectSpawner
 |   |       |-- Data/                   # Player*Data, Animation/AnimationMotionData
 |   |       |-- Editor/                 # AnimationMotionBaker pipeline
 |   |       |-- Player.cs
 |   |       |-- StateMachine/Movement/
 |   |       `-- Utilities/              # Input (PlayerInput), Cameras, Colliders, Motion
 |   |-- StateMachine/
+|   |-- UI/                             # MechaCrosshair (centre cross + lock marker)
 |   `-- Weapons/
+|       |-- Data/                       # legacy melee parameters
+|       |-- Swords/                     # legacy melee (untouched)
+|       `-- Firearms/                   # IFirearm + Firearm + Projectile
 |-- ScriptableObjects/
 `-- Tests/Editor/
 ```

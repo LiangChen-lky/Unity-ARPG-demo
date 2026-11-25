@@ -41,8 +41,12 @@ mecha-owned module:
 - `Player/Data/Animation/AnimationMotionData.cs` and
   `Player/Editor/AnimationMotionBaker/` — the baked motion payload and the bake
   pipeline, shared by both stacks.
-- `Characters/Combat/`, `Targeting/`, `Weapons/`, `Characters/Enemy/` — combat,
-  targeting and enemies. Currently wired to the legacy stack only.
+- `Hit/`, `Targeting/`, `Weapons/`, `Characters/Enemy/` — hit contract, targeting,
+  projectiles and enemies. `Hit/` and `Targeting/` are domain directories at the
+  same tier as `Weapons/`: contracts between an attacker and a solver, not owned
+  by any character stack. `CombatExecutor` still lives under
+  `Characters/Player/AttackSystem/` and is constructed by the legacy state machine,
+  which is frozen — do not modify `Characters/Player/`.
 
 ### State Machine
 
@@ -274,10 +278,11 @@ deciding whether the mecha keeps its one-write-per-step discipline.
 
 ### Combat
 
-Combat is wired to the legacy stack only: `CombatExecutor` is constructed by
-`PlayerMovementStateMachine`. The mecha has no weapon, hit receiver, or lock-on
-integration yet. When it gets one, extract the shared parts instead of copying
-the `Player` wiring.
+The hit contract (`Hit/HitContract.cs`) is shared infrastructure: both the
+mecha's projectiles and the legacy `CombatExecutor` resolve hits through
+`IHitReceiver`. `CombatExecutor` itself is still constructed by
+`PlayerMovementStateMachine` only. The mecha has no hit receiver or health of
+its own yet, so bullets aimed at the player do nothing.
 
 - `PlayerAttackState` orchestrates combo timing, animation transitions, and
   state changes only.
@@ -285,13 +290,14 @@ the `Player` wiring.
   cursors, and attacker effects.
 - Targets implement `IHitReceiver` and receive an immutable `HitContext`
   instead of attacker-owned configuration objects.
-- `HitReceiverBase` is the default hit-reaction MonoBehaviour (faces the
-  attacker, plays a force-indexed effect). It is not an Enemy base class; both
-  player and enemy receivers subclass it. `EnemyHitReceiver` is the scene
-  implementation `CombatExecutor` resolves via `GetComponentInParent`.
 - `HitContext` carries only confirmed-hit facts (source position, forward,
   `AttackForce`, damage). Do not add hit-animation, weapon, or movement fields
   to it or to `ComboInteractionConfig` — those are receiver-owned.
+- **Receivers own their own reaction.** `EnemyHitReceiver` implements
+  `IHitReceiver` directly and only turns damage into `EnemyStats`. There is no
+  shared receiver base and no receiver-side hit effect: the impact effect
+  belongs to the ammunition (see "Weapons and Projectiles"). A future stun,
+  knockback or hit animation lands in `EnemyHitReceiver`, not in `HitContext`.
 - `CombatEffectSpawner` is stateless and injected into `CombatExecutor`.
   Direct prefab instantiation remains the future object-pooling boundary.
 - `ComboConfig.Validate` throws on inconsistent authoring. Extend that
@@ -299,6 +305,40 @@ the `Player` wiring.
 - Do not add a global singleton, event bus, or second input owner without a
   concrete cross-system requirement. The old `Singleton`/`MonoSingleton`
   infrastructure was removed; do not reintroduce it.
+
+### Weapons and Projectiles
+
+Weapons are **prefab assets, instantiated at runtime** — never scene objects. A
+weapon prefab roots on a component implementing `IFirearm`; `MechaWeaponMount`
+(required by `MechaPlayer`) finds the model's socket by name, instantiates the
+prefab under it, and exposes `IFirearm` to the firing state. The mount is the
+only bridge: nothing else in the mecha stack knows what a weapon is.
+
+- **Character to weapon is a direct call, not an event.** `MechaFireShootingState`
+  fires at `MechaFiringData.ShootTime` by calling
+  `WeaponMount.Weapon.Fire(FiringAim.AimPoint)`. A single producer to single
+  consumer control path stays a compile-time reference; an event bus here would
+  turn "gun not wired" into "nothing happens, silently".
+- **Socket convention:** every character prefab carries an empty node named
+  `WeaponSocket` (under `Right wrist` for the mecha). `Firearm.SocketName`
+  matches it by string; renames must be applied to the prefab, not just the scene
+  instance.
+- **Projectile data lives on the projectile prefab** (speed, sweep radius, range,
+  damage, force, impact effect). A character's `MechaFiringData` carries only
+  `ShootTime`; swapping ammunition is swapping a prefab reference.
+- **Visual is a child of the projectile prefab**, not a field: swapping the look
+  means swapping a nested prefab under the projectile root. Particle systems on
+  it emit by distance (`rateOverTime = 0` + `rateOverDistance`), so they need only
+  the projectile's own `transform.position` movement — no Rigidbody, no mover
+  script.
+- **The impact effect belongs to the ammunition and plays on every hit**, enemy
+  or environment, at `hit.point` facing `hit.normal`. It is the projectile's own
+  prefab field, so swapping ammo swaps the impact look.
+- **Hit filtering is geometry, not layers.** `Projectile.TryFindHit` sweeps with
+  `Physics.SphereCastAll`, takes the nearest hit, and skips anything whose
+  transform is the shooter's scene root or a child of it. Any collider stops a
+  bullet: enemies decide the reaction through `IHitReceiver`, props just stop it.
+  Do not add a bullet layer mask.
 
 ### Animation Motion
 
@@ -448,7 +488,7 @@ combat, input, motion, or scene structure.
     container (`MechaReusableData`).
   - Immutable values passed across a layer boundary (one-shot, read-only, never
     serialized) are named after their content, without the suffix. The existing
-    precedent is `HitContext` (`Characters/Combat/HitContract.cs`); `MechaIntent`
+    precedent is `HitContext` (`Hit/HitContract.cs`); `MechaIntent`
     follows that tier rather than `...Data`.
 - ScriptableObjects use the existing `ScriptableObject/` menu paths.
 - Keep state `Enter`/`Exit` subscriptions paired.
@@ -472,8 +512,8 @@ Assets/
 |-- Prefabs/Characters/Players/
 |-- Scenes/
 |-- Scrips/
+|   |-- Hit/                            # HitContract (HitContext + IHitReceiver)
 |   |-- Characters/
-|   |   |-- Combat/                     # HitContract, HitReceiverBase, spawner
 |   |   |-- Enemy/
 |   |   |-- MechaPlayer/                # target stack (final form)
 |   |   |   |-- Data/                   # Mecha*Data, States/{Movement,Firing}, ScriptableObject/MechaSO
@@ -484,7 +524,7 @@ Assets/
 |   |   |   |   `-- Firing/             # State/ (Idling, Shooting)
 |   |   |   `-- Utilities/              # Input, Motion, Velocity, Colliders, Effects, Firing, Debug
 |   |   `-- Player/                     # legacy stack + shared character infra
-|   |       |-- AttackSystem/           # CombatExecutor
+|   |       |-- AttackSystem/           # CombatExecutor, CombatEffectSpawner
 |   |       |-- Data/                   # Player*Data, Animation/AnimationMotionData
 |   |       |-- Editor/                 # AnimationMotionBaker pipeline
 |   |       |-- Player.cs
@@ -493,6 +533,9 @@ Assets/
 |   |-- StateMachine/
 |   |-- UI/                             # MechaCrosshair (centre cross + lock marker)
 |   `-- Weapons/
+|       |-- Data/                       # legacy melee parameters
+|       |-- Swords/                     # legacy melee (untouched)
+|       `-- Firearms/                   # IFirearm + Firearm + Projectile
 |-- ScriptableObjects/
 `-- Tests/Editor/
 ```

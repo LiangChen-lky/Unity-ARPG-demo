@@ -657,7 +657,7 @@ git commit -m "场景：清理失效的受击特效序列化字段"
 **Files:**
 - Modify: `AGENTS.md:44-45`、`AGENTS.md:451`、`AGENTS.md:476`
 
-- [ ] **Step 1: 改模块边界段**
+- [x] **Step 1: 改模块边界段**
 
 第 44-45 行现在是：
 
@@ -677,11 +677,11 @@ git commit -m "场景：清理失效的受击特效序列化字段"
   which is frozen — do not modify `Characters/Player/`.
 ```
 
-- [ ] **Step 2: 改命名先例的路径**
+- [x] **Step 2: 改命名先例的路径**
 
 第 451 行 `HitContext` 后面括号里的 `Characters/Combat/HitContract.cs` 改为 `Hit/HitContract.cs`。
 
-- [ ] **Step 3: 改目录树**
+- [x] **Step 3: 改目录树**
 
 删掉第 476 行：
 
@@ -697,7 +697,7 @@ git commit -m "场景：清理失效的受击特效序列化字段"
 
 并把 `|   |       |-- AttackSystem/           # CombatExecutor` 那行的注释改为 `# CombatExecutor, CombatEffectSpawner`。
 
-- [ ] **Step 4: 校验目录树与磁盘一致**
+- [x] **Step 4: 校验目录树与磁盘一致**
 
 ```bash
 ls -1 Assets/Scrips/

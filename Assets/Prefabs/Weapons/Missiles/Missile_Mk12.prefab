@@ -48,16 +48,21 @@ MonoBehaviour:
   <LaunchSpeed>k__BackingField: 8
   <CruiseSpeed>k__BackingField: 35
   <Acceleration>k__BackingField: 25
-  <TurnRate>k__BackingField: 120
-  <EjectionDistance>k__BackingField: 1.5
+  <TurnRate>k__BackingField: 360
   <Lifetime>k__BackingField: 8
   <MaxDistance>k__BackingField: 200
   <HitRadius>k__BackingField: 0.12
   <Damage>k__BackingField: 35
-  <Force>k__BackingField: 2
   <ImpactEffect>k__BackingField: {fileID: 6403167831840139566, guid: 7dd0496d7489a5d4cbbf9a6bb2d77263,
     type: 3}
   <ImpactLifetime>k__BackingField: 2
+  <EjectionBlendDuration>k__BackingField: 0.08
+  <TurnAcceleration>k__BackingField: 1440
+  <TurnResponseTime>k__BackingField: 0.25
+  <ShowTrajectory>k__BackingField: 1
+  <ShowGuidance>k__BackingField: 1
+  <WriteTelemetry>k__BackingField: 1
+  CurrentTurnRate: 0
 --- !u!1 &6005567323015580303
 GameObject:
   m_ObjectHideFlags: 0

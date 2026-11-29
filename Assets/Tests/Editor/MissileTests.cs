@@ -28,6 +28,8 @@ public class MissileTests
         spawned.Clear();
     }
 
+    #region Guidance
+
     [Test]
     public void MissileDoesNotExposeAttackForce()
     {
@@ -35,11 +37,105 @@ public class MissileTests
     }
 
     [Test]
+    public void EjectionSteersTowardSideTargetFromFirstFrame()
+    {
+        Targetable target = CreateTarget(new Vector3(5f, IsolationHeight, 0f));
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+
+        Advance(missile, 0.02f);
+
+        Assert.That(missile.Velocity.x, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void MovingTargetAimsAtInterceptInsteadOfCurrentPosition()
+    {
+        Vector3 relativePosition = new Vector3(0f, 0f, 20f);
+        Vector3 targetVelocity = Vector3.right * 5f;
+
+        float time = Missile.CalculateInterceptTime(
+            relativePosition, Vector3.zero, targetVelocity, 35f);
+
+        Assert.That(time, Is.GreaterThan(0f));
+        Assert.That(relativePosition.x + targetVelocity.x * time, Is.GreaterThan(relativePosition.x));
+        Assert.That(
+            (relativePosition + targetVelocity * time).magnitude,
+            Is.EqualTo(35f * time).Within(0.001f));
+    }
+
+    [Test]
+    public void TurnRateBuildsUpWithinAccelerationLimit()
+    {
+        Missile missile = CreateMissile();
+        missile.Initialize(null, null, Vector3.zero, Vector3.forward);
+        typeof(Missile).GetProperty(nameof(Missile.TurnAcceleration)).SetValue(missile, 90f);
+
+        float currentTurnRate = 0f;
+        Vector3 result = Missile.CalculateGuidedVelocity(
+            Vector3.forward * missile.LaunchSpeed, Vector3.right,
+            missile.CruiseSpeed, missile.Acceleration, missile.TurnRate,
+            missile.TurnAcceleration, missile.TurnResponseTime, 0.02f, ref currentTurnRate);
+
+        float degrees = Vector3.Angle(Vector3.forward, result.normalized);
+        Assert.That(degrees, Is.LessThan(missile.TurnRate * 0.02f));
+        Assert.That(degrees, Is.LessThanOrEqualTo(missile.TurnAcceleration * 0.02f * 0.02f + 0.001f));
+    }
+
+    [Test]
+    public void TrajectoryRecordingIsOptInAndBounded()
+    {
+        Missile missile = CreateMissile();
+        missile.Initialize(null, null, Vector3.zero, Vector3.forward);
+        Advance(missile, 0.02f);
+        Assert.That(missile.TrajectorySampleCount, Is.Zero);
+
+        missile.ShowTrajectory = true;
+        for (int i = 0; i < 600; i++)
+        {
+            Advance(missile, 0.001f);
+        }
+
+        Assert.That(missile.TrajectorySampleCount, Is.EqualTo(512));
+        Assert.That(missile.GetTrajectoryPoint(0).Position, Is.Not.EqualTo(missile.GetTrajectoryPoint(511).Position));
+    }
+
+    [Test]
+    public void RearTargetReducesSpeedBeforeTurning()
+    {
+        Missile missile = CreateMissile();
+        missile.Initialize(null, null, Vector3.zero, Vector3.forward);
+        float currentTurnRate = 0f;
+
+        Vector3 result = Missile.CalculateGuidedVelocity(
+            Vector3.forward * missile.LaunchSpeed, Vector3.back,
+            missile.CruiseSpeed, missile.Acceleration, missile.TurnRate,
+            missile.TurnAcceleration, missile.TurnResponseTime, 0.02f, ref currentTurnRate);
+
+        Assert.That(result.magnitude, Is.LessThan(missile.LaunchSpeed));
+        Assert.That(result.y, Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void TrajectoryUsesRuntimeLineRenderer()
+    {
+        Missile missile = CreateMissile();
+        missile.Initialize(null, null, Vector3.zero, Vector3.forward);
+        missile.ShowTrajectory = true;
+        Advance(missile, 0.02f);
+
+        LineRenderer line = missile.GetComponentInChildren<LineRenderer>(true);
+        Assert.That(line, Is.Not.Null);
+        Assert.That(line.positionCount, Is.GreaterThan(0));
+    }
+
+    [Test]
     public void GuidedVelocityRespectsTurnRateAndAcceleration()
     {
         // 90°/s 转 0.1 秒最多转 9°，速率同期从 10 增至 11。
+        float currentTurnRate = 0f;
         Vector3 result = Missile.CalculateGuidedVelocity(
-            Vector3.forward * 10f, Vector3.right, 30f, 10f, 90f, 0.1f);
+            Vector3.forward * 10f, Vector3.right, 30f, 10f, 90f, 10000f, 0.25f, 0.1f, ref currentTurnRate);
 
         Assert.That(
             Vector3.Angle(Vector3.forward, result.normalized),
@@ -170,6 +266,10 @@ public class MissileTests
         Assert.That(gained, Is.GreaterThan(0f), "初速低于巡航速度时必须加速。");
     }
 
+    #endregion
+
+    #region Impact
+
     [UnityTest]
     public IEnumerator HitReceiverReceivesExactlyOneHit()
     {
@@ -240,6 +340,10 @@ public class MissileTests
         yield return null;
     }
 
+    #endregion
+
+    #region Lifetime
+
     [UnityTest]
     public IEnumerator LifetimeDestroysMissile()
     {
@@ -268,6 +372,10 @@ public class MissileTests
         Assert.That(missile == null, Is.True);
         yield return null;
     }
+
+    #endregion
+
+    #region Helpers
 
     private Missile CreateMissile()
     {
@@ -302,7 +410,7 @@ public class MissileTests
     // 阶段判定发生在位移写入之前，所以要两步：先飞过出膛距离，再让判定读到新位置。
     private static void AdvancePastEjection(Missile missile)
     {
-        Advance(missile, missile.EjectionDistance / missile.LaunchSpeed + 0.05f);
+        Advance(missile, missile.EjectionBlendDuration + 0.01f);
         Advance(missile, 0.01f);
     }
 
@@ -336,6 +444,10 @@ public class MissileTests
         return missile != null;
     }
 
+    #endregion
+
+    #region Test Doubles
+
     [ExecuteAlways]
     private class ImpactMarker : MonoBehaviour
     {
@@ -361,4 +473,6 @@ public class MissileTests
             HitCount++;
         }
     }
+
+    #endregion
 }

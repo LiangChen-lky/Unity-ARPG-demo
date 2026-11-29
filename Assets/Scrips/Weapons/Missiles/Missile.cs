@@ -19,10 +19,7 @@ public class Missile : MonoBehaviour
     [field: SerializeField] public float Acceleration { get; private set; } = 25f;
 
     [field: Tooltip("最大转弯角速度（度/秒）：这是导弹可被甩掉的原因。")]
-    [field: SerializeField] public float TurnRate { get; private set; } = 120f;
-
-    [field: Tooltip("直线出膛距离（米）：够远才开始制导，避免出膛即急转。")]
-    [field: SerializeField] public float EjectionDistance { get; private set; } = 1.5f;
+    [field: SerializeField] public float TurnRate { get; private set; } = 360f;
 
     [field: Tooltip("兜底生存期（秒）。")]
     [field: SerializeField] public float Lifetime { get; private set; } = 8f;
@@ -40,35 +37,63 @@ public class Missile : MonoBehaviour
 
     [field: SerializeField] public float ImpactLifetime { get; private set; } = 2f;
 
+    [field: Tooltip("出膛制导权重平滑上升时间（秒）。")]
+    [field: SerializeField] public float EjectionBlendDuration { get; private set; } = 0.08f;
+
+    [field: Tooltip("转向角速度建立加速度（度/秒²）。")]
+    [field: SerializeField] public float TurnAcceleration { get; private set; } = 1440f;
+
+    [field: Tooltip("接近目标方向时收束转向的时间常数（秒）。")]
+    [field: SerializeField] public float TurnResponseTime { get; private set; } = 0.25f;
+
+    [field: Tooltip("开发期显示真实飞行轨迹。")]
+    [field: SerializeField] public bool ShowTrajectory { get; set; }
+
+    [field: Tooltip("开发期显示目标点、预测点和速度方向。")]
+    [field: SerializeField] public bool ShowGuidance { get; set; }
+
+    [field: Tooltip("开发期按固定间隔写入轨迹数值。")]
+    [field: SerializeField] public bool WriteTelemetry { get; set; }
+
+    public float CurrentTurnRate => currentTurnRate;
+    public int TrajectorySampleCount { get; private set; }
+    public Vector3 Velocity { get; private set; }
+    public MissileFlightPhase Phase { get; private set; }
+
+    private const int TrajectoryCapacity = 512;
+    private readonly TrajectoryPoint[] trajectory = new TrajectoryPoint[TrajectoryCapacity];
+    private LineRenderer trajectoryRenderer;
+    private int trajectoryStart;
+    private float currentTurnRate;
+    private Vector3 previousTargetPosition;
+    private Vector3 targetVelocity;
+    private Vector3 aimPoint;
+    private bool hasTargetSample;
+    private float nextTelemetryTime;
     private Targetable target;
     private Transform fireOwner;
     private Vector3 origin;
     private float elapsed;
 
-    public Vector3 Velocity { get; private set; }
-
-    public MissileFlightPhase Phase { get; private set; }
-
-    // 方向与速率分别收敛，避免继承速度在进入制导时瞬间被覆盖。
-    public static Vector3 CalculateGuidedVelocity(
-        Vector3 currentVelocity,
-        Vector3 targetDirection,
-        float cruiseSpeed,
-        float acceleration,
-        float turnRate,
-        float deltaTime)
+    public readonly struct TrajectoryPoint
     {
-        float speed = Mathf.MoveTowards(
-            currentVelocity.magnitude, cruiseSpeed, acceleration * deltaTime);
+        public TrajectoryPoint(Vector3 position, MissileFlightPhase phase)
+        {
+            Position = position;
+            Phase = phase;
+        }
 
-        Vector3 direction = Vector3.RotateTowards(
-            currentVelocity.normalized,
-            targetDirection.normalized,
-            turnRate * Mathf.Deg2Rad * deltaTime,
-            0f);
-
-        return direction * speed;
+        public Vector3 Position { get; }
+        public MissileFlightPhase Phase { get; }
     }
+
+    private void Update()
+    {
+        // 每帧只推进一次，测试则通过同名 Advance 显式注入时间。
+        Advance(Time.deltaTime);
+    }
+
+    #region Flight
 
     // 由发射器在实例化后立刻调用：目标、发射者与炮管朝向都在这一刻固定。
     public void Initialize(
@@ -84,13 +109,14 @@ public class Missile : MonoBehaviour
         elapsed = 0f;
         Velocity = inheritedVelocity + launchDirection.normalized * LaunchSpeed;
         Phase = MissileFlightPhase.Ejection;
+        currentTurnRate = 0f;
+        targetVelocity = Vector3.zero;
+        hasTargetSample = false;
+        aimPoint = target != null ? target.LockPoint.position : transform.position;
+        TrajectorySampleCount = 0;
+        trajectoryStart = 0;
+        nextTelemetryTime = 0f;
         transform.rotation = Quaternion.LookRotation(launchDirection);
-    }
-
-    private void Update()
-    {
-        // 每帧只推进一次，测试则通过同名 Advance 显式注入时间。
-        Advance(Time.deltaTime);
     }
 
     private void Advance(float deltaTime)
@@ -102,24 +128,20 @@ public class Missile : MonoBehaviour
             (target != null && !target.IsAvailable))
         {
             target = null;
+            currentTurnRate = 0f;
             Phase = MissileFlightPhase.Ballistic;
         }
 
-        // 出膛距离足够后才允许进入追踪段。
-        if (Phase == MissileFlightPhase.Ejection &&
-            (transform.position - origin).magnitude >= EjectionDistance)
+        // 出膛整形时间结束后进入追踪段，制导本身从第一帧已经参与。
+        if (Phase == MissileFlightPhase.Ejection && elapsed >= EjectionBlendDuration)
         {
             Phase = target == null
                 ? MissileFlightPhase.Ballistic : MissileFlightPhase.Homing;
+            if (Phase == MissileFlightPhase.Ballistic) currentTurnRate = 0f;
         }
 
-        // 追踪同一目标的实时锁定点，转向与加速都受参数限制。
-        if (Phase == MissileFlightPhase.Homing && target != null)
-        {
-            Vector3 toTarget = target.LockPoint.position - transform.position;
-            Velocity = CalculateGuidedVelocity(
-                Velocity, toTarget, CruiseSpeed, Acceleration, TurnRate, deltaTime);
-        }
+        // 有目标即从首帧制导，出膛权重平滑建立而不是盲飞固定距离。
+        UpdateGuidance(deltaTime);
 
         // 扫掠本帧线段，命中结算先于位移写入。
         Vector3 next = transform.position + Velocity * deltaTime;
@@ -130,6 +152,7 @@ public class Missile : MonoBehaviour
         }
 
         transform.position = next;
+        RecordTrajectory();
 
         if (Velocity.sqrMagnitude > 1e-8f)
         {
@@ -148,6 +171,220 @@ public class Missile : MonoBehaviour
             DestroySelf();
         }
     }
+
+    private void UpdateGuidance(float deltaTime)
+    {
+        if (target == null)
+        {
+            return;
+        }
+
+        // 采样同一目标的帧间速度，并计算本次巡航拦截点。
+        Vector3 targetPosition = target.LockPoint.position;
+        if (hasTargetSample && deltaTime > 0f)
+        {
+            targetVelocity = (targetPosition - previousTargetPosition) / deltaTime;
+        }
+        previousTargetPosition = targetPosition;
+        hasTargetSample = true;
+
+        float interceptTime = CalculateInterceptTime(
+            targetPosition - transform.position, Velocity, targetVelocity, CruiseSpeed);
+        aimPoint = interceptTime > 0f
+            ? targetPosition + targetVelocity * interceptTime
+            : targetPosition;
+
+        // 出膛权重平滑上升，追踪段保持完整转向能力。
+        float blend = Phase == MissileFlightPhase.Ejection && EjectionBlendDuration > 0f
+            ? Mathf.SmoothStep(0f, 1f, elapsed / EjectionBlendDuration)
+            : 1f;
+        Velocity = CalculateGuidedVelocity(
+            Velocity, aimPoint - transform.position, CruiseSpeed, Acceleration,
+            TurnRate * blend, TurnAcceleration, TurnResponseTime, deltaTime, ref currentTurnRate);
+    }
+
+    // 方向与速率分别收敛，避免继承速度在进入制导时瞬间被覆盖。
+    public static Vector3 CalculateGuidedVelocity(
+        Vector3 currentVelocity,
+        Vector3 targetDirection,
+        float cruiseSpeed,
+        float acceleration,
+        float turnRate,
+        float turnAcceleration,
+        float turnResponseTime,
+        float deltaTime,
+        ref float currentTurnRate)
+    {
+        Vector3 direction = currentVelocity.normalized;
+        float speed = currentVelocity.magnitude;
+        float error = Vector3.Angle(direction, targetDirection);
+        speed = error <= 90f
+            ? Mathf.MoveTowards(speed, cruiseSpeed, acceleration * deltaTime)
+            : speed;
+        if (error > 90f)
+        {
+            float braking = Mathf.InverseLerp(90f, 180f, error);
+            speed = Mathf.MoveTowards(speed, 0f, acceleration * braking * deltaTime);
+            Vector3 axis = Vector3.Cross(direction, targetDirection);
+            if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(direction, Vector3.up);
+            if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(direction, Vector3.right);
+            direction = Quaternion.AngleAxis(
+                Mathf.Min(turnRate * deltaTime, error), axis) * direction;
+            currentTurnRate = turnRate;
+        }
+        else if (error > Mathf.Epsilon)
+        {
+            float desiredTurnRate = Mathf.Min(turnRate, error / turnResponseTime);
+            currentTurnRate = Mathf.MoveTowards(
+                currentTurnRate, desiredTurnRate, turnAcceleration * deltaTime);
+            Vector3 axis = Vector3.Cross(direction, targetDirection);
+            if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(direction, Vector3.up);
+            if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(direction, Vector3.right);
+            direction = Quaternion.AngleAxis(
+                Mathf.Min(currentTurnRate * deltaTime, error), axis) * direction;
+        }
+        else
+        {
+            currentTurnRate = 0f;
+        }
+
+        return direction * speed;
+    }
+
+    // 求匀速目标与巡航导弹的最小正拦截时间，零表示使用目标当前位置。
+    public static float CalculateInterceptTime(
+        Vector3 relativePosition,
+        Vector3 missileVelocity,
+        Vector3 targetVelocity,
+        float cruiseSpeed)
+    {
+        Vector3 relativeVelocity = targetVelocity - missileVelocity;
+        float a = relativeVelocity.sqrMagnitude - cruiseSpeed * cruiseSpeed;
+        float b = 2f * Vector3.Dot(relativePosition, relativeVelocity);
+        float c = relativePosition.sqrMagnitude;
+        const float Epsilon = 1e-6f;
+
+        if (Mathf.Abs(a) < Epsilon)
+        {
+            return Mathf.Abs(b) > Epsilon ? Mathf.Max(0f, -c / b) : 0f;
+        }
+
+        float discriminant = b * b - 4f * a * c;
+        if (discriminant < 0f)
+        {
+            return 0f;
+        }
+
+        float root = Mathf.Sqrt(discriminant);
+        float first = (-b - root) / (2f * a);
+        float second = (-b + root) / (2f * a);
+        float positive = float.PositiveInfinity;
+        if (first > Epsilon) positive = first;
+        if (second > Epsilon) positive = Mathf.Min(positive, second);
+        return float.IsPositiveInfinity(positive) ? 0f : positive;
+    }
+
+    #endregion
+
+    #region Trajectory Debug
+
+    public TrajectoryPoint GetTrajectoryPoint(int index)
+    {
+        if (index < 0 || index >= TrajectorySampleCount)
+        {
+            throw new System.ArgumentOutOfRangeException(nameof(index));
+        }
+
+        return trajectory[(trajectoryStart + index) % TrajectoryCapacity];
+    }
+
+    // 只在显式开启时记录真实推进结果，最多保留最近 512 点。
+    private void RecordTrajectory()
+    {
+        if (ShowTrajectory)
+        {
+            int index = (trajectoryStart + TrajectorySampleCount) % TrajectoryCapacity;
+            trajectory[index] = new TrajectoryPoint(transform.position, Phase);
+            UpdateTrajectoryRenderer();
+            if (TrajectorySampleCount < TrajectoryCapacity)
+            {
+                TrajectorySampleCount++;
+            }
+            else
+            {
+                trajectoryStart = (trajectoryStart + 1) % TrajectoryCapacity;
+            }
+        }
+
+        if (WriteTelemetry && elapsed >= nextTelemetryTime)
+        {
+            System.IO.Directory.CreateDirectory("Temp");
+            string path = "Temp/MissileTelemetry.csv";
+            if (!System.IO.File.Exists(path))
+            {
+                System.IO.File.WriteAllText(path, "time,phase,x,y,z,speed,targetAngle,turnRate\n");
+            }
+            System.IO.File.AppendAllText(path, string.Format(
+                System.Globalization.CultureInfo.InvariantCulture,
+                "{0:F3},{1},{2:F3},{3:F3},{4:F3},{5:F3},{6:F3},{7:F3}\n",
+                elapsed, Phase, transform.position.x, transform.position.y, transform.position.z,
+                Velocity.magnitude, Vector3.Angle(Velocity, aimPoint - transform.position), currentTurnRate));
+            nextTelemetryTime = elapsed + 0.1f;
+        }
+    }
+
+    private void UpdateTrajectoryRenderer()
+    {
+        if (trajectoryRenderer == null)
+        {
+            GameObject lineObject = new GameObject("TrajectoryDebug");
+            lineObject.transform.SetParent(transform, false);
+            trajectoryRenderer = lineObject.AddComponent<LineRenderer>();
+            trajectoryRenderer.useWorldSpace = true;
+            trajectoryRenderer.widthMultiplier = 0.035f;
+            trajectoryRenderer.numCapVertices = 2;
+            trajectoryRenderer.material = new Material(Shader.Find("Sprites/Default"));
+            trajectoryRenderer.startColor = Color.yellow;
+            trajectoryRenderer.endColor = Color.cyan;
+        }
+
+        trajectoryRenderer.positionCount = TrajectorySampleCount + 1;
+        trajectoryRenderer.SetPosition(0, origin);
+        for (int i = 0; i < TrajectorySampleCount; i++)
+        {
+            trajectoryRenderer.SetPosition(i + 1, GetTrajectoryPoint(i).Position);
+        }
+    }
+
+    private void OnDrawGizmos()
+    {
+        if (ShowTrajectory)
+        {
+            for (int i = 1; i < TrajectorySampleCount; i++)
+            {
+                TrajectoryPoint previous = GetTrajectoryPoint(i - 1);
+                TrajectoryPoint current = GetTrajectoryPoint(i);
+                Gizmos.color = current.Phase == MissileFlightPhase.Ejection
+                    ? Color.yellow
+                    : current.Phase == MissileFlightPhase.Homing ? Color.cyan : Color.gray;
+                Gizmos.DrawLine(previous.Position, current.Position);
+            }
+        }
+
+        if (ShowGuidance && target != null)
+        {
+            Gizmos.color = Color.white;
+            Gizmos.DrawWireSphere(target.LockPoint.position, 0.12f);
+            Gizmos.color = Color.magenta;
+            Gizmos.DrawWireSphere(aimPoint, 0.18f);
+            Gizmos.color = Color.green;
+            Gizmos.DrawLine(transform.position, transform.position + Velocity.normalized);
+        }
+    }
+
+    #endregion
+
+    #region Impact
 
     private void ResolveHit(RaycastHit hit)
     {
@@ -190,4 +427,6 @@ public class Missile : MonoBehaviour
 
         DestroyImmediate(gameObject);
     }
+
+    #endregion
 }

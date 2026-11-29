@@ -10,14 +10,14 @@
 
 - **任意行为并发**：移动、射击、Dash、Stopping、落地、飞行中都能发射，与枪械同帧互不干扰。
 - **装备独立**：发射器自管齐射、炮管、冷却、装填；后续支持场景拾取与更换装备，换装不影响在飞导弹。
-- **可脱靶**：首版为限转弯率追踪，移动目标可以甩掉导弹；制导算法后续再设计，当前隔离修改点。
+- **可脱靶**：出膛整形 + 预测拦截 + 限转向角速度/角加速度，移动目标仍可甩掉导弹；算法隔离在 `Missile` 内。
 
 现状约束（已核实）：
 
 - 枪械在 `MechaFireIdlingState` 中禁止 Dash / Stopping 开火，射击剪辑即冷却，导弹不能复用这条链。
 - `MechaWeaponMount` 只支持一把 `Firearm`；`IFirearm.Fire(aimPoint)` 为直调契约。
 - `Projectile` 是匀速直线弹丸，无私有制导字段，不适合继承扩展。
-- `CurrentTarget` 同时服务软锁与硬锁，可被替换，不是发射后的稳定锁定凭证。
+- `CurrentTarget` 同时服务软锁与硬锁，可被替换，不是发射后的稳定锁定凭证。角色身体背向目标不影响目标引用；转向计算必须处理速度方向与目标方向严格反向时叉积为零的退化情况。
 - 仓库无 Pickup / Inventory / Equip / 对象池实现。
 
 ## 2. 已拍板决策总表
@@ -37,7 +37,7 @@
 | 11 | 速度继承 | 每枚实际出膛时各读取一次 `ownerBody.linearVelocity`，之后脱钩 |
 | 12 | 炮管视觉 | 出膛隐藏该管 `LoadedVisual`，装填恢复 |
 | 13 | 多弹目标 | 一轮六发共享同一目标快照，玩家切锁不影响 |
-| 14 | 追踪点 | 每帧追该目标当前 `LockPoint.position` |
+| 14 | 追踪点 | 导弹采样 `LockPoint` 帧间速度，瞄准二次方程求得的预测拦截点 |
 | 15 | 架构 | 方案 A：专用并行导弹链；角色侧合并为 `MechaMissileMount` 自管理组件 |
 
 ## 3. 组件与目录边界
@@ -144,30 +144,32 @@ Ready ──FireSalvo(target)──▶ Salvo ──第六发出膛──▶ Cool
 → 实例化独立 Missile（不父子化到发射器）→ Initialize(...)
 ```
 
-初始化事实：`target`（本轮快照）、`fireOwner`（发射者场景根）、`velocity = 角色速度 + 炮管朝向 × LaunchSpeed`、`phase = Ejection`、`origin = 炮管位置`。
+初始化事实：`target`（本轮快照）、`fireOwner`（发射者场景根）、`velocity = 角色速度 + 炮管朝向 × LaunchSpeed`、`phase = Ejection`、`origin = 炮管位置`、`turnRate = 0`。
 
 同一轮不同发可继承不同角色速度；出膛后不再读取角色速度。已出膛导弹不挂在发射器下，换装销毁旧发射器不影响在飞弹。
 
-### 4.4 两段飞行
+### 4.4 出膛整形与预测拦截
 
-**Ejection**：保持初始化速度直线出膛，累计自身飞行距离达到 `EjectionDistance` 后按目标情况进入下一阶段。
+**Ejection**：初始速度仍由角色速度与炮管方向组成；从第一帧计算制导，但转向权重在 `EjectionBlendDuration` 内按 `SmoothStep` 从零升到一。没有目标仍直接 Ballistic。
 
-**Homing**（目标有效）：每帧读同一目标的 `LockPoint.position`，方向与速率分别处理：
+**Homing**（目标有效）：每帧读同一目标的 `LockPoint.position`；导弹自己用帧间位移估计目标速度，通过相对运动二次方程求最小正拦截时间，瞄准预测点。出膛阶段也参与制导，`TurnRate=360°/s`、`TurnAcceleration=1440°/s²`：
 
 ```text
-目标方向 = normalize(LockPoint.position - missile.position)
-新方向 = RotateTowards(当前速度方向, 目标方向, TurnRate × dt)
+目标方向 = normalize(预测拦截点 - missile.position)
+期望角速度 = min(TurnRate, 方向误差 / TurnResponseTime)
+实际角速度 = MoveTowards(实际角速度, 期望角速度, TurnAcceleration × dt)
+新方向 = RotateTowards(当前速度方向, 目标方向, 实际角速度 × dt)
 新速率 = MoveTowards(当前速率, CruiseSpeed, Acceleration × dt)
 新速度 = 新方向 × 新速率
 ```
 
-出膛继承的高速按 `Acceleration` 平滑收敛到 `CruiseSpeed`，转向受 `TurnRate` 硬上限。
+出膛继承的高速按 `Acceleration` 平滑收敛到 `CruiseSpeed`；转向同时受 `TurnRate` 与 `TurnAcceleration` 限制，接近目标方向按 `TurnResponseTime` 收束。失效时实际角速度清零。
 
 **Ballistic**（无目标或失效）：齐射开始无目标、目标销毁（Unity 引用变空）、`target.IsAvailable == false` 任一满足即退化。清除目标引用，保持失效瞬间速度方向与速率，不追 `CurrentTarget`，不重新捕获。
 
 ### 4.5 非必中依据
 
-纯追踪 + 转弯率上限天然存在追不上区间：所需转弯率 ≈ 目标横向速度 ÷ 弹目距离。近距离横移时所需角速度超过 `TurnRate` 即冲过头，可能绕圈直到 `Lifetime` 销毁。是否近似必中由参数与双方速度决定，算法本身不含必中保证。制导更新隔离在 `Missile` 内，后续换预测拦截/比例导引只改这一段。
+预测匀速目标并不保证必中：目标变向、初始位置不利、接近段视线角速度过高及转向能力上限都会脱靶。大角度目标（误差>90°）先减速并按固定侧向轴完成掉头，再恢复正常巡航加速；不使用 `RotateTowards` 的长度变化代替方向控制。开发期每次 `Advance` 记录真实轨迹、目标/预测点、夹角与实际角速度；运行时子物体 `LineRenderer` 绘制历史折线，Gizmos 提供辅助标记，遥测按固定间隔写 `Temp/MissileTelemetry.csv`，最多保留 512 点。
 
 ### 4.6 推进与命中
 

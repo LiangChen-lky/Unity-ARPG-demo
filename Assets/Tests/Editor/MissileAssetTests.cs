@@ -49,10 +49,11 @@ public class MissileAssetTests
     {
         Missile missile = AssetDatabase.LoadAssetAtPath<Missile>(MissilePath);
         Assert.That(missile.EjectionPitch, Is.EqualTo(15f));
-        Assert.That(missile.CaptureRadius, Is.EqualTo(3f));
-        Assert.That(missile.CaptureAngle, Is.EqualTo(90f));
         Assert.That(missile.RearArcSpeed, Is.EqualTo(12f));
         Assert.That(missile.RearArcAngle, Is.EqualTo(45f));
+        Assert.That(missile.RearArcExitAngle, Is.EqualTo(10f));
+        Assert.That(missile.RearArcMaxTime, Is.EqualTo(2.5f));
+        Assert.That(missile.TraceLimitAngle, Is.EqualTo(80f));
     }
 
     [Test]

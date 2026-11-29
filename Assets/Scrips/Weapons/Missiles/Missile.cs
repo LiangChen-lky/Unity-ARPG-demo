@@ -3,6 +3,7 @@ using UnityEngine;
 public enum MissileFlightPhase
 {
     Ejection,
+    RearArc,
     Homing,
     Ballistic
 }
@@ -49,17 +50,20 @@ public class Missile : MonoBehaviour
     [field: Tooltip("出膛时相对炮管方向的上仰角（度）。")]
     [field: SerializeField] public float EjectionPitch { get; private set; } = 15f;
 
-    [field: Tooltip("进入末段捕获的目标距离（米）。")]
-    [field: SerializeField] public float CaptureRadius { get; private set; } = 3f;
-
-    [field: Tooltip("末段捕获允许的最大目标方向误差（度）。")]
-    [field: SerializeField] public float CaptureAngle { get; private set; } = 90f;
-
-    [field: Tooltip("背向绕飞时的期望速率（米/秒）：12m/s 对应约 1.9m 名义转弯半径。")]
+    [field: Tooltip("恢复弧的期望速率（米/秒）：12m/s 对应约 1.9m 名义转弯半径。")]
     [field: SerializeField] public float RearArcSpeed { get; private set; } = 12f;
 
-    [field: Tooltip("进入背向绕飞的水平偏航误差阈值（度）。")]
+    [field: Tooltip("进入恢复弧的水平偏航误差阈值（度）。")]
     [field: SerializeField] public float RearArcAngle { get; private set; } = 45f;
+
+    [field: Tooltip("恢复弧收敛到该水平偏航误差内即交接三维制导（度）。")]
+    [field: SerializeField] public float RearArcExitAngle { get; private set; } = 10f;
+
+    [field: Tooltip("恢复弧最长持续时长（秒），超时直接转直飞。")]
+    [field: SerializeField] public float RearArcMaxTime { get; private set; } = 2.5f;
+
+    [field: Tooltip("三维制导允许的最大目标方向误差（度），超出即放弃制导。")]
+    [field: SerializeField] public float TraceLimitAngle { get; private set; } = 80f;
 
     [field: Tooltip("开发期显示真实飞行轨迹。")]
     [field: SerializeField] public bool ShowTrajectory { get; set; }
@@ -89,6 +93,7 @@ public class Missile : MonoBehaviour
     private Vector3 sampledTargetPosition;
     private Vector3 targetVelocity;
     private Vector3 aimPoint;
+    private float rearArcStartTime;
     private bool hasTargetSample;
     private bool hadTarget;
     private bool followLastKnownPosition;
@@ -137,6 +142,7 @@ public class Missile : MonoBehaviour
         Velocity = inheritedVelocity + this.launchDirection * LaunchSpeed;
         Phase = MissileFlightPhase.Ejection;
         currentTurnRate = 0f;
+        rearArcStartTime = 0f;
         targetVelocity = Vector3.zero;
         hasTargetSample = false;
         hadTarget = target != null;
@@ -164,12 +170,23 @@ public class Missile : MonoBehaviour
             aimPoint = sampledTargetPosition;
         }
 
-        // 出膛整形时间结束后进入追踪段，制导本身从第一帧已经参与。
+        // 出膛整形结束后只判定一次进入哪一段，之后不再回流。
         if (Phase == MissileFlightPhase.Ejection && elapsed >= EjectionBlendDuration)
         {
-            Phase = target == null && !followLastKnownPosition
-                ? MissileFlightPhase.Ballistic : MissileFlightPhase.Homing;
-            if (Phase == MissileFlightPhase.Ballistic) currentTurnRate = 0f;
+            if (target == null && !followLastKnownPosition)
+            {
+                Phase = MissileFlightPhase.Ballistic;
+                currentTurnRate = 0f;
+            }
+            else if (ShouldEnterRearArc())
+            {
+                Phase = MissileFlightPhase.RearArc;
+                rearArcStartTime = elapsed;
+            }
+            else
+            {
+                Phase = MissileFlightPhase.Homing;
+            }
         }
 
         // 有目标即从首帧制导，出膛权重平滑建立而不是盲飞固定距离。
@@ -211,8 +228,29 @@ public class Missile : MonoBehaviour
         }
     }
 
+    // 进入时刻只判定一次是否需要恢复弧；水平投影退化即正上/正下时直接三维制导。
+    private bool ShouldEnterRearArc()
+    {
+        Vector3 flatDesired = Vector3.ProjectOnPlane(
+            sampledTargetPosition - transform.position, Vector3.up);
+        if (flatDesired.sqrMagnitude < 1e-8f)
+        {
+            return false;
+        }
+
+        float yawError = Vector3.Angle(
+            Vector3.ProjectOnPlane(Velocity, Vector3.up), flatDesired);
+        return yawError > RearArcAngle;
+    }
+
     private void UpdateGuidance(float deltaTime)
     {
+        // 直飞段只保持惯性，不再读取目标。
+        if (Phase == MissileFlightPhase.Ballistic)
+        {
+            return;
+        }
+
         if (target == null && !followLastKnownPosition)
         {
             return;
@@ -250,48 +288,41 @@ public class Missile : MonoBehaviour
         float targetDistance = Vector3.Distance(transform.position, targetPosition);
         float targetError = Vector3.Angle(Velocity, desiredDirection);
 
-        // 近距且已对准目标时直接捕获，避免有限转弯半径造成绕圈。
-        if (Phase == MissileFlightPhase.Homing &&
-            targetDistance <= CaptureRadius && targetError <= CaptureAngle)
+        // 恢复弧超时直接放弃，避免任何情况下无限绕飞。
+        if (Phase == MissileFlightPhase.RearArc &&
+            elapsed - rearArcStartTime >= RearArcMaxTime)
         {
-            float speed = Mathf.MoveTowards(
-                Velocity.magnitude, CruiseSpeed, Acceleration * deltaTime);
-            Velocity = desiredDirection * speed;
+            Phase = MissileFlightPhase.Ballistic;
             currentTurnRate = 0f;
             return;
         }
 
-        // 背向目标只走水平偏航绕飞，不用三维短弧翻越天顶。
-        Vector3 flatDesired = Vector3.ProjectOnPlane(desiredDirection, Vector3.up);
-        float yawError = flatDesired.sqrMagnitude > 1e-8f
-            ? Vector3.Angle(Vector3.ProjectOnPlane(Velocity, Vector3.up), flatDesired)
-            : 0f;
-        bool rearArc = yawError > RearArcAngle;
-        float speedTarget = CruiseSpeed;
-        if (rearArc)
+        // 三维制导段只在真实目标超界时放弃，冻结位置不受限。
+        if (Phase == MissileFlightPhase.Homing && !followLastKnownPosition &&
+            targetError > TraceLimitAngle)
         {
-            desiredDirection = flatDesired.normalized;
-            speedTarget = RearArcSpeed;
-        }
-        else
-        {
-            // 出膛方向先上仰，再连续混入预测拦截方向。
-            float blend = Phase == MissileFlightPhase.Ejection && EjectionBlendDuration > 0f
-                ? Mathf.SmoothStep(0f, 1f, elapsed / EjectionBlendDuration)
-                : 1f;
-            if (Phase == MissileFlightPhase.Ejection)
-            {
-                Vector3 liftAxis = Vector3.Cross(Vector3.up, launchDirection);
-                if (liftAxis.sqrMagnitude < 1e-8f) liftAxis = Vector3.right;
-                Vector3 liftedDirection = Quaternion.AngleAxis(-EjectionPitch, liftAxis) * launchDirection;
-                desiredDirection = Vector3.Slerp(liftedDirection, desiredDirection, blend);
-            }
+            Phase = MissileFlightPhase.Ballistic;
+            currentTurnRate = 0f;
+            return;
         }
 
-        // 捕获半径之外禁止下压，进入末段捕获才允许向低目标收敛。
-        if (targetDistance > CaptureRadius && desiredDirection.y < 0f)
+        bool rearArc = Phase == MissileFlightPhase.RearArc;
+        float speedTarget = rearArc ? RearArcSpeed : CruiseSpeed;
+        if (rearArc)
         {
-            desiredDirection.y = 0f;
+            desiredDirection = Vector3.ProjectOnPlane(
+                sampledTargetPosition - transform.position, Vector3.up).normalized;
+        }
+        else if (Phase == MissileFlightPhase.Ejection)
+        {
+            // 出膛方向先上仰，再连续混入预测拦截方向。
+            float blend = EjectionBlendDuration > 0f
+                ? Mathf.SmoothStep(0f, 1f, elapsed / EjectionBlendDuration)
+                : 1f;
+            Vector3 liftAxis = Vector3.Cross(Vector3.up, launchDirection);
+            if (liftAxis.sqrMagnitude < 1e-8f) liftAxis = Vector3.right;
+            Vector3 liftedDirection = Quaternion.AngleAxis(-EjectionPitch, liftAxis) * launchDirection;
+            desiredDirection = Vector3.Slerp(liftedDirection, desiredDirection, blend);
         }
 
         float turnScale = rearArc || Phase != MissileFlightPhase.Ejection || EjectionBlendDuration <= 0f
@@ -300,6 +331,19 @@ public class Missile : MonoBehaviour
         Velocity = CalculateGuidedVelocity(
             Velocity, desiredDirection, speedTarget, Acceleration,
             TurnRate * turnScale, TurnAcceleration, TurnResponseTime, deltaTime, ref currentTurnRate, rearArc);
+
+        // 本帧转向后再判定是否已对准：绕飞切向时偏航误差接近 90°，不会误判收敛。
+        if (Phase == MissileFlightPhase.RearArc)
+        {
+            Vector3 flatToTarget = Vector3.ProjectOnPlane(
+                sampledTargetPosition - transform.position, Vector3.up);
+            if (flatToTarget.sqrMagnitude < 1e-8f ||
+                Vector3.Angle(Vector3.ProjectOnPlane(Velocity, Vector3.up), flatToTarget)
+                    <= RearArcExitAngle)
+            {
+                Phase = MissileFlightPhase.Homing;
+            }
+        }
     }
 
     // 方向与速率分别收敛，避免继承速度在进入制导时瞬间被覆盖。
@@ -480,7 +524,9 @@ public class Missile : MonoBehaviour
                 TrajectoryPoint current = GetTrajectoryPoint(i);
                 Gizmos.color = current.Phase == MissileFlightPhase.Ejection
                     ? Color.yellow
-                    : current.Phase == MissileFlightPhase.Homing ? Color.cyan : Color.gray;
+                    : current.Phase == MissileFlightPhase.RearArc
+                        ? new Color(1f, 0.6f, 0f)
+                        : current.Phase == MissileFlightPhase.Homing ? Color.cyan : Color.gray;
                 Gizmos.DrawLine(previous.Position, current.Position);
             }
         }

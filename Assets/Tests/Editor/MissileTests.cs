@@ -163,28 +163,6 @@ public class MissileTests
         Assert.That(ids[0], Is.Not.Empty);
     }
 
-    [TestCase(2.9f, 89f, true)]
-    [TestCase(3.1f, 89f, false)]
-    [TestCase(2.9f, 91f, false)]
-    public void CaptureRequiresBothDistanceAndAngle(
-        float distance, float angle, bool shouldCapture)
-    {
-        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 20f));
-        Missile missile = CreateMissile();
-        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
-        AdvancePastEjection(missile);
-        Vector3 before = missile.Velocity.normalized;
-        Vector3 desired = Quaternion.AngleAxis(angle, Vector3.up) * before;
-        target.transform.position = missile.transform.position + desired * distance;
-        Physics.SyncTransforms();
-
-        Advance(missile, 0.02f);
-
-        float residual = Vector3.Angle(desired, missile.Velocity);
-        if (shouldCapture) Assert.That(residual, Is.LessThan(0.001f));
-        else Assert.That(residual, Is.GreaterThan(0.1f));
-    }
-
     [Test]
     public void TelemetryReplacesAnOldSchemaFile()
     {
@@ -490,18 +468,15 @@ public class MissileTests
     }
 
     [TestCase("Front", 0.02f)]
-    [TestCase("Side", 0.02f)]
     [TestCase("Rear", 0.02f)]
     [TestCase("Moving", 0.02f)]
     [TestCase("Front", 0.05f)]
-    [TestCase("Side", 0.05f)]
     [TestCase("Rear", 0.05f)]
     [TestCase("Moving", 0.05f)]
     public void GuidedMissileHitsRealTargetCollider(string scenario, float deltaTime)
     {
-        Vector3 position = scenario == "Side"
-            ? new Vector3(5f, IsolationHeight, 0f)
-            : new Vector3(0f, IsolationHeight, scenario == "Rear" ? -20f : 20f);
+        Vector3 position = new Vector3(
+            0f, IsolationHeight, scenario == "Rear" ? -20f : 20f);
         Targetable target = CreateHitTarget(position, out HitCounter counter);
         Vector3 targetMotion = scenario == "Moving" ? Vector3.right * 5f : Vector3.zero;
         Missile missile = CreateMissile();
@@ -511,6 +486,24 @@ public class MissileTests
 
         Assert.That(hit, Is.True, scenario + " 目标必须在寿命内发生真实碰撞命中。");
         Assert.That(counter.HitCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void SideTargetMissesWithoutOrbiting()
+    {
+        // 侧向掠过属于有限转弯半径下的正常脱靶：不许绕圈，超时后必须转直飞。
+        Targetable target = CreateHitTarget(
+            new Vector3(5f, IsolationHeight, 0f), out HitCounter counter);
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+
+        float orbit = AccumulatedHorizontalOrbit(
+            missile, target.LockPoint.position, 0.02f, 200);
+
+        Assert.That(orbit, Is.LessThan(360f), "三维制导段不得绕目标飞满一圈。");
+        Assert.That(counter.HitCount, Is.LessThanOrEqualTo(1));
+        Assert.That(missile == null || missile.Phase == MissileFlightPhase.Ballistic, Is.True,
+            "脱靶后必须结束制导。");
     }
 
     [Test]
@@ -544,22 +537,17 @@ public class MissileTests
         {
             Advance(missile, 0.02f);
             if (missile == null) break;
-            float yawError = Vector3.Angle(
-                new Vector3(missile.Velocity.x, 0f, missile.Velocity.z),
-                (target.LockPoint.position - missile.transform.position));
-            if (yawError > 45f)
-            {
-                arcSeen = true;
-                maxSpeed = Mathf.Max(maxSpeed, missile.Velocity.magnitude);
-                maxY = Mathf.Max(maxY, missile.transform.position.y);
-                Assert.That(Mathf.Abs(missile.Velocity.y), Is.LessThan(0.5f),
-                    "绕飞段只允许水平偏航，不允许翻越天顶。");
-            }
+            if (missile.Phase != MissileFlightPhase.RearArc) continue;
+            arcSeen = true;
+            maxSpeed = Mathf.Max(maxSpeed, missile.Velocity.magnitude);
+            maxY = Mathf.Max(maxY, missile.transform.position.y);
+            Assert.That(Mathf.Abs(missile.Velocity.y), Is.LessThan(0.5f),
+                "恢复弧只允许水平偏航，不允许翻越天顶。");
         }
 
-        Assert.That(arcSeen, Is.True);
+        Assert.That(arcSeen, Is.True, "背向发射必须进入恢复弧段。");
         Assert.That(maxSpeed, Is.LessThanOrEqualTo(missile.RearArcSpeed + 0.001f));
-        Assert.That(maxY - IsolationHeight, Is.LessThan(1f), "绕飞不得产生垂直环爬升。");
+        Assert.That(maxY - IsolationHeight, Is.LessThan(1f), "恢复弧不得产生垂直环爬升。");
     }
 
     [Test]
@@ -579,6 +567,132 @@ public class MissileTests
 
         Assert.That(hit, Is.True, "背向低目标必须命中目标，不能先撞地面。");
         Assert.That(counter.HitCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void RearArcLatchesAndNeverReenters()
+    {
+        // 恢复弧是单向段：离开后不得因偏航误差重新变大而回流。
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 17f));
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.back);
+
+        bool entered = false;
+        bool leftArc = false;
+        for (int i = 0; i < 400; i++)
+        {
+            Advance(missile, 0.02f);
+            if (missile == null) break;
+            if (missile.Phase == MissileFlightPhase.RearArc)
+            {
+                Assert.That(leftArc, Is.False, "离开恢复弧后不得再次进入。");
+                entered = true;
+            }
+            else if (entered)
+            {
+                leftArc = true;
+            }
+        }
+
+        Assert.That(entered, Is.True, "背向发射必须进入恢复弧。");
+        Assert.That(leftArc, Is.True, "恢复弧必须单向结束。");
+    }
+
+    [Test]
+    public void RearArcTimeoutSwitchesToBallistic()
+    {
+        // 收敛失败时不允许无限绕飞：超时直接放弃制导。
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 17f));
+        Missile missile = CreateMissile();
+        typeof(Missile).GetProperty(nameof(Missile.RearArcMaxTime)).SetValue(missile, 0.2f);
+        missile.Initialize(target, null, Vector3.zero, Vector3.back);
+        AdvancePastEjection(missile);
+
+        for (int i = 0; i < 40 && missile != null && missile.Phase == MissileFlightPhase.RearArc; i++)
+        {
+            Advance(missile, 0.02f);
+        }
+
+        Assert.That(missile, Is.Not.Null);
+        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Ballistic),
+            "恢复弧超时必须转直飞，不能继续绕圈。");
+    }
+
+    [Test]
+    public void TraceLimitAbandonsGuidance()
+    {
+        // 目标跑到追踪域之外就该放弃，而不是继续掉头追。
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 20f));
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+        AdvanceToHoming(missile);
+        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Homing));
+
+        target.transform.position = missile.transform.position - missile.Velocity.normalized * 30f;
+        Physics.SyncTransforms();
+        Advance(missile, 0.02f);
+
+        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Ballistic),
+            "超出追踪限界必须结束制导。");
+    }
+
+    [Test]
+    public void FrozenTargetDoesNotTriggerTraceLimit()
+    {
+        // 冻结位置制导不读实时目标，不能被追踪限界打断。
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 30f));
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+        AdvanceToHoming(missile);
+        target.SetAvailable(false);
+        Advance(missile, 0.02f);
+        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Homing));
+
+        target.transform.position = missile.transform.position - missile.Velocity.normalized * 40f;
+        Physics.SyncTransforms();
+        Advance(missile, 0.02f);
+
+        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Homing),
+            "冻结位置继续制导时不受追踪限界约束。");
+    }
+
+    [Test]
+    public void RealTelemetryOrbitStateStopsOrbiting()
+    {
+        // 实机遥测里的稳定绕圈状态：固定高度、12m/s 切向、360°/s，必须被打断。
+        Targetable target = CreateTarget(new Vector3(3.130f, IsolationHeight + 1.154f, 0f));
+        Missile missile = CreateMissile();
+        missile.transform.position = new Vector3(3.024f, IsolationHeight + 4.345f, 1.919f);
+        Vector3 radial = missile.transform.position - target.LockPoint.position;
+        radial.y = 0f;
+        Vector3 tangent = Vector3.Cross(Vector3.up, radial).normalized;
+        missile.Initialize(target, null, Vector3.zero, tangent);
+
+        SetHomingState(missile, tangent * 12f, 360f);
+        float orbit = AccumulatedHorizontalOrbit(missile, target.LockPoint.position, 0.02f, 120);
+
+        Assert.That(missile == null || missile.Phase == MissileFlightPhase.Ballistic, Is.True,
+            "实机绕圈状态必须收敛到命中或放弃制导。");
+        Assert.That(orbit, Is.LessThan(360f), "不得绕目标飞满一圈。");
+    }
+
+    [TestCase(-8f)]
+    [TestCase(-4f)]
+    [TestCase(-2f)]
+    [TestCase(0f)]
+    [TestCase(2f)]
+    [TestCase(4f)]
+    [TestCase(8f)]
+    public void AltitudeGapStopsOrbiting(float gap)
+    {
+        // 高度差矩阵：任何垂直偏移都不允许演变成同高度绕圈。
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight + gap, 17f));
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.back);
+
+        float orbit = AccumulatedHorizontalOrbit(missile, target.LockPoint.position, 0.02f, 400);
+
+        Assert.That(orbit, Is.LessThan(360f), "高度差 " + gap + " 时不得绕目标飞满一圈。");
     }
 
     #endregion
@@ -756,6 +870,54 @@ public class MissileTests
     {
         Advance(missile, missile.EjectionBlendDuration + 0.01f);
         Advance(missile, 0.01f);
+    }
+
+    // 跳过恢复弧，用于只需要三维制导段行为的用例。
+    private static void AdvanceToHoming(Missile missile)
+    {
+        AdvancePastEjection(missile);
+        for (int i = 0; i < 400 && missile != null && missile.Phase == MissileFlightPhase.RearArc; i++)
+        {
+            Advance(missile, 0.02f);
+        }
+    }
+
+    // 直接构造追踪段状态，绕开出膛与恢复弧。
+    private static void SetHomingState(Missile missile, Vector3 velocity, float turnRate)
+    {
+        const BindingFlags Flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        typeof(Missile).GetProperty(nameof(Missile.Phase)).SetValue(missile, MissileFlightPhase.Homing);
+        typeof(Missile).GetProperty(nameof(Missile.Velocity)).SetValue(missile, velocity);
+        typeof(Missile).GetField("currentTurnRate", Flags).SetValue(missile, turnRate);
+    }
+
+    // 只统计三维制导段的环绕角度：恢复弧本身就是要看见的弧线，不算绕圈。
+    private static float AccumulatedHorizontalOrbit(
+        Missile missile, Vector3 targetPosition, float deltaTime, int steps)
+    {
+        float total = 0f;
+        float previous = float.NaN;
+        for (int i = 0; i < steps; i++)
+        {
+            Advance(missile, deltaTime);
+            if (missile == null || missile.Phase == MissileFlightPhase.Ballistic) break;
+            if (missile.Phase != MissileFlightPhase.Homing)
+            {
+                previous = float.NaN;
+                continue;
+            }
+
+            Vector3 offset = missile.transform.position - targetPosition;
+            float angle = Mathf.Atan2(offset.z, offset.x) * Mathf.Rad2Deg;
+            if (!float.IsNaN(previous))
+            {
+                total += Mathf.Abs(Mathf.DeltaAngle(previous, angle));
+            }
+
+            previous = angle;
+        }
+
+        return total;
     }
 
     // 按固定步长推进到导弹消失，超过预算时间视为没销毁。

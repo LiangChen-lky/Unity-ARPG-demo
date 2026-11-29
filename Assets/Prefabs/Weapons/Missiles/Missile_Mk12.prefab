@@ -62,6 +62,8 @@ MonoBehaviour:
   <EjectionPitch>k__BackingField: 15
   <CaptureRadius>k__BackingField: 3
   <CaptureAngle>k__BackingField: 90
+  <RearArcSpeed>k__BackingField: 12
+  <RearArcAngle>k__BackingField: 45
   <ShowTrajectory>k__BackingField: 1
   <ShowGuidance>k__BackingField: 1
   <WriteTelemetry>k__BackingField: 1

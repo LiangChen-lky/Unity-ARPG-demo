@@ -51,6 +51,8 @@ public class MissileAssetTests
         Assert.That(missile.EjectionPitch, Is.EqualTo(15f));
         Assert.That(missile.CaptureRadius, Is.EqualTo(3f));
         Assert.That(missile.CaptureAngle, Is.EqualTo(90f));
+        Assert.That(missile.RearArcSpeed, Is.EqualTo(12f));
+        Assert.That(missile.RearArcAngle, Is.EqualTo(45f));
     }
 
     [Test]

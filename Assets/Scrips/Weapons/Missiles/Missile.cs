@@ -55,6 +55,12 @@ public class Missile : MonoBehaviour
     [field: Tooltip("末段捕获允许的最大目标方向误差（度）。")]
     [field: SerializeField] public float CaptureAngle { get; private set; } = 90f;
 
+    [field: Tooltip("背向绕飞时的期望速率（米/秒）：12m/s 对应约 1.9m 名义转弯半径。")]
+    [field: SerializeField] public float RearArcSpeed { get; private set; } = 12f;
+
+    [field: Tooltip("进入背向绕飞的水平偏航误差阈值（度）。")]
+    [field: SerializeField] public float RearArcAngle { get; private set; } = 45f;
+
     [field: Tooltip("开发期显示真实飞行轨迹。")]
     [field: SerializeField] public bool ShowTrajectory { get; set; }
 
@@ -255,21 +261,45 @@ public class Missile : MonoBehaviour
             return;
         }
 
-        // 出膛方向先上仰，再连续混入预测拦截方向。
-        float blend = Phase == MissileFlightPhase.Ejection && EjectionBlendDuration > 0f
-            ? Mathf.SmoothStep(0f, 1f, elapsed / EjectionBlendDuration)
-            : 1f;
-        if (Phase == MissileFlightPhase.Ejection)
+        // 背向目标只走水平偏航绕飞，不用三维短弧翻越天顶。
+        Vector3 flatDesired = Vector3.ProjectOnPlane(desiredDirection, Vector3.up);
+        float yawError = flatDesired.sqrMagnitude > 1e-8f
+            ? Vector3.Angle(Vector3.ProjectOnPlane(Velocity, Vector3.up), flatDesired)
+            : 0f;
+        bool rearArc = yawError > RearArcAngle;
+        float speedTarget = CruiseSpeed;
+        if (rearArc)
         {
-            Vector3 liftAxis = Vector3.Cross(Vector3.up, launchDirection);
-            if (liftAxis.sqrMagnitude < 1e-8f) liftAxis = Vector3.right;
-            Vector3 liftedDirection = Quaternion.AngleAxis(-EjectionPitch, liftAxis) * launchDirection;
-            desiredDirection = Vector3.Slerp(liftedDirection, desiredDirection, blend);
+            desiredDirection = flatDesired.normalized;
+            speedTarget = RearArcSpeed;
+        }
+        else
+        {
+            // 出膛方向先上仰，再连续混入预测拦截方向。
+            float blend = Phase == MissileFlightPhase.Ejection && EjectionBlendDuration > 0f
+                ? Mathf.SmoothStep(0f, 1f, elapsed / EjectionBlendDuration)
+                : 1f;
+            if (Phase == MissileFlightPhase.Ejection)
+            {
+                Vector3 liftAxis = Vector3.Cross(Vector3.up, launchDirection);
+                if (liftAxis.sqrMagnitude < 1e-8f) liftAxis = Vector3.right;
+                Vector3 liftedDirection = Quaternion.AngleAxis(-EjectionPitch, liftAxis) * launchDirection;
+                desiredDirection = Vector3.Slerp(liftedDirection, desiredDirection, blend);
+            }
         }
 
+        // 捕获半径之外禁止下压，进入末段捕获才允许向低目标收敛。
+        if (targetDistance > CaptureRadius && desiredDirection.y < 0f)
+        {
+            desiredDirection.y = 0f;
+        }
+
+        float turnScale = rearArc || Phase != MissileFlightPhase.Ejection || EjectionBlendDuration <= 0f
+            ? 1f
+            : Mathf.SmoothStep(0f, 1f, elapsed / EjectionBlendDuration);
         Velocity = CalculateGuidedVelocity(
-            Velocity, desiredDirection, CruiseSpeed, Acceleration,
-            TurnRate * blend, TurnAcceleration, TurnResponseTime, deltaTime, ref currentTurnRate);
+            Velocity, desiredDirection, speedTarget, Acceleration,
+            TurnRate * turnScale, TurnAcceleration, TurnResponseTime, deltaTime, ref currentTurnRate, rearArc);
     }
 
     // 方向与速率分别收敛，避免继承速度在进入制导时瞬间被覆盖。
@@ -282,11 +312,16 @@ public class Missile : MonoBehaviour
         float turnAcceleration,
         float turnResponseTime,
         float deltaTime,
-        ref float currentTurnRate)
+        ref float currentTurnRate,
+        bool yawOnly = false)
     {
         Vector3 direction = currentVelocity.sqrMagnitude > 1e-8f
             ? currentVelocity.normalized
             : targetDirection.normalized;
+        if (yawOnly)
+        {
+            direction = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
+        }
         float speed = Mathf.MoveTowards(
             currentVelocity.magnitude, cruiseSpeed, acceleration * deltaTime);
         float error = Vector3.Angle(direction, targetDirection);
@@ -296,8 +331,17 @@ public class Missile : MonoBehaviour
             currentTurnRate = Mathf.MoveTowards(
                 currentTurnRate, desiredTurnRate, turnAcceleration * deltaTime);
             Vector3 axis = Vector3.Cross(direction, targetDirection);
-            if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(direction, Vector3.up);
-            if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(direction, Vector3.right);
+            if (yawOnly)
+            {
+                // 偏航只绕世界Y轴：取叉积的Y符号决定左右，完全反向时固定一侧。
+                float side = Mathf.Sign(axis.y);
+                axis = Mathf.Abs(axis.y) < 1e-8f ? Vector3.up : Vector3.up * side;
+            }
+            else
+            {
+                if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(direction, Vector3.up);
+                if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(direction, Vector3.right);
+            }
             direction = Quaternion.AngleAxis(
                 Mathf.Min(currentTurnRate * deltaTime, error), axis) * direction;
         }

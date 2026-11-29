@@ -530,6 +530,57 @@ public class MissileTests
         Assert.That(counter.HitCount, Is.Zero);
     }
 
+    [Test]
+    public void RearArcLimitsSpeedAndNeverLoopsVertically()
+    {
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 17f));
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.back);
+
+        float maxSpeed = 0f;
+        float maxY = missile.transform.position.y;
+        bool arcSeen = false;
+        for (int i = 0; i < 40; i++)
+        {
+            Advance(missile, 0.02f);
+            if (missile == null) break;
+            float yawError = Vector3.Angle(
+                new Vector3(missile.Velocity.x, 0f, missile.Velocity.z),
+                (target.LockPoint.position - missile.transform.position));
+            if (yawError > 45f)
+            {
+                arcSeen = true;
+                maxSpeed = Mathf.Max(maxSpeed, missile.Velocity.magnitude);
+                maxY = Mathf.Max(maxY, missile.transform.position.y);
+                Assert.That(Mathf.Abs(missile.Velocity.y), Is.LessThan(0.5f),
+                    "绕飞段只允许水平偏航，不允许翻越天顶。");
+            }
+        }
+
+        Assert.That(arcSeen, Is.True);
+        Assert.That(maxSpeed, Is.LessThanOrEqualTo(missile.RearArcSpeed + 0.001f));
+        Assert.That(maxY - IsolationHeight, Is.LessThan(1f), "绕飞不得产生垂直环爬升。");
+    }
+
+    [Test]
+    public void RearLowTargetAboveGroundHitsTargetInsteadOfGround()
+    {
+        Targetable target = CreateHitTarget(
+            new Vector3(0f, IsolationHeight + 1.07f, 17f), out HitCounter counter);
+        GameObject ground = new GameObject("Ground");
+        ground.transform.position = new Vector3(0f, IsolationHeight - 1.1f, 8f);
+        ground.AddComponent<BoxCollider>().size = new Vector3(80f, 0.2f, 80f);
+        spawned.Add(ground);
+        Physics.SyncTransforms();
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.back);
+
+        bool hit = AdvanceUntilHit(missile, target, counter, Vector3.zero, 0.02f);
+
+        Assert.That(hit, Is.True, "背向低目标必须命中目标，不能先撞地面。");
+        Assert.That(counter.HitCount, Is.EqualTo(1));
+    }
+
     #endregion
 
     #region Impact

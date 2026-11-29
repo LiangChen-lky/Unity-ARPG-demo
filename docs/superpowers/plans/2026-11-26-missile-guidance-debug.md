@@ -139,3 +139,17 @@ public void MovingTargetAimsAtInterceptInsteadOfCurrentPosition()
 - [x] **Step 2: 运行新增测试，确认旧实现分别把上升/下落速度写入导弹。**
 - [x] **Step 3: `Initialize` 在合成速度前执行 `inheritedVelocity.y = 0f`，不改变 Launcher 的读取时机或水平分量。**
 - [x] **Step 4: 复跑七组定向回归与双程序集构建，Play 验证近地下落发射不撞地并命中目标；当前任务不自行提交。**
+
+---
+
+### Task 11: 背向目标侧向绕飞
+
+**Files:** `Assets/Scrips/Weapons/Missiles/Missile.cs`、`Assets/Tests/Editor/MissileTests.cs`、`Assets/Tests/Editor/MissileAssetTests.cs`、`Assets/Prefabs/Weapons/Missiles/Missile_Mk12.prefab`、本计划与设计规格
+
+**背景验证：** 现行三维短弧在背向时短弧角 153°–176° 且经过天顶，形成垂直环。原地掉头观感否掉。速度扫描：6–16m/s 对低/同高/高目标均命中，20m/s 低目标撞地；取 `RearArcSpeed=12m/s`（名义半径 1.91m、实际侧向偏移约 5m、1.44s 命中）。
+
+- [x] **Step 1: 写 RED：背向目标时限速 ≤RearArcSpeed、绕飞段 |Velocity.y| 近零不翻越天顶、带地面背向低目标在寿命内命中目标而非地面。**
+- [x] **Step 2: 运行 `MissileTests` 确认旧实现撞地/垂直环/超速，取得 RED。**
+- [x] **Step 3: 新增 `RearArcSpeed=12`、`RearArcAngle=45`；偏航误差>RearArcAngle 时期望方向取水平目标方向、期望速率取 RearArcSpeed、转向轴只取世界Y分量（完全反向时固定一侧）；捕获半径外期望方向 Y 钳到 ≥0；正向不进入绕飞分支。**
+- [x] **Step 4: SerializedObject 写入 Mk12 新参数，MissileAssetTests 加护栏；复跑七组回归与双程序集构建。**
+- [x] **Step 5: Play 验证背向低/同高/高目标与近地背向绕飞不撞地，停止 Play 回读 is_playing=false；当前任务不自行提交。**

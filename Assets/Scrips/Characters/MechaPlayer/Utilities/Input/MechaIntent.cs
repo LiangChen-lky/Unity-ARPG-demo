@@ -17,7 +17,8 @@ public enum VerticalIntent
 
 public readonly struct MechaIntent
 {
-    public Vector2 Move { get; }
+    // 世界水平方向（y 恒为 0，已归一化）；无输入时为零向量。
+    public Vector3 Move { get; }
 
     public MoveGear Gear { get; }
 
@@ -25,7 +26,7 @@ public readonly struct MechaIntent
 
     public VerticalIntent Vertical { get; }
 
-    public MechaIntent(Vector2 move, MoveGear gear, bool throttleHeld, VerticalIntent vertical)
+    public MechaIntent(Vector3 move, MoveGear gear, bool throttleHeld, VerticalIntent vertical)
     {
         Move = move;
         Gear = gear;

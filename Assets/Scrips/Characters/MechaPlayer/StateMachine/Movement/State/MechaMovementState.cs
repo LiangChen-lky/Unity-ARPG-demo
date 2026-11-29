@@ -60,7 +60,8 @@ public class MechaMovementState : IState
 
     protected void Move()
     {
-        if (!HasMovementInput())
+        Vector3 movementDirection = stateMachine.ReusableData.Intent.Move;
+        if (movementDirection == Vector3.zero)
         {
             return;
         }
@@ -71,21 +72,16 @@ public class MechaMovementState : IState
             return;
         }
 
-        Vector3 movementDirection = GetMovementDirection();
-
         stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(movementDirection * speed);
     }
 
     // 有输入才刷新目标角，阻尼推进无条件执行。
     protected void Rotate()
     {
-        if (HasMovementInput())
+        Vector3 movementDirection = stateMachine.ReusableData.Intent.Move;
+        if (movementDirection != Vector3.zero)
         {
-            Vector3 movementDirection = GetMovementDirection();
-            if (movementDirection.sqrMagnitude > Mathf.Epsilon)
-            {
-                UpdateTargetRotation(movementDirection);
-            }
+            UpdateTargetRotation(movementDirection);
         }
 
         RotateTowardTargetRotation();
@@ -166,7 +162,7 @@ public class MechaMovementState : IState
 
     protected bool HasMovementInput()
     {
-        return stateMachine.ReusableData.Intent.Move != Vector2.zero;
+        return stateMachine.ReusableData.Intent.Move != Vector3.zero;
     }
 
     // 贴地且有输入时按请求档进走/跑。
@@ -203,20 +199,6 @@ public class MechaMovementState : IState
     protected float GetMovementSpeed()
     {
         return stateMachine.ReusableData.HorizontalSpeed;
-    }
-
-    protected Vector3 GetMovementDirection()
-    {
-        Vector2 input = stateMachine.ReusableData.Intent.Move;
-        Vector3 forward = stateMachine.MechaPlayer.MainCameraTransform.forward;
-        Vector3 right = stateMachine.MechaPlayer.MainCameraTransform.right;
-
-        forward.y = 0f;
-        right.y = 0f;
-        forward.Normalize();
-        right.Normalize();
-
-        return forward * input.y + right * input.x;
     }
 
     private static float GetDirectionAngle(Vector3 direction)

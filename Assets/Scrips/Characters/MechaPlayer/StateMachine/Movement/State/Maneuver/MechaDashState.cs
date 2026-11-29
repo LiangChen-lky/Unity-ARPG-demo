@@ -20,7 +20,7 @@ public class MechaDashState : MechaMovementState
         stateMachine.MechaPlayer.Thruster.ClearVerticalVelocity();
 
         dashData = Data.ManeuverData.DashData;
-        dashDirection = HasMovementInput() ? GetMovementDirection() : GetNoseDirection();
+        dashDirection = HasMovementInput() ? stateMachine.ReusableData.Intent.Move : GetNoseDirection();
         // 方向入场锁定，朝向同时对齐。
         SnapRotationToDirection(dashDirection);
         entrySpeed = GetHorizontalVelocity().magnitude;

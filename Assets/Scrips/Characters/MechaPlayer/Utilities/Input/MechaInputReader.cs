@@ -1,16 +1,27 @@
+using System;
 using UnityEngine;
 
 public class MechaInputReader
 {
     private readonly PlayerInputAction.MechaActions mechaActions;
     private readonly MechaInputData inputData;
+    private readonly Transform moveBasis;
 
     private bool shouldWalk;
 
-    public MechaInputReader(PlayerInputAction.MechaActions mechaActions, MechaInputData inputData)
+    public MechaInputReader(
+        PlayerInputAction.MechaActions mechaActions, MechaInputData inputData, Transform moveBasis)
     {
+        if (moveBasis == null)
+        {
+            throw new ArgumentNullException(
+                nameof(moveBasis),
+                nameof(MechaInputReader) + " 需要移动参考系（相机的 Transform），否则无法把摇杆输入转成世界方向。");
+        }
+
         this.mechaActions = mechaActions;
         this.inputData = inputData;
+        this.moveBasis = moveBasis;
     }
 
     public MechaIntent Read()
@@ -22,12 +33,31 @@ public class MechaInputReader
 
         Vector2 move = mechaActions.Movement.ReadValue<Vector2>();
 
-        // Move 传归一化方向，幅度只参与判档。
+        // Move 传世界方向，幅度只参与判档。
         return new MechaIntent(
-            move.normalized,
+            ResolveWorldDirection(move),
             ResolveGear(move),
             mechaActions.Throttle.IsPressed(),
             ResolveVertical());
+    }
+
+    // 摇杆输入投影到参考系的水平面，得到世界方向。
+    private Vector3 ResolveWorldDirection(Vector2 input)
+    {
+        if (input == Vector2.zero)
+        {
+            return Vector3.zero;
+        }
+
+        Vector3 forward = moveBasis.forward;
+        Vector3 right = moveBasis.right;
+
+        forward.y = 0f;
+        right.y = 0f;
+        forward.Normalize();
+        right.Normalize();
+
+        return forward * input.normalized.y + right * input.normalized.x;
     }
 
     // 幅度落在走行区间，或键鼠走行开关打开，都判为走档。

@@ -46,6 +46,15 @@ public class Missile : MonoBehaviour
     [field: Tooltip("接近目标方向时收束转向的时间常数（秒）。")]
     [field: SerializeField] public float TurnResponseTime { get; private set; } = 0.25f;
 
+    [field: Tooltip("出膛时相对炮管方向的上仰角（度）。")]
+    [field: SerializeField] public float EjectionPitch { get; private set; } = 15f;
+
+    [field: Tooltip("进入末段捕获的目标距离（米）。")]
+    [field: SerializeField] public float CaptureRadius { get; private set; } = 3f;
+
+    [field: Tooltip("末段捕获允许的最大目标方向误差（度）。")]
+    [field: SerializeField] public float CaptureAngle { get; private set; } = 90f;
+
     [field: Tooltip("开发期显示真实飞行轨迹。")]
     [field: SerializeField] public bool ShowTrajectory { get; set; }
 
@@ -55,21 +64,30 @@ public class Missile : MonoBehaviour
     [field: Tooltip("开发期按固定间隔写入轨迹数值。")]
     [field: SerializeField] public bool WriteTelemetry { get; set; }
 
+    [field: Tooltip("开发期遥测 CSV 路径。")]
+    public string TelemetryPath { get; set; } = "Temp/MissileTelemetry.csv";
+
     public float CurrentTurnRate => currentTurnRate;
     public int TrajectorySampleCount { get; private set; }
     public Vector3 Velocity { get; private set; }
     public MissileFlightPhase Phase { get; private set; }
 
     private const int TrajectoryCapacity = 512;
+    private const string TelemetryHeader = "missileId,time,phase,x,y,z,speed,distance,targetAngle,turnRate,targetX,targetY,targetZ,aimX,aimY,aimZ,targetVelocityX,targetVelocityY,targetVelocityZ,hitCollider";
     private readonly TrajectoryPoint[] trajectory = new TrajectoryPoint[TrajectoryCapacity];
     private LineRenderer trajectoryRenderer;
     private int trajectoryStart;
     private float currentTurnRate;
     private Vector3 previousTargetPosition;
+    private Vector3 launchDirection;
+    private Vector3 sampledTargetPosition;
     private Vector3 targetVelocity;
     private Vector3 aimPoint;
     private bool hasTargetSample;
+    private bool hadTarget;
+    private bool followLastKnownPosition;
     private float nextTelemetryTime;
+    private string telemetryId;
     private Targetable target;
     private Transform fireOwner;
     private Vector3 origin;
@@ -106,13 +124,20 @@ public class Missile : MonoBehaviour
         this.target = target;
         this.fireOwner = fireOwner;
         origin = transform.position;
+        this.launchDirection = launchDirection.normalized;
         elapsed = 0f;
-        Velocity = inheritedVelocity + launchDirection.normalized * LaunchSpeed;
+        // 清除继承速度的垂直分量。
+        inheritedVelocity.y = 0f;
+        Velocity = inheritedVelocity + this.launchDirection * LaunchSpeed;
         Phase = MissileFlightPhase.Ejection;
         currentTurnRate = 0f;
         targetVelocity = Vector3.zero;
         hasTargetSample = false;
-        aimPoint = target != null ? target.LockPoint.position : transform.position;
+        hadTarget = target != null;
+        followLastKnownPosition = false;
+        sampledTargetPosition = target != null ? target.LockPoint.position : transform.position;
+        aimPoint = sampledTargetPosition;
+        telemetryId = System.Guid.NewGuid().ToString("N");
         TrajectorySampleCount = 0;
         trajectoryStart = 0;
         nextTelemetryTime = 0f;
@@ -123,19 +148,20 @@ public class Missile : MonoBehaviour
     {
         elapsed += deltaTime;
 
-        // 目标失效只退化一次，保持当前速度直飞且不重新捕获。
-        if ((Phase == MissileFlightPhase.Homing && target == null) ||
-            (target != null && !target.IsAvailable))
+        // 曾绑定的目标失效后冻结最后位置，继续制导且不再重新捕获。
+        if (hadTarget && (target == null || !target.IsAvailable))
         {
             target = null;
-            currentTurnRate = 0f;
-            Phase = MissileFlightPhase.Ballistic;
+            hadTarget = false;
+            followLastKnownPosition = true;
+            targetVelocity = Vector3.zero;
+            aimPoint = sampledTargetPosition;
         }
 
         // 出膛整形时间结束后进入追踪段，制导本身从第一帧已经参与。
         if (Phase == MissileFlightPhase.Ejection && elapsed >= EjectionBlendDuration)
         {
-            Phase = target == null
+            Phase = target == null && !followLastKnownPosition
                 ? MissileFlightPhase.Ballistic : MissileFlightPhase.Homing;
             if (Phase == MissileFlightPhase.Ballistic) currentTurnRate = 0f;
         }
@@ -152,6 +178,13 @@ public class Missile : MonoBehaviour
         }
 
         transform.position = next;
+        if (followLastKnownPosition && Phase == MissileFlightPhase.Homing &&
+            Vector3.Dot(transform.position - sampledTargetPosition, Velocity) >= 0f)
+        {
+            followLastKnownPosition = false;
+            Phase = MissileFlightPhase.Ballistic;
+            currentTurnRate = 0f;
+        }
         RecordTrajectory();
 
         if (Velocity.sqrMagnitude > 1e-8f)
@@ -174,32 +207,68 @@ public class Missile : MonoBehaviour
 
     private void UpdateGuidance(float deltaTime)
     {
-        if (target == null)
+        if (target == null && !followLastKnownPosition)
         {
             return;
         }
 
-        // 采样同一目标的帧间速度，并计算本次巡航拦截点。
-        Vector3 targetPosition = target.LockPoint.position;
-        if (hasTargetSample && deltaTime > 0f)
+        // 有效目标持续采样；失效后只使用冻结的位置。
+        Vector3 targetPosition = followLastKnownPosition
+            ? sampledTargetPosition
+            : target.LockPoint.position;
+        if (followLastKnownPosition)
         {
-            targetVelocity = (targetPosition - previousTargetPosition) / deltaTime;
+            targetVelocity = Vector3.zero;
         }
-        previousTargetPosition = targetPosition;
-        hasTargetSample = true;
+        else
+        {
+            sampledTargetPosition = targetPosition;
+            if (hasTargetSample && deltaTime > 0f)
+            {
+                targetVelocity = (targetPosition - previousTargetPosition) / deltaTime;
+            }
+            previousTargetPosition = targetPosition;
+            hasTargetSample = true;
+        }
 
         float interceptTime = CalculateInterceptTime(
-            targetPosition - transform.position, Velocity, targetVelocity, CruiseSpeed);
-        aimPoint = interceptTime > 0f
-            ? targetPosition + targetVelocity * interceptTime
-            : targetPosition;
+            targetPosition - transform.position, targetVelocity, CruiseSpeed);
+        aimPoint = followLastKnownPosition
+            ? targetPosition
+            : interceptTime > 0f
+                ? targetPosition + targetVelocity * interceptTime
+                : targetPosition;
 
-        // 出膛权重平滑上升，追踪段保持完整转向能力。
+        Vector3 toAimPoint = aimPoint - transform.position;
+        Vector3 desiredDirection = toAimPoint.normalized;
+        float targetDistance = Vector3.Distance(transform.position, targetPosition);
+        float targetError = Vector3.Angle(Velocity, desiredDirection);
+
+        // 近距且已对准目标时直接捕获，避免有限转弯半径造成绕圈。
+        if (Phase == MissileFlightPhase.Homing &&
+            targetDistance <= CaptureRadius && targetError <= CaptureAngle)
+        {
+            float speed = Mathf.MoveTowards(
+                Velocity.magnitude, CruiseSpeed, Acceleration * deltaTime);
+            Velocity = desiredDirection * speed;
+            currentTurnRate = 0f;
+            return;
+        }
+
+        // 出膛方向先上仰，再连续混入预测拦截方向。
         float blend = Phase == MissileFlightPhase.Ejection && EjectionBlendDuration > 0f
             ? Mathf.SmoothStep(0f, 1f, elapsed / EjectionBlendDuration)
             : 1f;
+        if (Phase == MissileFlightPhase.Ejection)
+        {
+            Vector3 liftAxis = Vector3.Cross(Vector3.up, launchDirection);
+            if (liftAxis.sqrMagnitude < 1e-8f) liftAxis = Vector3.right;
+            Vector3 liftedDirection = Quaternion.AngleAxis(-EjectionPitch, liftAxis) * launchDirection;
+            desiredDirection = Vector3.Slerp(liftedDirection, desiredDirection, blend);
+        }
+
         Velocity = CalculateGuidedVelocity(
-            Velocity, aimPoint - transform.position, CruiseSpeed, Acceleration,
+            Velocity, desiredDirection, CruiseSpeed, Acceleration,
             TurnRate * blend, TurnAcceleration, TurnResponseTime, deltaTime, ref currentTurnRate);
     }
 
@@ -215,24 +284,13 @@ public class Missile : MonoBehaviour
         float deltaTime,
         ref float currentTurnRate)
     {
-        Vector3 direction = currentVelocity.normalized;
-        float speed = currentVelocity.magnitude;
+        Vector3 direction = currentVelocity.sqrMagnitude > 1e-8f
+            ? currentVelocity.normalized
+            : targetDirection.normalized;
+        float speed = Mathf.MoveTowards(
+            currentVelocity.magnitude, cruiseSpeed, acceleration * deltaTime);
         float error = Vector3.Angle(direction, targetDirection);
-        speed = error <= 90f
-            ? Mathf.MoveTowards(speed, cruiseSpeed, acceleration * deltaTime)
-            : speed;
-        if (error > 90f)
-        {
-            float braking = Mathf.InverseLerp(90f, 180f, error);
-            speed = Mathf.MoveTowards(speed, 0f, acceleration * braking * deltaTime);
-            Vector3 axis = Vector3.Cross(direction, targetDirection);
-            if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(direction, Vector3.up);
-            if (axis.sqrMagnitude < 1e-8f) axis = Vector3.Cross(direction, Vector3.right);
-            direction = Quaternion.AngleAxis(
-                Mathf.Min(turnRate * deltaTime, error), axis) * direction;
-            currentTurnRate = turnRate;
-        }
-        else if (error > Mathf.Epsilon)
+        if (error > Mathf.Epsilon)
         {
             float desiredTurnRate = Mathf.Min(turnRate, error / turnResponseTime);
             currentTurnRate = Mathf.MoveTowards(
@@ -254,13 +312,11 @@ public class Missile : MonoBehaviour
     // 求匀速目标与巡航导弹的最小正拦截时间，零表示使用目标当前位置。
     public static float CalculateInterceptTime(
         Vector3 relativePosition,
-        Vector3 missileVelocity,
         Vector3 targetVelocity,
         float cruiseSpeed)
     {
-        Vector3 relativeVelocity = targetVelocity - missileVelocity;
-        float a = relativeVelocity.sqrMagnitude - cruiseSpeed * cruiseSpeed;
-        float b = 2f * Vector3.Dot(relativePosition, relativeVelocity);
+        float a = targetVelocity.sqrMagnitude - cruiseSpeed * cruiseSpeed;
+        float b = 2f * Vector3.Dot(relativePosition, targetVelocity);
         float c = relativePosition.sqrMagnitude;
         const float Epsilon = 1e-6f;
 
@@ -305,7 +361,6 @@ public class Missile : MonoBehaviour
         {
             int index = (trajectoryStart + TrajectorySampleCount) % TrajectoryCapacity;
             trajectory[index] = new TrajectoryPoint(transform.position, Phase);
-            UpdateTrajectoryRenderer();
             if (TrajectorySampleCount < TrajectoryCapacity)
             {
                 TrajectorySampleCount++;
@@ -314,23 +369,38 @@ public class Missile : MonoBehaviour
             {
                 trajectoryStart = (trajectoryStart + 1) % TrajectoryCapacity;
             }
+            UpdateTrajectoryRenderer();
         }
 
         if (WriteTelemetry && elapsed >= nextTelemetryTime)
         {
-            System.IO.Directory.CreateDirectory("Temp");
-            string path = "Temp/MissileTelemetry.csv";
-            if (!System.IO.File.Exists(path))
-            {
-                System.IO.File.WriteAllText(path, "time,phase,x,y,z,speed,targetAngle,turnRate\n");
-            }
-            System.IO.File.AppendAllText(path, string.Format(
-                System.Globalization.CultureInfo.InvariantCulture,
-                "{0:F3},{1},{2:F3},{3:F3},{4:F3},{5:F3},{6:F3},{7:F3}\n",
-                elapsed, Phase, transform.position.x, transform.position.y, transform.position.z,
-                Velocity.magnitude, Vector3.Angle(Velocity, aimPoint - transform.position), currentTurnRate));
+            WriteTelemetrySample("");
             nextTelemetryTime = elapsed + 0.1f;
         }
+    }
+
+    private void WriteTelemetrySample(string hitCollider)
+    {
+        string directory = System.IO.Path.GetDirectoryName(TelemetryPath);
+        if (!string.IsNullOrEmpty(directory)) System.IO.Directory.CreateDirectory(directory);
+        string existingHeader = null;
+        if (System.IO.File.Exists(TelemetryPath))
+        {
+            using (var reader = new System.IO.StreamReader(TelemetryPath)) existingHeader = reader.ReadLine();
+        }
+        if (existingHeader != TelemetryHeader)
+        {
+            System.IO.File.WriteAllText(TelemetryPath, TelemetryHeader + "\n");
+        }
+        System.IO.File.AppendAllText(TelemetryPath, string.Format(
+            System.Globalization.CultureInfo.InvariantCulture,
+            "{0},{1:F3},{2},{3:F3},{4:F3},{5:F3},{6:F3},{7:F3},{8:F3},{9:F3},{10:F3},{11:F3},{12:F3},{13:F3},{14:F3},{15:F3},{16:F3},{17:F3},{18:F3},{19}\n",
+            telemetryId, elapsed, Phase, transform.position.x, transform.position.y, transform.position.z,
+            Velocity.magnitude, Vector3.Distance(transform.position, sampledTargetPosition),
+            Vector3.Angle(Velocity, aimPoint - transform.position), currentTurnRate,
+            sampledTargetPosition.x, sampledTargetPosition.y, sampledTargetPosition.z,
+            aimPoint.x, aimPoint.y, aimPoint.z,
+            targetVelocity.x, targetVelocity.y, targetVelocity.z, hitCollider));
     }
 
     private void UpdateTrajectoryRenderer()
@@ -371,10 +441,10 @@ public class Missile : MonoBehaviour
             }
         }
 
-        if (ShowGuidance && target != null)
+        if (ShowGuidance && (target != null || followLastKnownPosition))
         {
             Gizmos.color = Color.white;
-            Gizmos.DrawWireSphere(target.LockPoint.position, 0.12f);
+            Gizmos.DrawWireSphere(sampledTargetPosition, 0.12f);
             Gizmos.color = Color.magenta;
             Gizmos.DrawWireSphere(aimPoint, 0.18f);
             Gizmos.color = Color.green;
@@ -388,6 +458,8 @@ public class Missile : MonoBehaviour
 
     private void ResolveHit(RaycastHit hit)
     {
+        if (WriteTelemetry) WriteTelemetrySample(GetHierarchyPath(hit.collider.transform));
+
         // 命中点特效归弹药：打敌人和打环境都播，位置与朝向都取命中事实。
         if (ImpactEffect != null)
         {
@@ -414,6 +486,17 @@ public class Missile : MonoBehaviour
 
         // 单点命中后销毁当前导弹，不穿透也不重复结算。
         DestroySelf();
+    }
+
+    private static string GetHierarchyPath(Transform value)
+    {
+        string path = value.name;
+        while (value.parent != null)
+        {
+            value = value.parent;
+            path = value.name + "/" + path;
+        }
+        return path;
     }
 
     // Destroy 在 EditMode 下是非法调用，销毁出口统一在这里分环境。

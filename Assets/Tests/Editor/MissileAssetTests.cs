@@ -45,6 +45,15 @@ public class MissileAssetTests
     }
 
     [Test]
+    public void MissilePrefabHasContinuousGuidanceParameters()
+    {
+        Missile missile = AssetDatabase.LoadAssetAtPath<Missile>(MissilePath);
+        Assert.That(missile.EjectionPitch, Is.EqualTo(15f));
+        Assert.That(missile.CaptureRadius, Is.EqualTo(3f));
+        Assert.That(missile.CaptureAngle, Is.EqualTo(90f));
+    }
+
+    [Test]
     public void CharacterPrefabDoesNotOwnMissileSockets()
     {
         GameObject character = AssetDatabase.LoadAssetAtPath<GameObject>(CharacterPath);

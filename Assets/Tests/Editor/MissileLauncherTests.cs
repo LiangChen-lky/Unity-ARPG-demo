@@ -132,7 +132,7 @@ public class MissileLauncherTests
     [Test]
     public void EachLaunchReadsCurrentOwnerVelocity()
     {
-        // 每枚出膛时各读一次角色速度，出膛后改速度不再影响在飞弹。
+        // 每枚出膛时各读一次角色水平速度，垂直清零，之后不再影响在飞弹。
         MissileLauncher launcher = CreateLauncher("Left", out MissileTubeData[] tubes, out Rigidbody ownerBody);
 
         ownerBody.linearVelocity = new Vector3(10f, 0f, 0f);
@@ -152,8 +152,8 @@ public class MissileLauncherTests
             "第一发必须继承出膛那一刻的速度。");
         Assert.That(
             second.Velocity,
-            Is.EqualTo(new Vector3(-5f, 2f, 0f) + Vector3.forward * second.LaunchSpeed),
-            "第二发必须继承它自己出膛那一刻的速度。");
+            Is.EqualTo(new Vector3(-5f, 0f, 0f) + Vector3.forward * second.LaunchSpeed),
+            "第二发继承它自己出膛那一刻的水平速度，垂直速度必须清零。");
     }
 
     [Test]

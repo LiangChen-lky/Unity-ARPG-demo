@@ -27,14 +27,14 @@
 | 1 | 任意行为范围 | 字面意义全状态，导弹不读取移动/射击状态 |
 | 2 | 输入 | 独立动作，左右分键：Q=左巢，E=右巢 |
 | 3 | 齐射 | 单键触发对应巢六发，逐管短间隔出膛（第一发立即） |
-| 4 | 制导目标 | 软/硬锁均可；出膛保存目标身份快照；失效转直飞；无锁允许直射 |
+| 4 | 制导目标 | 软/硬锁均可；出膛保存目标身份快照；失效后继续最后锁定位置，越过后直飞；无锁允许直射 |
 | 5 | 弹道 | 两段式：先沿炮管出膛，再限速度/限转弯率追踪 |
 | 6 | 装备独立层级 | 发射器自管炮管/弹药/冷却，角色只传输入与目标 |
 | 7 | 本轮换装范围 | 仅序列化挂载 + 预留 `Equip` 入口，不做拾取交互 |
 | 8 | 命中 | 直接单点命中，复用 `IHitReceiver` |
 | 9 | 同侧重按 | 忙碌时忽略，不排队 |
 | 10 | 整舱冷却 | 第六发出膛后开始，冷却结束六管一起无限再装填 |
-| 11 | 速度继承 | 每枚实际出膛时各读取一次 `ownerBody.linearVelocity`，之后脱钩 |
+| 11 | 速度继承 | 每枚实际出膛时各读取一次 `ownerBody.linearVelocity`，只继承水平分量，垂直分量清零，之后脱钩 |
 | 12 | 炮管视觉 | 出膛隐藏该管 `LoadedVisual`，装填恢复 |
 | 13 | 多弹目标 | 一轮六发共享同一目标快照，玩家切锁不影响 |
 | 14 | 追踪点 | 导弹采样 `LockPoint` 帧间速度，瞄准二次方程求得的预测拦截点 |
@@ -83,7 +83,7 @@ public interface IMissileLauncher
 
 - `Initialize` 由 mount 在实例化后调用，注入发射者场景根与刚体。
 - `FireSalvo` 只传本轮共同追踪的目标；忙碌时发射器自己忽略。
-- 每枚实际出膛时读取一次 `ownerBody.linearVelocity` 传给该枚导弹。
+- 每枚实际出膛时读取一次 `ownerBody.linearVelocity` 传给该枚导弹；导弹初始化只保留水平分量，垂直速度由自身制导接管。
 - 发射器不依赖 `MechaPlayer`，未来可挂到其他角色或载具。
 
 ### 3.4 依赖方向
@@ -144,32 +144,34 @@ Ready ──FireSalvo(target)──▶ Salvo ──第六发出膛──▶ Cool
 → 实例化独立 Missile（不父子化到发射器）→ Initialize(...)
 ```
 
-初始化事实：`target`（本轮快照）、`fireOwner`（发射者场景根）、`velocity = 角色速度 + 炮管朝向 × LaunchSpeed`、`phase = Ejection`、`origin = 炮管位置`、`turnRate = 0`。
+初始化事实：`target`（本轮快照）、`fireOwner`（发射者场景根）、`velocity = 角色水平速度 + 炮管朝向 × LaunchSpeed`、`phase = Ejection`、`origin = 炮管位置`、`turnRate = 0`、初始目标位置及是否存在目标。有效帧持续更新最后锁定位置。
 
 同一轮不同发可继承不同角色速度；出膛后不再读取角色速度。已出膛导弹不挂在发射器下，换装销毁旧发射器不影响在飞弹。
 
 ### 4.4 出膛整形与预测拦截
 
-**Ejection**：初始速度仍由角色速度与炮管方向组成；从第一帧计算制导，但转向权重在 `EjectionBlendDuration` 内按 `SmoothStep` 从零升到一。没有目标仍直接 Ballistic。
+**Ejection**：初始速度由角色水平速度与炮管方向组成，角色上升/下降速度均不继承；初始化保存归一化炮管方向，先按 `EjectionPitch=15°` 上仰，再在 `EjectionBlendDuration` 内用 `SmoothStep` 将期望方向从上仰出膛方向连续混合到预测拦截方向。转向权重同步从零升到一；没有目标仍直接 Ballistic。
 
-**Homing**（目标有效）：每帧读同一目标的 `LockPoint.position`；导弹自己用帧间位移估计目标速度，通过相对运动二次方程求最小正拦截时间，瞄准预测点。出膛阶段也参与制导，`TurnRate=360°/s`、`TurnAcceleration=1440°/s²`：
+**Homing**（目标有效）：每帧读同一目标的 `LockPoint.position`；导弹自己用帧间位移估计目标速度，求解 `|relativePosition + targetVelocity × t| = CruiseSpeed × t` 的最小正拦截时间，不重复计入导弹当前速度。出膛阶段也参与制导，`TurnRate=360°/s`、`TurnAcceleration=1440°/s²`：
 
 ```text
 目标方向 = normalize(预测拦截点 - missile.position)
 期望角速度 = min(TurnRate, 方向误差 / TurnResponseTime)
 实际角速度 = MoveTowards(实际角速度, 期望角速度, TurnAcceleration × dt)
-新方向 = RotateTowards(当前速度方向, 目标方向, 实际角速度 × dt)
+新方向 = 绕速度方向与目标方向的叉积轴旋转 min(实际角速度 × dt, 方向误差)
 新速率 = MoveTowards(当前速率, CruiseSpeed, Acceleration × dt)
 新速度 = 新方向 × 新速率
 ```
 
-出膛继承的高速按 `Acceleration` 平滑收敛到 `CruiseSpeed`；转向同时受 `TurnRate` 与 `TurnAcceleration` 限制，接近目标方向按 `TurnResponseTime` 收束。失效时实际角速度清零。
+出膛继承的高速按 `Acceleration` 平滑收敛到 `CruiseSpeed`；所有角度的转向共用 `TurnRate` 与 `TurnAcceleration` 限制，接近目标方向按 `TurnResponseTime` 收束。严格反向只用确定性备用轴处理叉积退化，不另设减速分支。目标进入 `CaptureRadius=3m` 且方向误差不超过 `CaptureAngle=90°` 后，末段捕获直接对准预测点，避免有限转弯半径造成绕圈；失效时实际角速度清零。
 
-**Ballistic**（无目标或失效）：齐射开始无目标、目标销毁（Unity 引用变空）、`target.IsAvailable == false` 任一满足即退化。清除目标引用，保持失效瞬间速度方向与速率，不追 `CurrentTarget`，不重新捕获。
+**目标失效**：目标销毁（Unity 引用变空）或 `target.IsAvailable == false` 时，冻结最后有效的 `LockPoint.position`，目标速度清零，后续导弹继续朝该固定位置转向、加速与末段捕获；不追 `CurrentTarget`，目标恢复可用也不重新捕获。越过该位置后保持当前速度转直飞，避免绕空点。
+
+**Ballistic**（无初始目标或已越过最后位置）：齐射开始没有目标时保持直射；最后位置制导完成后也进入直飞。两种入口都不重新捕获。
 
 ### 4.5 非必中依据
 
-预测匀速目标并不保证必中：目标变向、初始位置不利、接近段视线角速度过高及转向能力上限都会脱靶。大角度目标（误差>90°）先减速并按固定侧向轴完成掉头，再恢复正常巡航加速；不使用 `RotateTowards` 的长度变化代替方向控制。开发期每次 `Advance` 记录真实轨迹、目标/预测点、夹角与实际角速度；运行时子物体 `LineRenderer` 绘制历史折线，Gizmos 提供辅助标记，遥测按固定间隔写 `Temp/MissileTelemetry.csv`，最多保留 512 点。
+预测匀速目标并不保证必中：目标变向、初始位置不利、接近段视线角速度过高及转向能力上限都会脱靶；末段捕获也只在距离与误差双条件内生效。开发期每次 `Advance` 记录真实轨迹，运行时子物体 `LineRenderer` 绘制含最新点的历史折线，Gizmos 提供辅助标记；遥测按固定间隔写 CSV，记录每弹 ID、目标点、预测点、目标速度、距离、夹角与实际角速度，碰撞时另记完整碰撞体路径。轨迹最多保留 512 点。
 
 ### 4.6 推进与命中
 
@@ -182,9 +184,9 @@ currentPosition → 按 velocity 算 nextPosition
 → 无命中：写 position/rotation，检查 MaxDistance 与 Lifetime
 ```
 
-命中顺序：在 `hit.point` 播 `ImpactEffect`（朝 `hit.normal`）→ 碰撞体父级找 `IHitReceiver` → 存在则 `ReceiveHit(new HitContext(hit.point, velocity.normalized, Force, Damage))` → 销毁导弹。
+命中顺序：在 `hit.point` 播 `ImpactEffect`（朝 `hit.normal`）→ 碰撞体父级找 `IHitReceiver` → 存在则 `ReceiveHit(new HitContext(hit.point, velocity.normalized, AttackForce.Medium, Damage))` → 销毁导弹。
 
-不含范围伤害、不穿透、不命中其他导弹；`TryFindHit` 排除 `fireOwner` 整棵层级。
+不含范围伤害、不穿透、不自动绕障、不命中其他导弹；出膛上仰只负责离舱与近处净空，遮挡仍由最近 Collider 正常结算。`TryFindHit` 排除 `fireOwner` 整棵层级。
 
 ### 4.7 边界结果表
 
@@ -194,8 +196,8 @@ currentPosition → 按 velocity 算 nextPosition
 | 同侧齐射或冷却中重按 | 忽略 |
 | Q+E 同帧 | 左右各自一轮 |
 | 齐射后切锁 | 本轮仍用原目标 |
-| 齐射期间角色速度变化 | 每枚继承各自实际出膛时速度 |
-| 目标死亡或失效 | 转直飞 |
+| 齐射期间角色速度变化 | 每枚继承各自实际出膛时的水平速度，垂直清零 |
+| 目标死亡或失效 | 继续最后锁定位置，越过后直飞，不重新捕获 |
 | 发射器卸下 | 在飞弹继续飞行 |
 | 冷却结束 | 六管恢复填装可再次齐射 |
 
@@ -226,7 +228,7 @@ Assets/Prefabs/Weapons/Missiles/
 
 左右共用同一 prefab，靠各自挂点朝向区分左右，**不用负缩放镜像**。挂点约定：角色根节点左右各一个空节点（`MissileSocket_L / _R`），发射器只跟随角色整体位移与转向，不随肩骨动画；mount 按名查找，找不到抛异常。
 
-导弹序列化：`LaunchSpeed`、`CruiseSpeed`、`Acceleration`、`TurnRate`、`EjectionDistance`、`Lifetime`、`MaxDistance`、`HitRadius`、`Damage`、`Force`、`ImpactEffect`、`ImpactLifetime`。
+导弹序列化：`LaunchSpeed`、`CruiseSpeed`、`Acceleration`、`TurnRate`、`Lifetime`、`MaxDistance`、`HitRadius`、`Damage`、`ImpactEffect`、`ImpactLifetime`、`EjectionBlendDuration`、`TurnAcceleration`、`TurnResponseTime`、`EjectionPitch`、`CaptureRadius`、`CaptureAngle`、`ShowTrajectory`、`ShowGuidance`、`WriteTelemetry`。运行期调试出口另有非序列化 `TelemetryPath`。
 
 ### 5.3 生命周期
 
@@ -270,7 +272,7 @@ public void Equip(MissileSide side, MissileLauncher prefab);
 | 出膛隐藏弹头 | 第 N 发出膛后 LoadedVisual[N] 隐藏，其余保持 |
 | 整舱冷却起算 | 第六发出膛才入 Cooldown；结束六管恢复、回 Ready |
 | 左右独立 | 左巢齐射中右巢正常接受；计时互不影响 |
-| 速度继承 | 每发出膛读一次角色速度；出膛后改角色速度不影响在飞弹 |
+| 速度继承 | 每发出膛读一次角色水平速度；垂直清零，出膛后改角色速度不影响在飞弹 |
 | 目标快照 | 六发共享同一目标引用；切 CurrentTarget 不改本轮 |
 | 目标失效退化 | IsAvailable=false 或销毁 → Ballistic，保持失效瞬间方向 |
 | 限转弯率 | 单帧朝向变化 ≤ TurnRate×dt |
@@ -292,7 +294,7 @@ public void Equip(MissileSide side, MissileLauncher prefab);
 | 6 | 冷却结束 | 六管恢复，可再次齐射 |
 | 7 | 锁定后齐射，中途切目标 | 在飞弹仍追原目标 |
 | 8 | 目标 SetAvailable(false) | 在飞弹转直飞 |
-| 9 | 高速冲刺出膛 | 初速含角色速度分量；急停不影响在飞弹 |
+| 9 | 高速冲刺出膛 | 初速含角色水平速度分量；急停不影响在飞弹 |
 | 10 | 命中敌人/环境 | 敌人按伤害扣血、特效各播一次；环境只播特效无伤害日志 |
 | 11 | 齐射全落空 | Lifetime 后导弹数归零无泄漏 |
 | 12 | 导弹在场时销毁一个发射器实例，模拟卸下装备 | 在飞弹继续飞行至命中或寿命结束 |

@@ -12,6 +12,7 @@ public class MissileTests
     private const float IsolationHeight = 1000f;
 
     private readonly List<GameObject> spawned = new List<GameObject>();
+    private readonly List<string> telemetryFiles = new List<string>();
 
     [TearDown]
     public void TearDown()
@@ -26,6 +27,11 @@ public class MissileTests
         }
 
         spawned.Clear();
+        foreach (string path in telemetryFiles)
+        {
+            if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+        }
+        telemetryFiles.Clear();
     }
 
     #region Guidance
@@ -55,9 +61,9 @@ public class MissileTests
         Vector3 targetVelocity = Vector3.right * 5f;
 
         float time = Missile.CalculateInterceptTime(
-            relativePosition, Vector3.zero, targetVelocity, 35f);
+            relativePosition, targetVelocity, 35f);
 
-        Assert.That(time, Is.GreaterThan(0f));
+        Assert.That(time, Is.EqualTo(0.577350f).Within(0.00001f));
         Assert.That(relativePosition.x + targetVelocity.x * time, Is.GreaterThan(relativePosition.x));
         Assert.That(
             (relativePosition + targetVelocity * time).magnitude,
@@ -101,7 +107,7 @@ public class MissileTests
     }
 
     [Test]
-    public void RearTargetReducesSpeedBeforeTurning()
+    public void RearTargetUsesTheSameContinuousControlLaw()
     {
         Missile missile = CreateMissile();
         missile.Initialize(null, null, Vector3.zero, Vector3.forward);
@@ -112,7 +118,8 @@ public class MissileTests
             missile.CruiseSpeed, missile.Acceleration, missile.TurnRate,
             missile.TurnAcceleration, missile.TurnResponseTime, 0.02f, ref currentTurnRate);
 
-        Assert.That(result.magnitude, Is.LessThan(missile.LaunchSpeed));
+        Assert.That(currentTurnRate, Is.LessThanOrEqualTo(missile.TurnAcceleration * 0.02f + 0.001f));
+        Assert.That(result.magnitude, Is.EqualTo(missile.LaunchSpeed + missile.Acceleration * 0.02f).Within(0.001f));
         Assert.That(result.y, Is.GreaterThan(0f));
     }
 
@@ -127,6 +134,129 @@ public class MissileTests
         LineRenderer line = missile.GetComponentInChildren<LineRenderer>(true);
         Assert.That(line, Is.Not.Null);
         Assert.That(line.positionCount, Is.GreaterThan(0));
+        Assert.That(line.GetPosition(line.positionCount - 1), Is.EqualTo(missile.transform.position));
+    }
+
+    [Test]
+    public void TelemetryIdentifiesMissileGuidanceAndHitCollider()
+    {
+        string path = "Temp/MissileTelemetry_" + System.Guid.NewGuid().ToString("N") + ".csv";
+        telemetryFiles.Add(path);
+        Targetable target = CreateHitTarget(
+            new Vector3(0f, IsolationHeight, 20f), out HitCounter counter);
+        Missile missile = CreateMissile();
+        missile.WriteTelemetry = true;
+        missile.TelemetryPath = path;
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+
+        Assert.That(AdvanceUntilHit(missile, target, counter, Vector3.zero, 0.02f), Is.True);
+        string[] lines = System.IO.File.ReadAllLines(path);
+        StringAssert.Contains("missileId", lines[0]);
+        StringAssert.Contains("targetX", lines[0]);
+        StringAssert.Contains("aimX", lines[0]);
+        StringAssert.Contains("targetVelocityX", lines[0]);
+        StringAssert.Contains("distance", lines[0]);
+        StringAssert.Contains("hitCollider", lines[0]);
+        StringAssert.Contains("Target", lines[lines.Length - 1]);
+        string[] ids = lines.Skip(1).Select(line => line.Split(',')[0]).Distinct().ToArray();
+        Assert.That(ids, Has.Length.EqualTo(1));
+        Assert.That(ids[0], Is.Not.Empty);
+    }
+
+    [TestCase(2.9f, 89f, true)]
+    [TestCase(3.1f, 89f, false)]
+    [TestCase(2.9f, 91f, false)]
+    public void CaptureRequiresBothDistanceAndAngle(
+        float distance, float angle, bool shouldCapture)
+    {
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 20f));
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+        AdvancePastEjection(missile);
+        Vector3 before = missile.Velocity.normalized;
+        Vector3 desired = Quaternion.AngleAxis(angle, Vector3.up) * before;
+        target.transform.position = missile.transform.position + desired * distance;
+        Physics.SyncTransforms();
+
+        Advance(missile, 0.02f);
+
+        float residual = Vector3.Angle(desired, missile.Velocity);
+        if (shouldCapture) Assert.That(residual, Is.LessThan(0.001f));
+        else Assert.That(residual, Is.GreaterThan(0.1f));
+    }
+
+    [Test]
+    public void TelemetryReplacesAnOldSchemaFile()
+    {
+        string path = "Temp/MissileTelemetry_" + System.Guid.NewGuid().ToString("N") + ".csv";
+        telemetryFiles.Add(path);
+        System.IO.File.WriteAllText(path, "time,phase,x,y,z,speed,targetAngle,turnRate\n");
+        Missile missile = CreateMissile();
+        missile.WriteTelemetry = true;
+        missile.TelemetryPath = path;
+        missile.Initialize(null, null, Vector3.zero, Vector3.forward);
+
+        Advance(missile, 0.02f);
+
+        string[] lines = System.IO.File.ReadAllLines(path);
+        StringAssert.Contains("missileId", lines[0]);
+        Assert.That(lines, Has.Length.EqualTo(2));
+    }
+
+    [Test]
+    public void TelemetryIdsAreUniquePerMissileAndStableAcrossSamples()
+    {
+        string path = "Temp/MissileTelemetry_" + System.Guid.NewGuid().ToString("N") + ".csv";
+        telemetryFiles.Add(path);
+        Missile first = CreateMissile();
+        Missile second = CreateMissile();
+        first.WriteTelemetry = true;
+        second.WriteTelemetry = true;
+        first.TelemetryPath = path;
+        second.TelemetryPath = path;
+        first.Initialize(null, null, Vector3.zero, Vector3.forward);
+        second.Initialize(null, null, Vector3.zero, Vector3.forward);
+
+        Advance(first, 0.02f);
+        Advance(second, 0.02f);
+        Advance(first, 0.1f);
+        Advance(second, 0.1f);
+
+        string[] rows = System.IO.File.ReadAllLines(path).Skip(1).ToArray();
+        string firstId = rows[0].Split(',')[0];
+        string secondId = rows[1].Split(',')[0];
+        Assert.That(firstId, Is.Not.Empty);
+        Assert.That(secondId, Is.Not.Empty);
+        Assert.That(firstId, Is.Not.EqualTo(secondId));
+        Assert.That(rows[2].Split(',')[0], Is.EqualTo(firstId));
+        Assert.That(rows[3].Split(',')[0], Is.EqualTo(secondId));
+    }
+
+    [Test]
+    public void TargetVelocityDoesNotAliasFixedStepMotionToZero()
+    {
+        string path = "Temp/MissileTelemetry_" + System.Guid.NewGuid().ToString("N") + ".csv";
+        telemetryFiles.Add(path);
+        Targetable target = CreateHitTarget(
+            new Vector3(0f, IsolationHeight, 20f), out HitCounter counter);
+        Missile missile = CreateMissile();
+        missile.WriteTelemetry = true;
+        missile.TelemetryPath = path;
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+
+        int frame = 0;
+        while (counter.HitCount == 0 && missile != null)
+        {
+            frame++;
+            target.transform.position += frame % 2 == 0 ? Vector3.right * 0.1f : Vector3.zero;
+            Physics.SyncTransforms();
+            Advance(missile, 0.02f);
+        }
+
+        string[] rows = System.IO.File.ReadAllLines(path);
+        Assert.That(rows.Skip(1).Where(row => row.Split(',')[19] == "").Any(row =>
+            float.Parse(row.Split(',')[16], System.Globalization.CultureInfo.InvariantCulture) > 0.1f),
+            Is.True, "隔帧移动不能在固定遥测相位上被持续采样为零速度。");
     }
 
     [Test]
@@ -160,6 +290,21 @@ public class MissileTests
             Is.LessThan(0.001f));
     }
 
+    [TestCase(8f)]
+    [TestCase(-10f)]
+    [TestCase(-30f)]
+    public void OwnerVerticalVelocityIsNotInherited(float verticalSpeed)
+    {
+        Missile missile = CreateMissile();
+        Vector3 inherited = Vector3.right * 12f + Vector3.up * verticalSpeed;
+
+        missile.Initialize(null, null, inherited, Vector3.forward);
+
+        Assert.That(missile.Velocity.y, Is.EqualTo(0f));
+        Assert.That(missile.Velocity.x, Is.EqualTo(12f));
+        Assert.That(missile.Velocity.z, Is.EqualTo(missile.LaunchSpeed));
+    }
+
     [Test]
     public void NoTargetStartsDirectFlight()
     {
@@ -173,42 +318,94 @@ public class MissileTests
     }
 
     [Test]
-    public void TargetLossSwitchesToBallisticForGood()
+    public void TargetLossContinuesToLastKnownPositionWithoutReacquiring()
     {
-        // 目标失效只退化一次：之后即便重新可用也不恢复追踪。
         Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 50f));
-
         Missile missile = CreateMissile();
         missile.Initialize(target, null, Vector3.zero, Vector3.forward);
-
         AdvancePastEjection(missile);
-        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Homing));
+        Vector3 lastKnownPosition = target.LockPoint.position;
 
         target.SetAvailable(false);
+        target.transform.position += Vector3.right * 10f;
         Advance(missile, 0.02f);
-        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Ballistic));
+        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Homing));
 
         target.SetAvailable(true);
         Advance(missile, 0.02f);
-        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Ballistic));
+        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Homing));
+        Assert.That(Mathf.Abs(missile.Velocity.x), Is.LessThan(0.001f));
+        Assert.That(Vector3.Dot(missile.Velocity, lastKnownPosition - missile.transform.position), Is.GreaterThan(0f));
     }
 
     [Test]
-    public void DestroyedTargetSwitchesToBallisticWithoutChangingVelocity()
+    public void DestroyedTargetContinuesToLastKnownPosition()
     {
-        // Homing 中目标被直接销毁后保持失效前速度，并永久退化为直飞。
+        // 目标销毁后继续最后有效位置，而不是读取已销毁对象。
         Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 50f));
 
         Missile missile = CreateMissile();
         missile.Initialize(target, null, Vector3.zero, Vector3.forward);
         AdvancePastEjection(missile);
-        Vector3 velocityBeforeTargetLoss = missile.Velocity;
+        Vector3 lastKnownPosition = target.LockPoint.position;
 
         UnityEngine.Object.DestroyImmediate(target.gameObject);
         Advance(missile, 0.02f);
 
+        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Homing));
+        Assert.That(Vector3.Dot(missile.Velocity, lastKnownPosition - missile.transform.position), Is.GreaterThan(0f));
+    }
+
+    [Test]
+    public void PassingLastKnownPositionSwitchesToBallistic()
+    {
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 50f));
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+        AdvancePastEjection(missile);
+        Vector3 lastKnownPosition = missile.transform.position + missile.Velocity.normalized * 2f;
+        target.transform.position = lastKnownPosition;
+        Advance(missile, 0.02f);
+
+        target.SetAvailable(false);
+        for (int i = 0; i < 20 && Vector3.Dot(missile.transform.position - lastKnownPosition, missile.Velocity) < 0f; i++)
+        {
+            Advance(missile, 0.02f);
+            if (Vector3.Dot(missile.transform.position - lastKnownPosition, missile.Velocity) >= 0f) break;
+            Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Homing));
+        }
+
+        Assert.That(Vector3.Dot(missile.transform.position - lastKnownPosition, missile.Velocity), Is.GreaterThanOrEqualTo(0f));
         Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Ballistic));
-        Assert.That(missile.Velocity, Is.EqualTo(velocityBeforeTargetLoss));
+    }
+
+    [Test]
+    public void FirstHitDisablesTargetAndFollowingMissileContinuesToLastKnownPosition()
+    {
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 20f));
+        BoxCollider collider = target.gameObject.AddComponent<BoxCollider>();
+        collider.size = Vector3.one * 0.2f;
+        var receiver = target.gameObject.AddComponent<DisableTargetOnHit>();
+        receiver.Target = target;
+        receiver.Collider = collider;
+        Missile first = CreateMissile();
+        Missile second = CreateMissile();
+        second.transform.position += Vector3.back * 2f;
+        first.Initialize(target, null, Vector3.zero, Vector3.forward);
+        second.Initialize(target, null, Vector3.zero, Vector3.forward);
+        Physics.SyncTransforms();
+
+        for (int i = 0; i < 200 && receiver.HitCount == 0; i++)
+        {
+            Advance(first, 0.02f);
+            if (second != null) Advance(second, 0.02f);
+        }
+
+        Assert.That(receiver.HitCount, Is.EqualTo(1));
+        Assert.That(target.IsAvailable, Is.False);
+        Assert.That(second, Is.Not.Null);
+        Assert.That(second.Phase, Is.EqualTo(MissileFlightPhase.Homing));
+        Assert.That(Vector3.Dot(second.Velocity, receiver.LastKnownPosition - second.transform.position), Is.GreaterThan(0f));
     }
 
     [UnityTest]
@@ -226,6 +423,20 @@ public class MissileTests
         Assert.That(AdvanceUntilDestroyed(missile, missile.Lifetime + 1f), Is.True);
         Assert.That(missile == null, Is.True);
         yield return null;
+    }
+
+    [Test]
+    public void ZeroCombinedVelocityWithTargetAcceleratesTowardTarget()
+    {
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 20f));
+        Missile missile = CreateMissile();
+        missile.Initialize(
+            target, null, Vector3.back * missile.LaunchSpeed, Vector3.forward);
+
+        Advance(missile, 0.02f);
+
+        Assert.That(missile.Velocity.z, Is.GreaterThan(0f));
+        Assert.That(missile.Velocity.magnitude, Is.GreaterThan(0f));
     }
 
     [Test]
@@ -264,6 +475,59 @@ public class MissileTests
         float gained = missile.Velocity.magnitude - before;
         Assert.That(gained, Is.LessThanOrEqualTo(missile.Acceleration * DeltaTime + 0.001f));
         Assert.That(gained, Is.GreaterThan(0f), "初速低于巡航速度时必须加速。");
+    }
+
+    [Test]
+    public void EjectionTowardLowerTargetStillClimbs()
+    {
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight - 2f, 20f));
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+
+        Advance(missile, 0.02f);
+
+        Assert.That(missile.Velocity.y, Is.GreaterThan(0f));
+    }
+
+    [TestCase("Front", 0.02f)]
+    [TestCase("Side", 0.02f)]
+    [TestCase("Rear", 0.02f)]
+    [TestCase("Moving", 0.02f)]
+    [TestCase("Front", 0.05f)]
+    [TestCase("Side", 0.05f)]
+    [TestCase("Rear", 0.05f)]
+    [TestCase("Moving", 0.05f)]
+    public void GuidedMissileHitsRealTargetCollider(string scenario, float deltaTime)
+    {
+        Vector3 position = scenario == "Side"
+            ? new Vector3(5f, IsolationHeight, 0f)
+            : new Vector3(0f, IsolationHeight, scenario == "Rear" ? -20f : 20f);
+        Targetable target = CreateHitTarget(position, out HitCounter counter);
+        Vector3 targetMotion = scenario == "Moving" ? Vector3.right * 5f : Vector3.zero;
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+
+        bool hit = AdvanceUntilHit(missile, target, counter, targetMotion, deltaTime);
+
+        Assert.That(hit, Is.True, scenario + " 目标必须在寿命内发生真实碰撞命中。");
+        Assert.That(counter.HitCount, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ObstacleStopsGuidedMissileWithoutHittingTarget()
+    {
+        Targetable target = CreateHitTarget(
+            new Vector3(0f, IsolationHeight, 20f), out HitCounter counter);
+        GameObject obstacle = CreateWall(10f);
+        obstacle.name = "GuidanceObstacle";
+        BoxCollider collider = obstacle.GetComponent<BoxCollider>();
+        collider.size = new Vector3(12f, 12f, 0.2f);
+        Physics.SyncTransforms();
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+
+        Assert.That(AdvanceUntilDestroyed(missile, missile.Lifetime + 0.1f), Is.True);
+        Assert.That(counter.HitCount, Is.Zero);
     }
 
     #endregion
@@ -393,6 +657,35 @@ public class MissileTests
         return go.AddComponent<Targetable>();
     }
 
+    private Targetable CreateHitTarget(Vector3 position, out HitCounter counter)
+    {
+        Targetable target = CreateTarget(position);
+        BoxCollider collider = target.gameObject.AddComponent<BoxCollider>();
+        collider.size = Vector3.one * 0.2f;
+        counter = target.gameObject.AddComponent<HitCounter>();
+        Physics.SyncTransforms();
+        return target;
+    }
+
+    private static bool AdvanceUntilHit(
+        Missile missile,
+        Targetable target,
+        HitCounter counter,
+        Vector3 targetMotion,
+        float deltaTime)
+    {
+        for (float elapsed = 0f; elapsed < missile.Lifetime; elapsed += deltaTime)
+        {
+            target.transform.position += targetMotion * deltaTime;
+            Physics.SyncTransforms();
+            Advance(missile, deltaTime);
+            if (counter.HitCount > 0) return true;
+            if (missile == null) return false;
+        }
+
+        return false;
+    }
+
     private GameObject CreateWall(float distance)
     {
         GameObject wall = new GameObject("Wall");
@@ -461,6 +754,22 @@ public class MissileTests
             SpawnCount++;
             SpawnPosition = transform.position;
             SpawnRotation = transform.rotation;
+        }
+    }
+
+    private class DisableTargetOnHit : MonoBehaviour, IHitReceiver
+    {
+        public Targetable Target;
+        public Collider Collider;
+        public int HitCount { get; private set; }
+        public Vector3 LastKnownPosition => Target.LockPoint.position;
+
+        public void ReceiveHit(HitContext context)
+        {
+            HitCount++;
+            Target.SetAvailable(false);
+            Collider.enabled = false;
+            Physics.SyncTransforms();
         }
     }
 

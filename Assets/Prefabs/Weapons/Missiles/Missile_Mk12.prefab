@@ -59,10 +59,12 @@ MonoBehaviour:
   <EjectionBlendDuration>k__BackingField: 0.08
   <TurnAcceleration>k__BackingField: 1440
   <TurnResponseTime>k__BackingField: 0.25
+  <EjectionPitch>k__BackingField: 15
+  <CaptureRadius>k__BackingField: 3
+  <CaptureAngle>k__BackingField: 90
   <ShowTrajectory>k__BackingField: 1
   <ShowGuidance>k__BackingField: 1
   <WriteTelemetry>k__BackingField: 1
-  CurrentTurnRate: 0
 --- !u!1 &6005567323015580303
 GameObject:
   m_ObjectHideFlags: 0

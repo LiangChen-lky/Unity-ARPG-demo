@@ -91,6 +91,15 @@ authority and wins over any plan or spec.
   once (movement input, else nose) and handed to `SnapRotationToDirection`, so
   displacement and facing share one source and cannot disagree; a dash cannot be
   steered while it runs.
+- **The movement layer does not know what a camera is.** `MechaIntent.Move` is a
+  world-space horizontal `Vector3` (`y = 0`, normalized, zero when there is no
+  input), not a stick vector. The stick-to-world projection happens once, in
+  `MechaInputReader`, which takes the basis `Transform` as a constructor
+  argument. So `MechaMovementState` reads a direction that is already resolved
+  and `MainCameraTransform` appears nowhere under `StateMachine/`.
+  A non-player character reuses the whole movement state machine by constructing
+  a `MechaIntent` — it does not need a camera, an `Animator` rig, or the player
+  input owner.
 - Firing is a peer state machine, not a movement state: `MechaFiringStateMachine`
   lives in `StateMachine/Firing/`, a sibling of `StateMachine/Movement/`, and
   owns Animancer layer 1 with `MechaFiringData.UpperBodyMask` and does nothing

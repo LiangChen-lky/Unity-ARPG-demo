@@ -77,6 +77,8 @@ public class MissileLauncherTests
         createdData.Clear();
     }
 
+    #region Launcher
+
     [Test]
     public void FirstLaunchIsImmediate()
     {
@@ -387,133 +389,9 @@ public class MissileLauncherTests
         AssertConfigurationThrows("Cooldown", launcher => SetAutoProperty(launcher, "Cooldown", -1f));
     }
 
-    // 造一个配置合法的发射器，供正常路径的用例复用。
-    private MissileLauncher CreateLauncher(string name, out MissileTubeData[] tubes, out Rigidbody ownerBody)
-    {
-        GameObject root = new GameObject(name);
-        root.transform.position = new Vector3(0f, IsolationHeight, 0f);
-        spawned.Add(root);
+    #endregion
 
-        GameObject owner = new GameObject(name + "Owner");
-        owner.transform.position = new Vector3(0f, IsolationHeight, 0f);
-        spawned.Add(owner);
-        ownerBody = owner.AddComponent<Rigidbody>();
-
-        tubes = CreateTubeData();
-
-        MissileLauncher launcher = root.AddComponent<MissileLauncher>();
-        SetAutoProperty(launcher, "Tubes", tubes);
-        SetAutoProperty(launcher, "MissilePrefab", missilePrefab);
-        launcher.Initialize(owner.transform, ownerBody);
-        return launcher;
-    }
-
-    // 六管各自带独立的 Muzzle 与 LoadedVisual，统一挂在隔离平面。
-    private MissileTubeData[] CreateTubeData()
-    {
-        MissileTubeData[] tubes = new MissileTubeData[6];
-
-        for (int i = 0; i < tubes.Length; i++)
-        {
-            GameObject muzzle = new GameObject("Muzzle_" + i);
-            muzzle.transform.position = new Vector3(i * 0.5f, IsolationHeight, 0f);
-            spawned.Add(muzzle);
-
-            GameObject loaded = new GameObject("Loaded_" + i);
-            loaded.transform.position = muzzle.transform.position;
-            spawned.Add(loaded);
-
-            MissileTubeData tube = new MissileTubeData();
-            SetAutoProperty(tube, "Muzzle", muzzle.transform);
-            SetAutoProperty(tube, "LoadedVisual", loaded);
-            tubes[i] = tube;
-        }
-
-        return tubes;
-    }
-
-    // 只造一个不接在 launcher 上的病例：先套用完好的配置，再由调用方破坏一处。
-    private void AssertConfigurationThrows(string fieldName, System.Action<MissileLauncher> corrupt)
-    {
-        GameObject root = new GameObject("BadLauncher");
-        root.transform.position = new Vector3(0f, IsolationHeight, 0f);
-        spawned.Add(root);
-
-        GameObject owner = new GameObject("BadLauncherOwner");
-        owner.transform.position = new Vector3(0f, IsolationHeight, 0f);
-        spawned.Add(owner);
-
-        MissileLauncher launcher = root.AddComponent<MissileLauncher>();
-        SetAutoProperty(launcher, "Tubes", CreateTubeData());
-        SetAutoProperty(launcher, "MissilePrefab", missilePrefab);
-        corrupt(launcher);
-
-        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-            () => launcher.Initialize(owner.transform, owner.AddComponent<Rigidbody>()));
-
-        Assert.That(exception.Message, Does.Contain(fieldName), "异常消息必须指明缺哪个字段。");
-    }
-
-    private PlayerInputAction CreateInput()
-    {
-        PlayerInputAction input = new PlayerInputAction();
-        createdInputs.Add(input);
-        return input;
-    }
-
-    private Targetable CreateTarget(Vector3 position, string name)
-    {
-        GameObject go = new GameObject(name);
-        go.transform.position = position;
-        spawned.Add(go);
-        return go.AddComponent<Targetable>();
-    }
-
-    private static int LiveMissileCount()
-    {
-        // prefab 根带 HideAndDontSave，只有真正出膛的实例才算数。
-        return UnityEngine.Object.FindObjectsByType<Missile>(FindObjectsSortMode.None)
-            .Count(missile => missile.hideFlags == HideFlags.None);
-    }
-
-    private static Missile MissileAt(MissileTubeData tube)
-    {
-        if (tube == null || tube.Muzzle == null)
-        {
-            return null;
-        }
-
-        Vector3 muzzlePosition = tube.Muzzle.position;
-        foreach (Missile missile in UnityEngine.Object.FindObjectsByType<Missile>(FindObjectsSortMode.None))
-        {
-            if (missile.hideFlags != HideFlags.None)
-            {
-                continue;
-            }
-
-            // EditMode 下导弹不推进，位置就是出膛点。
-            if ((missile.transform.position - muzzlePosition).sqrMagnitude < 1e-6f)
-            {
-                return missile;
-            }
-        }
-
-        return null;
-    }
-
-    private static Targetable TargetOf(Missile missile)
-    {
-        FieldInfo field = typeof(Missile).GetField("target", BindingFlags.Instance | BindingFlags.NonPublic);
-        return (Targetable)field.GetValue(missile);
-    }
-
-    private static void Advance(MissileLauncher launcher, float deltaTime)
-    {
-        // 测试显式推进时间，避免 EditMode 等待真实帧。
-        typeof(MissileLauncher).GetMethod(
-            "Advance",
-            BindingFlags.Instance | BindingFlags.NonPublic).Invoke(launcher, new object[] { deltaTime });
-    }
+    #region Mount Input
 
     [Test]
     public void MissileInputsUseSeparateLeftAndRightButtons()
@@ -718,6 +596,10 @@ public class MissileLauncherTests
         };
     }
 
+    #endregion
+
+    #region Helpers
+
     private static int StartedCallbackCount(InputAction action)
     {
         object callbackArray = typeof(InputAction).GetField(
@@ -778,4 +660,134 @@ public class MissileLauncherTests
         Assert.That(field, Is.Not.Null, target.GetType().Name + " 没有名为 " + propertyName + " 的序列化字段。");
         field.SetValue(target, value);
     }
+    // 造一个配置合法的发射器，供正常路径的用例复用。
+    private MissileLauncher CreateLauncher(string name, out MissileTubeData[] tubes, out Rigidbody ownerBody)
+    {
+        GameObject root = new GameObject(name);
+        root.transform.position = new Vector3(0f, IsolationHeight, 0f);
+        spawned.Add(root);
+
+        GameObject owner = new GameObject(name + "Owner");
+        owner.transform.position = new Vector3(0f, IsolationHeight, 0f);
+        spawned.Add(owner);
+        ownerBody = owner.AddComponent<Rigidbody>();
+
+        tubes = CreateTubeData();
+
+        MissileLauncher launcher = root.AddComponent<MissileLauncher>();
+        SetAutoProperty(launcher, "Tubes", tubes);
+        SetAutoProperty(launcher, "MissilePrefab", missilePrefab);
+        launcher.Initialize(owner.transform, ownerBody);
+        return launcher;
+    }
+
+    // 六管各自带独立的 Muzzle 与 LoadedVisual，统一挂在隔离平面。
+    private MissileTubeData[] CreateTubeData()
+    {
+        MissileTubeData[] tubes = new MissileTubeData[6];
+
+        for (int i = 0; i < tubes.Length; i++)
+        {
+            GameObject muzzle = new GameObject("Muzzle_" + i);
+            muzzle.transform.position = new Vector3(i * 0.5f, IsolationHeight, 0f);
+            spawned.Add(muzzle);
+
+            GameObject loaded = new GameObject("Loaded_" + i);
+            loaded.transform.position = muzzle.transform.position;
+            spawned.Add(loaded);
+
+            MissileTubeData tube = new MissileTubeData();
+            SetAutoProperty(tube, "Muzzle", muzzle.transform);
+            SetAutoProperty(tube, "LoadedVisual", loaded);
+            tubes[i] = tube;
+        }
+
+        return tubes;
+    }
+
+    // 只造一个不接在 launcher 上的病例：先套用完好的配置，再由调用方破坏一处。
+    private void AssertConfigurationThrows(string fieldName, System.Action<MissileLauncher> corrupt)
+    {
+        GameObject root = new GameObject("BadLauncher");
+        root.transform.position = new Vector3(0f, IsolationHeight, 0f);
+        spawned.Add(root);
+
+        GameObject owner = new GameObject("BadLauncherOwner");
+        owner.transform.position = new Vector3(0f, IsolationHeight, 0f);
+        spawned.Add(owner);
+
+        MissileLauncher launcher = root.AddComponent<MissileLauncher>();
+        SetAutoProperty(launcher, "Tubes", CreateTubeData());
+        SetAutoProperty(launcher, "MissilePrefab", missilePrefab);
+        corrupt(launcher);
+
+        InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
+            () => launcher.Initialize(owner.transform, owner.AddComponent<Rigidbody>()));
+
+        Assert.That(exception.Message, Does.Contain(fieldName), "异常消息必须指明缺哪个字段。");
+    }
+
+    private PlayerInputAction CreateInput()
+    {
+        PlayerInputAction input = new PlayerInputAction();
+        createdInputs.Add(input);
+        return input;
+    }
+
+    private Targetable CreateTarget(Vector3 position, string name)
+    {
+        GameObject go = new GameObject(name);
+        go.transform.position = position;
+        spawned.Add(go);
+        return go.AddComponent<Targetable>();
+    }
+
+    private static int LiveMissileCount()
+    {
+        // prefab 根带 HideAndDontSave，只有真正出膛的实例才算数。
+        return UnityEngine.Object.FindObjectsByType<Missile>(FindObjectsSortMode.None)
+            .Count(missile => missile.hideFlags == HideFlags.None);
+    }
+
+    private static Missile MissileAt(MissileTubeData tube)
+    {
+        if (tube == null || tube.Muzzle == null)
+        {
+            return null;
+        }
+
+        Vector3 muzzlePosition = tube.Muzzle.position;
+        foreach (Missile missile in UnityEngine.Object.FindObjectsByType<Missile>(FindObjectsSortMode.None))
+        {
+            if (missile.hideFlags != HideFlags.None)
+            {
+                continue;
+            }
+
+            // EditMode 下导弹不推进，位置就是出膛点。
+            if ((missile.transform.position - muzzlePosition).sqrMagnitude < 1e-6f)
+            {
+                return missile;
+            }
+        }
+
+        return null;
+    }
+
+    private static Targetable TargetOf(Missile missile)
+    {
+        FieldInfo field = typeof(Missile).GetField("target", BindingFlags.Instance | BindingFlags.NonPublic);
+        return (Targetable)field.GetValue(missile);
+    }
+
+    private static void Advance(MissileLauncher launcher, float deltaTime)
+    {
+        // 测试显式推进时间，避免 EditMode 等待真实帧。
+        typeof(MissileLauncher).GetMethod(
+            "Advance",
+            BindingFlags.Instance | BindingFlags.NonPublic).Invoke(launcher, new object[] { deltaTime });
+    }
+
+
+    #endregion
 }

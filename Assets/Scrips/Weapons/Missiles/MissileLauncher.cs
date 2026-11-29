@@ -32,6 +32,12 @@ public class MissileLauncher : MonoBehaviour, IMissileLauncher
     [field: Tooltip("整舱装填时长（秒）：第六发出膛后开始计时。")]
     [field: SerializeField] public float Cooldown { get; private set; } = 4f;
 
+    public MissileLauncherState State { get; private set; } = MissileLauncherState.Ready;
+
+    // 绝对时间线保留长帧余量，微秒容差吸收 deltaTime 的 float 量化误差。
+    private double LaunchTime => nextTubeIndex * (double)LaunchInterval;
+    private double ReadyTime => (Tubes.Length - 1) * (double)LaunchInterval + Cooldown;
+
     private const int TubeCount = 6;
     private const double TimeEpsilon = 1e-6;
 
@@ -41,11 +47,11 @@ public class MissileLauncher : MonoBehaviour, IMissileLauncher
     private int nextTubeIndex;
     private double elapsed;
 
-    public MissileLauncherState State { get; private set; } = MissileLauncherState.Ready;
-
-    // 绝对时间线保留长帧余量，微秒容差吸收 deltaTime 的 float 量化误差。
-    private double LaunchTime => nextTubeIndex * (double)LaunchInterval;
-    private double ReadyTime => (Tubes.Length - 1) * (double)LaunchInterval + Cooldown;
+    private void Update()
+    {
+        // 每个发射器实例独立推进自己的齐射和冷却。
+        Advance(Time.deltaTime);
+    }
 
     // 由角色侧挂载注入发射者与刚体，之后发射器不再依赖任何角色类型。
     public void Initialize(Transform fireOwner, Rigidbody ownerBody)
@@ -107,12 +113,6 @@ public class MissileLauncher : MonoBehaviour, IMissileLauncher
         elapsed = 0f;
         State = MissileLauncherState.Salvo;
         LaunchNext();
-    }
-
-    private void Update()
-    {
-        // 每个发射器实例独立推进自己的齐射和冷却。
-        Advance(Time.deltaTime);
     }
 
     private void Advance(float deltaTime)

@@ -163,9 +163,13 @@ Ready ──FireSalvo(target)──▶ Salvo ──第六发出膛──▶ Cool
 新速度 = 新方向 × 新速率
 ```
 
-**背向侧向绕飞**：速度方向与目标方向的水平偏航误差 > `RearArcAngle=45°` 时进入绕飞——期望方向取目标水平方向（不含 Y）、期望速率压到 `RearArcSpeed=12m/s`、转向轴只取世界 Y 分量（完全反向时固定一侧），从几何上消除翻越天顶的垂直环；捕获半径外期望方向 Y 钳到 ≥0，禁止提前下压。偏航误差回到 45° 内即恢复正常预测制导。正向发射不进入绕飞分支。
+**恢复弧段（RearArc）**：出膛整形结束时按当时的水平偏航误差判定一次是否进入，> `RearArcAngle=45°` 才进入，微调后不再回流。段内期望方向取目标水平方向（不含 Y）、期望速率压到 `RearArcSpeed=12m/s`、转向只绕世界 Y，从几何上消除翻越天顶的垂直环；本段只画可见的水平弧，不做三维收敛。
 
-出膛继承的高速按 `Acceleration` 平滑收敛到 `CruiseSpeed`；所有角度的转向共用 `TurnRate` 与 `TurnAcceleration` 限制，接近目标方向按 `TurnResponseTime` 收束。严格反向只用确定性备用轴处理叉积退化，不另设减速分支。目标进入 `CaptureRadius=3m` 且方向误差不超过 `CaptureAngle=90°` 后，末段捕获直接对准预测点，避免有限转弯半径造成绕圈；失效时实际角速度清零。
+恢复弧有两个互斥终态出口：本帧转向后水平偏航误差收敛到 `RearArcExitAngle=10°` 内即交接三维制导；超过 `RearArcMaxTime=2.5s` 未收敛则直接转 `Ballistic` 直飞。**超时不给制导，因此结构上不存在无限绕圈。**
+
+出膛继承的高速按 `Acceleration` 平滑收敛到 `CruiseSpeed`；所有角度的转向共用 `TurnRate` 与 `TurnAcceleration` 限制，接近目标方向按 `TurnResponseTime` 收束。严格反向只用确定性备用轴处理叉积退化，不另设减速分支。三维制导段恢复完整垂直通道，不水平化、不做捕获半径外禁下压。目标方向误差超过 `TraceLimitAngle=80°` 时结束制导转直飞（冻结的最后位置不受此限）。失效时实际角速度清零。
+
+**有限转弯半径允许脱靶**：`CruiseSpeed` 与 `TurnRate` 决定最小转弯半径，侧向掠过等几何在物理上就打不中，此时按 `Ballistic` 飞走而不是绕圈补命。命中只来自真实扫掠。
 
 **目标失效**：目标销毁（Unity 引用变空）或 `target.IsAvailable == false` 时，冻结最后有效的 `LockPoint.position`，目标速度清零，后续导弹继续朝该固定位置转向、加速与末段捕获；不追 `CurrentTarget`，目标恢复可用也不重新捕获。越过该位置后保持当前速度转直飞，避免绕空点。
 
@@ -230,7 +234,7 @@ Assets/Prefabs/Weapons/Missiles/
 
 左右共用同一 prefab，靠各自挂点朝向区分左右，**不用负缩放镜像**。挂点约定：角色根节点左右各一个空节点（`MissileSocket_L / _R`），发射器只跟随角色整体位移与转向，不随肩骨动画；mount 按名查找，找不到抛异常。
 
-导弹序列化：`LaunchSpeed`、`CruiseSpeed`、`Acceleration`、`TurnRate`、`Lifetime`、`MaxDistance`、`HitRadius`、`Damage`、`ImpactEffect`、`ImpactLifetime`、`EjectionBlendDuration`、`TurnAcceleration`、`TurnResponseTime`、`EjectionPitch`、`CaptureRadius`、`CaptureAngle`、`RearArcSpeed`、`RearArcAngle`、`ShowTrajectory`、`ShowGuidance`、`WriteTelemetry`。运行期调试出口另有非序列化 `TelemetryPath`。
+导弹序列化：`LaunchSpeed`、`CruiseSpeed`、`Acceleration`、`TurnRate`、`Lifetime`、`MaxDistance`、`HitRadius`、`Damage`、`ImpactEffect`、`ImpactLifetime`、`EjectionBlendDuration`、`TurnAcceleration`、`TurnResponseTime`、`EjectionPitch`、`RearArcSpeed`、`RearArcAngle`、`RearArcExitAngle`、`RearArcMaxTime`、`TraceLimitAngle`、`ShowTrajectory`、`ShowGuidance`、`WriteTelemetry`。运行期调试出口另有非序列化 `TelemetryPath`。
 
 ### 5.3 生命周期
 

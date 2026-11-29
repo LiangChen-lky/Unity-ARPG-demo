@@ -2,7 +2,7 @@
 
 > **For agentic workers:** 按 Task 1–4 顺序执行；所有生产改动先取得对应 RED。未经用户明确授权不提交。
 
-**状态：2026-11-29 连续制导与目标失效修订已实现；七组定向回归 183/183、双程序集 0 error。正前/侧方/背向/动态移动/遮挡及真实敌人首枚击毁、后续命中原位置的 Play 均已完成并停止。当前改动等待用户验收，未提交。**
+**状态：2026-11-29 全部 Task 1–12 已完成并提交。导弹制导收敛为「出膛 → 恢复弧 → 三维制导 → 直飞」四段，两程序集 0 error，用户 PlayMode 实测认可。**
 
 **旧方案记录（已由下方连续制导修订废止）：** `Gizmos` 改为运行时 `LineRenderer`；用户指出“相机锁着目标、身体背对”后撤销全向目标搜索，恢复 `CurrentTarget`。根因是严格反向时叉积为零导致轴角退化，改为大角度减速 + 显式侧向轴掉头。最终回归72/72，背向20m目标最小距离1.752m、71帧停推、LineRenderer 71点。
 
@@ -70,6 +70,8 @@ public void MovingTargetAimsAtInterceptInsteadOfCurrentPosition()
 
 **Files:** `docs/superpowers/specs/2026-11-25-mecha-missile-system-design.md`
 
+> **已废止：** 本节以「最小距离 + 停推」为判据，不是命中证据，由下方 Task 5 起的连续制导修订取代。剩余未勾选项不再作为待办。
+
 - [ ] **Step 1: 五类定向回归 70/70，两程序集 0 错误；但 Play 运行产生 4 条 `MechaPlayer 未指定 Data`，因此 Console 无 Error 这一项未达成。**
 - [x] **Step 2: 三场景量测：正前静止最小距离 1.200m / 第47帧停推；侧方静止 1.256m / 第48帧停推 / 首帧转向 0.14°；横向移动 1.968m / 第47帧停推。**
 - [ ] **Step 3: 已保存并读取 `Temp/MissileTelemetry.csv`，已停止 Play 并确认 `is_playing=false`；尚未做引擎内截图。**
@@ -115,7 +117,7 @@ public void MovingTargetAimsAtInterceptInsteadOfCurrentPosition()
 - [x] **Step 1: 运行 `MissileTests`、`MissileAssetTests`、`MissileLauncherTests`、`ProjectileTests`、`MechaArchitectureTests`、`CombatArchitectureTests`、`MechaLockOnTests`，两程序集 0 error，`git diff --check` 通过。**
 - [x] **Step 2: Play 分别验收正前/侧方/背向/移动/遮挡，记录目标命中或环境碰撞对象；停止 Play 并回读 `is_playing=false`。**
 - [x] **Step 3: 规格删除 90° 减速描述，补出膛上仰、末段捕获和遮挡不穿透规则；计划只勾选已有证据的步骤。**
-- [ ] **Step 4: 当前任务完成后等待用户验收与提交指令，不自行提交。**
+- [x] **Step 4: 用户验收后按指令提交；不自行提交。**
 
 ---
 
@@ -153,3 +155,19 @@ public void MovingTargetAimsAtInterceptInsteadOfCurrentPosition()
 - [x] **Step 3: 新增 `RearArcSpeed=12`、`RearArcAngle=45`；偏航误差>RearArcAngle 时期望方向取水平目标方向、期望速率取 RearArcSpeed、转向轴只取世界Y分量（完全反向时固定一侧）；捕获半径外期望方向 Y 钳到 ≥0；正向不进入绕飞分支。**
 - [x] **Step 4: SerializedObject 写入 Mk12 新参数，MissileAssetTests 加护栏；复跑七组回归与双程序集构建。**
 - [x] **Step 5: Play 验证背向低/同高/高目标与近地背向绕飞不撞地，停止 Play 回读 is_playing=false；当前任务不自行提交。**
+
+---
+
+### Task 12: 恢复弧加三维制导的两段式
+
+**Files:** `Assets/Scrips/Weapons/Missiles/Missile.cs`、`Assets/Tests/Editor/MissileTests.cs`、`Assets/Tests/Editor/MissileAssetTests.cs`、本计划与设计规格
+
+**背景验证：** 实机遥测末组六枚导弹固定高度、`12m/s`、约 `360°/s`、目标角稳定 `88–90°`，水平半径约 `1.9m`，与 `r=v/ω` 一致。注入该状态推进 120 帧仍绕圈；同高度 A/B 七帧命中，垂直差 `3.191m` 不命中。根因是 RearArc 每帧按水平偏航误差重算、捕获半径外禁下压、`CaptureRadius` 用三维距离三者在高度差下锁死。AC6 的 `BulletParam` 用 `homingBeginDist/homingBeginTime`、`traceLimitAngle`、`hormingStopRange` 证明其允许脱靶而非必中。
+
+- [x] **Step 1: 写 RED：`MissileFlightPhase.RearArc`、`RearArcExitAngle`、`RearArcMaxTime`、`TraceLimitAngle` 均不存在，编译期失败。**
+- [x] **Step 2: 运行确认 `CS0117`/`CS1061` RED。**
+- [x] **Step 3: 枚举加 `RearArc`；删 `CaptureRadius`/`CaptureAngle`，加三个新参数；`Advance` 在 `Ejection` 结束时一次性判定进入；`UpdateGuidance` 先做超时放弃与追踪限界放弃，RearArc 只水平化期望方向，转向后判定收敛交接。**
+- [x] **Step 4: 修复直飞段仍制导、收敛判定晚一帧两个问题；侧向用例拆出「允许脱靶但不许绕圈」。**
+- [x] **Step 5: 双程序集 0 error、`git diff --check` 通过；用户 PlayMode 实测认可后提交 `7f497cf`。**
+
+**遗留：** 6 个 `[UnityTest]` 销毁类用例需在编辑器 Test Runner 中确认（临时反射 harness 无法驱动协程与 `Destroy` 时序，会误报失败；单独验证无目标导弹仍在第 400 帧按 `8s` 寿命销毁）。

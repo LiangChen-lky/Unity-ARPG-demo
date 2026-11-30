@@ -395,6 +395,10 @@ public class MechaLockOnTests
                 "<FollowDeadZone>k__BackingField",
                 "<FollowSmoothTime>k__BackingField",
                 "<LockedAxisAccelTime>k__BackingField",
+                "<PivotBaseRate>k__BackingField",
+                "<PivotSpeedDecrease>k__BackingField",
+                "<PivotMaxSpeed>k__BackingField",
+                "<PivotMaxDampTime>k__BackingField",
             }),
             "资产里缺字段时该字段会退回代码默认值，改配参数会失效。");
     }
@@ -418,6 +422,10 @@ public class MechaLockOnTests
         Assert.That(lockOn.SwitchPullDamping, Is.InRange(0.1f, 1f));
         Assert.That(lockOn.SwitchSnapDuration, Is.GreaterThanOrEqualTo(0f));
         Assert.That(lockOn.LockedAxisAccelTime, Is.GreaterThan(0f));
+        Assert.That(lockOn.PivotBaseRate, Is.InRange(0.01f, 1f));
+        Assert.That(lockOn.PivotSpeedDecrease, Is.InRange(0f, 0.9f));
+        Assert.That(lockOn.PivotMaxSpeed, Is.GreaterThanOrEqualTo(5f));
+        Assert.That(lockOn.PivotMaxDampTime, Is.GreaterThanOrEqualTo(0.1f));
     }
 
     [Test]

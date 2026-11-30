@@ -6,9 +6,11 @@ using UnityEngine;
 public class MechaCameraController
 {
     private readonly CinemachinePOV pov;
+    private readonly CinemachineFramingTransposer transposer;
     private readonly Transform cameraTransform;
     private readonly PlayerInputAction.MechaActions mechaActions;
     private readonly MechaLockOnData data;
+    private readonly Rigidbody body;
 
     private float followVelocityYaw;
     private float followVelocityPitch;
@@ -43,9 +45,18 @@ public class MechaCameraController
                 "自由相机 " + virtualCamera.name + " 的 Aim 阶段缺少 " + nameof(CinemachinePOV) + "，锁定跟随无法工作。");
         }
 
+        transposer = virtualCamera.GetCinemachineComponent<CinemachineFramingTransposer>();
+        if (transposer == null)
+        {
+            throw new InvalidOperationException(
+                "自由相机 " + virtualCamera.name + " 的 Body 阶段缺少 "
+                + nameof(CinemachineFramingTransposer) + "，机位速度感无法工作。");
+        }
+
         cameraTransform = mecha.MainCameraTransform;
         mechaActions = mecha.Input.MechaActions;
         data = mecha.Data.LockOnData;
+        body = mecha.Rigidbody;
     }
 
     // 停用时还原锁定期间改过的轴参数。
@@ -84,6 +95,9 @@ public class MechaCameraController
     // 锁定时把 POV 收敛到目标；玩家在操控相机且换目标窗口已过时不写任何值。
     public void Update(Targetable target)
     {
+        // 位置跟随与锁定无关，每帧无条件推进。
+        ApplyPivotRate();
+
         ApplyAxisAccel(target != null);
 
         bool switched = target != null && target != lastTarget;
@@ -219,6 +233,28 @@ public class MechaCameraController
         followVelocityYaw = 0f;
         followVelocityPitch = 0f;
         return false;
+    }
+
+    // 位置跟随率随速度线性下降，再换算成三轴阻尼；速度越高相机被甩得越远。
+    private void ApplyPivotRate()
+    {
+        Vector3 velocity = body.linearVelocity;
+        float speed = new Vector2(velocity.x, velocity.z).magnitude;
+
+        float decrease = data.PivotSpeedDecrease * Mathf.Clamp01(speed / data.PivotMaxSpeed);
+        float rate = Mathf.Max(data.PivotBaseRate - decrease, 0.0001f);
+        float dampTime = RateToDampTime(rate);
+
+        transposer.m_XDamping = dampTime;
+        transposer.m_YDamping = dampTime;
+        transposer.m_ZDamping = dampTime;
+    }
+
+    // 每帧率换成阻尼时长：两种实现的时间常数 k 相等则行为相同。
+    private float RateToDampTime(float rate)
+    {
+        float k = -Mathf.Log(1f - Mathf.Clamp(rate, 0.0001f, 0.9999f)) * 60f;
+        return Mathf.Clamp(4.605f / k, 0.02f, data.PivotMaxDampTime);
     }
 
     // 两根轴各自阻尼到目标角，再写回；水平轴 wrap，垂直轴 clamp 到实配范围。

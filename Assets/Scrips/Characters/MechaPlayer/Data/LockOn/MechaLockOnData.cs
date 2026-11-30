@@ -51,4 +51,21 @@ public class MechaLockOnData
     [field: Tooltip("锁定期间水平轴的加速度（秒）：越小越不会被拖动阻力卡住，只在锁定态生效，解锁后还原场景配置。")]
     [field: SerializeField, Min(0.01f)]
     public float LockedAxisAccelTime { get; private set; } = 0.2f;
+
+    [field: Header("机位跟随（AC6 chrTransChaseRate）")]
+    [field: Tooltip("静止时的位置跟随率（每帧收敛比）：照 AC6 chrTransChaseRateForNormal=0.3。")]
+    [field: SerializeField, Range(0.01f, 1f)]
+    public float PivotBaseRate { get; private set; } = 0.3f;
+
+    [field: Tooltip("满速时从跟随率里减掉的量：照 AC6 ChaseRateDecreaseBySpeedMaxX=0.3，即满速归零。")]
+    [field: SerializeField, Range(0f, 0.9f)]
+    public float PivotSpeedDecrease { get; private set; } = 0.3f;
+
+    [field: Tooltip("降权饱和速度（m/s）：AC6 是 250，按身高比 0.167 缩到 41.8。")]
+    [field: SerializeField, Min(5f)]
+    public float PivotMaxSpeed { get; private set; } = 41.8f;
+
+    [field: Tooltip("阻尼时长上限（秒）：满速时率趋零会让阻尼趋于无穷，必须有上限，否则角色冲出画面。")]
+    [field: SerializeField, Min(0.1f)]
+    public float PivotMaxDampTime { get; private set; } = 1f;
 }

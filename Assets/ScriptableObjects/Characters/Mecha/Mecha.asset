@@ -2225,6 +2225,10 @@ MonoBehaviour:
     <FollowDeadZone>k__BackingField: 0.6
     <FollowSmoothTime>k__BackingField: 0.12
     <LockedAxisAccelTime>k__BackingField: 0.2
+    <PivotBaseRate>k__BackingField: 0.3
+    <PivotSpeedDecrease>k__BackingField: 0.3
+    <PivotMaxSpeed>k__BackingField: 41.8
+    <PivotMaxDampTime>k__BackingField: 1
   references:
     version: 2
     RefIds: []

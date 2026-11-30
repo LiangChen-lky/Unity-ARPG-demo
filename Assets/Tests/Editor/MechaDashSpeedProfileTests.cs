@@ -1,11 +1,12 @@
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
 
 public class MechaDashSpeedProfileTests
 {
     private const string MechaAssetPath = "Assets/ScriptableObjects/Characters/Mecha/Mecha.asset";
 
-    // 峰值必须明显高于 Sprint，否则 Sprint 中冲刺看不出加速；两段斜坡要能装进剪辑。
+    // 冲刺要冲得出去：峰值明显高于 Sprint，否则玩家看不出和跑的区别；两段斜坡要能装进剪辑。
     [Test]
     public void MechaAssetAuthorsAnAggressiveDashProfile()
     {
@@ -15,8 +16,10 @@ public class MechaDashSpeedProfileTests
         MechaDashData dashData = mecha.ManeuverData.DashData;
         MechaSprintData sprintData = mecha.ManeuverData.SprintData;
 
-        Assert.That(dashData.PeakSpeed, Is.GreaterThanOrEqualTo(sprintData.Speed * 2f));
-        Assert.That(dashData.AccelDuration, Is.GreaterThan(0f));
+        // 1.3 倍是视觉下限：低于它冲刺与 Sprint 的位移差不到 20%，屏幕上分不出来。
+        Assert.That(dashData.PeakSpeed, Is.GreaterThan(sprintData.Speed * 1.3f));
+        // 加速段必须跨过两个物理步，否则会被采样直接跳过（曾经的 0.01 s 就是这样失效的）。
+        Assert.That(dashData.AccelDuration, Is.GreaterThanOrEqualTo(2f * Time.fixedDeltaTime));
         Assert.That(dashData.DecelDuration, Is.GreaterThan(0f));
     }
 

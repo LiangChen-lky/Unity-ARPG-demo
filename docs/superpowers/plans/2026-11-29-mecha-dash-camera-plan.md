@@ -108,7 +108,7 @@ docs/superpowers/specs/2026-11-29-mecha-dash-camera-design.md  已存在（设�
 - Modify: `Assets/Scrips/Characters/MechaPlayer/StateMachine/Movement/MechaMovementStateMachine.cs`
 - Create: `Assets/Tests/Editor/MechaIntentTests.cs`
 
-- [ ] **Step 1: 改 `MechaIntent`**
+- [x] **Step 1: 改 `MechaIntent`**
 
 ```csharp
 using UnityEngine;
@@ -149,7 +149,7 @@ public readonly struct MechaIntent
 }
 ```
 
-- [ ] **Step 2: 改 `MechaInputReader`**
+- [x] **Step 2: 改 `MechaInputReader`**
 
 构造签名由 `(mechaActions, inputData)` 改为 `(mechaActions, inputData, moveBasis)`：
 
@@ -241,7 +241,7 @@ public class MechaInputReader
 
 `ResolveWorldDirection` 与 `MechaMovementState.cs:208-220` 逐字等价，**末尾不加 `.normalized()`**（决策 21）。
 
-- [ ] **Step 3: `MechaMovementState` 删掉 `GetMovementDirection`**
+- [x] **Step 3: `MechaMovementState` 删掉 `GetMovementDirection`**
 
 删除整个 `GetMovementDirection()` 方法（原 :208-220）。三处调用点改为直接读 `Intent.Move`：
 
@@ -285,7 +285,7 @@ protected bool HasMovementInput()
 
 `GetDirectionAngle` 保留（`UpdateTargetRotation` 仍在用）。
 
-- [ ] **Step 4: `MechaDashState.Enter` 改调用点**
+- [x] **Step 4: `MechaDashState.Enter` 改调用点**
 
 原 :23：
 
@@ -299,7 +299,7 @@ dashDirection = HasMovementInput() ? GetMovementDirection() : GetNoseDirection()
 dashDirection = HasMovementInput() ? stateMachine.ReusableData.Intent.Move : GetNoseDirection();
 ```
 
-- [ ] **Step 5: `MechaMovementStateMachine` 构造传入参考系**
+- [x] **Step 5: `MechaMovementStateMachine` 构造传入参考系**
 
 `MechaMovementStateMachine.cs:35` 由
 
@@ -316,7 +316,7 @@ IntentReader = new MechaInputReader(
 
 `MechaPlayer.Awake` 里 `MainCameraTransform = Camera.main.transform;`（:106）在构造状态机（:54）之前执行，顺序天然成立，不需要调整。
 
-- [ ] **Step 6: 新增 `MechaIntentTests`**
+- [x] **Step 6: 新增 `MechaIntentTests`**
 
 ```csharp
 using NUnit.Framework;
@@ -395,13 +395,13 @@ public class MechaIntentTests
 
 > 说明：`ResolveWorldDirection` 是 `private`，测试不反射它，而是在测试里复现同一算法。这是既有测试风格（`MechaCurveSamplerTests` 等纯计算测试同样自成一体）。若日后需直接测私有方法，再考虑提到 `internal`。
 
-- [ ] **Step 7: 编译**
+- [x] **Step 7: 编译**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 
 Expected: `0 Error(s)`。若报 `CS0246`，先执行 `refresh_unity` 再编译。
 
-- [ ] **Step 8: 确认运动层零相机引用**
+- [x] **Step 8: 确认运动层零相机引用**
 
 Run:
 
@@ -419,7 +419,7 @@ grep -rn "MainCameraTransform" Assets/Scrips/Characters/MechaPlayer/
 
 Expected: 只剩 `MechaPlayer.cs:23`（属性声明）、`MechaPlayer.cs:106`（赋值）、`Utilities/LockOn/MechaCameraController.cs:46`（相机自己用）、`Utilities/Firing/MechaFiringAim.cs:47,82`（瞄准需要相机）、`StateMachine/Movement/MechaMovementStateMachine.cs`（构造传参）。
 
-- [ ] **Step 9: 跑 EditMode 测试**
+- [x] **Step 9: 跑 EditMode 测试**
 
 Run（Unity Test Runner，EditMode）：`MechaIntentTests`
 
@@ -429,7 +429,7 @@ Run：全套 `MechaArchitectureTests` / `MechaCurveSamplerTests` / `MechaThruste
 
 Expected: 全绿。`MechaArchitectureTests` 会扫 `MechaPlayer` 目录的 token，若它断言 `GetMovementDirection` 存在会失败——按它实际断言调整。
 
-- [ ] **Step 10: PlayMode 验证（不可跳过）**
+- [x] **Step 10: PlayMode 验证（不可跳过）**
 
 进 Play，按决策与设计 §4.4：**唯一真实差异是解析时机提前一帧以内**。验证项：
 
@@ -445,7 +445,7 @@ Expected: 全绿。`MechaArchitectureTests` 会扫 `MechaPlayer` 目录的 token
 
 **Files:** 无（只读验证）
 
-- [ ] **Step 1: 确认 `MechaMovementState` 不再需要玩家专属输入**
+- [x] **Step 1: 确认 `MechaMovementState` 不再需要玩家专属输入**
 
 Run:
 
@@ -455,7 +455,7 @@ grep -n "stateMachine.MechaPlayer" Assets/Scrips/Characters/MechaPlayer/StateMac
 
 Expected: 只剩 `Rigidbody`、`Thruster`、`CurveSampler`、`Animancer` 这类运动事实读写，**没有 `MainCameraTransform`**。
 
-- [ ] **Step 2: 记录结论到 `AGENTS.md`**
+- [x] **Step 2: 记录结论到 `AGENTS.md`**
 
 在「Mecha Character」段末尾追加一行：
 
@@ -463,7 +463,7 @@ Expected: 只剩 `Rigidbody`、`Thruster`、`CurveSampler`、`Animancer` 这类�
 - `MechaMovementState` 不依赖相机：`MechaIntent.Move` 是世界水平方向，解析发生在 `MechaInputReader`。非玩家角色只要构造 `MoveGear` / `MechaIntent` 就能复用整条移动状态机。
 ```
 
-- [ ] **Step 3: 不写敌人代码**
+- [x] **Step 3: 不写敌人代码**
 
 本 Task 只产出一条可复用的架构事实。敌人 AI 的设计属另一条线（会话 `session-bc001fcf`），不在本计划范围。
 
@@ -477,7 +477,7 @@ Expected: 只剩 `Rigidbody`、`Thruster`、`CurveSampler`、`Animancer` 这类�
 - Modify: `Assets/ScriptableObjects/Characters/Mecha/Mecha.asset`
 - Create: `Assets/Tests/Editor/MechaDashCurveTests.cs`
 
-- [ ] **Step 0: 先处理既有测试的冲突（不可跳过）**
+- [x] **Step 0: 先处理既有测试的冲突（不可跳过）**
 
 `Assets/Tests/Editor/MechaDashSpeedProfileTests.cs:18` 现在断言：
 
@@ -498,7 +498,9 @@ Assert.That(dashData.PeakSpeed, Is.GreaterThan(sprintData.Speed * 1.3f));
 
 两个方案对 C1 的代码改动完全相同，只差一个数字。选 a 走 18，选 b 走 26。
 
-- [ ] **Step 1: `MechaDashData` 改默认值与新增字段**
+> **已选方案 a**，并把 `AccelDuration` 的断言从「> 0」升级为「≥ 2×fixedDeltaTime」——原来的 `> 0` 允许 0.01，正是这个 bug 溜过去的原因。
+
+- [x] **Step 1: `MechaDashData` 改默认值与新增字段**
 
 ```csharp
 using System;
@@ -531,7 +533,7 @@ public class MechaDashData
 }
 ```
 
-- [ ] **Step 2: `MechaDashState.ResolveRampDurations` 加钳制**
+- [x] **Step 2: `MechaDashState.ResolveRampDurations` 加钳制**
 
 ```csharp
 // 两段斜坡装不进剪辑时按比例压缩，入状态时算一次；下限是两个物理步，否则加速段会被采样跳过。
@@ -553,7 +555,7 @@ private void ResolveRampDurations(float clipLength)
 
 > **这是本 Task 的核心防线。** 没有它，任何人把 `AccelDuration` 调到小于 `fixedDeltaTime` 都会静默失去加速段——这正是当前 40 m/s 突变的根因。缩放发生在钳制之后，所以按比例压缩时下限会被打破；这是可接受的，因为压缩只在两段之和超长时触发，此时必然都远大于一步。
 
-- [ ] **Step 3: 改 `Mecha.asset` 的四个序列化值**
+- [x] **Step 3: 改 `Mecha.asset` 的四个序列化值**
 
 Run（MCP `execute_code`）：
 
@@ -585,7 +587,7 @@ return "ok";
 
 Expected: 返回 `{"success":true,...,"result":"ok"}`。
 
-- [ ] **Step 4: 回读确认（不可跳过）**
+- [x] **Step 4: 回读确认（不可跳过）**
 
 Run（MCP `execute_code`）：
 
@@ -608,7 +610,7 @@ return sb.ToString();
 
 Expected: `PeakSpeed = 18`、`AccelDuration = 0.12`、`DecelDuration = 0.1`、`TurnAccel = 18`（`TurnAccel` 是新字段，首次读可能是默认 18，若为 0 需重跑 Step 3 补写）。
 
-- [ ] **Step 5: 新增 `MechaDashCurveTests`**
+- [x] **Step 5: 新增 `MechaDashCurveTests`**
 
 ```csharp
 using NUnit.Framework;
@@ -690,7 +692,7 @@ public class MechaDashCurveTests
 }
 ```
 
-- [ ] **Step 6: 打印新曲线表，人工核对**
+- [x] **Step 6: 打印新曲线表，人工核对**
 
 Run（MCP `execute_code`，纯计算，不碰场景）：
 
@@ -732,7 +734,7 @@ Expected（关键行）：
 
 若首步直接是 18，说明钳制没生效，回 Step 2。
 
-- [ ] **Step 7: 编译 + 测试**
+- [x] **Step 7: 编译 + 测试**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 

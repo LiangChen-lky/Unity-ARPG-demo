@@ -62,11 +62,12 @@ public class MechaDashState : MechaMovementState
         stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(dashDirection * speed);
     }
 
-    // 两段斜坡装不进剪辑时按比例压缩，入状态时算一次。
+    // 两段斜坡装不进剪辑时按比例压缩，入状态时算一次；下限是两个物理步，否则加速段会被采样跳过。
     private void ResolveRampDurations(float clipLength)
     {
-        accelDuration = Mathf.Max(dashData.AccelDuration, 0f);
-        decelDuration = Mathf.Max(dashData.DecelDuration, 0f);
+        float floor = 2f * Time.fixedDeltaTime;
+        accelDuration = Mathf.Max(dashData.AccelDuration, floor);
+        decelDuration = Mathf.Max(dashData.DecelDuration, floor);
 
         float total = accelDuration + decelDuration;
         if (total > clipLength && total > 0f)

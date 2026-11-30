@@ -122,9 +122,10 @@ MonoBehaviour:
           _Names: []
         _Clip: {fileID: 7400000, guid: 17b09b4475c9d714f8b2ef04b6795e26, type: 2}
         _NormalizedStartTime: NaN
-      <PeakSpeed>k__BackingField: 40
-      <AccelDuration>k__BackingField: 0.01
-      <DecelDuration>k__BackingField: 0.15
+      <PeakSpeed>k__BackingField: 18
+      <AccelDuration>k__BackingField: 0.12
+      <DecelDuration>k__BackingField: 0.1
+      <TurnAccel>k__BackingField: 18
       <Effect>k__BackingField:
         <Prefab>k__BackingField: {fileID: 4580325160271238322, guid: d614ecdb5cd94a54fa2571c5ba2ebacd,
           type: 3}

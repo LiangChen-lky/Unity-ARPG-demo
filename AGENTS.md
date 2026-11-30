@@ -90,7 +90,15 @@ authority and wins over any plan or spec.
 - Dash locks its direction on entry (`MechaDashState`): the direction is taken
   once (movement input, else nose) and handed to `SnapRotationToDirection`, so
   displacement and facing share one source and cannot disagree; a dash cannot be
-  steered while it runs.
+  steered while it runs. **Steering a dash was tried twice and rejected both
+  times** — a lateral `TurnAccel` on the displacement only (17° over a whole
+  dash, body never turns, reads as drift not steer), and reusing the normal
+  `Rotate()` (87° of sideslip at 0.37 s, "turns too fast"). The temptation is to
+  copy AC6's `boostMoveSub*AccelMPSS`, but those belong to Boost, not Quick
+  Boost: none of the 18 `quickBoost*` fields is a steering term, and QB has no
+  `Sub` member at all. Leave the lock alone unless the body-turn rate question
+  is answered first, and `MovementAcTypeParam` has no body-facing field to
+  answer it with.
 - **The movement layer does not know what a camera is.** `MechaIntent.Move` is a
   world-space horizontal `Vector3` (`y = 0`, normalized, zero when there is no
   input), not a stick vector. The stick-to-world projection happens once, in
@@ -121,6 +129,14 @@ each answers exactly one question:
 - `MechaCameraController` reads the look input and writes `CinemachinePOV`. It
   never sees the target list. While `IsPlayerDriving` it writes nothing at all,
   so the mouse always wins; `FollowResumeDelay` of stillness hands control back.
+  It also owns the **body-follow rate**: `ApplyPivotRate` maps horizontal speed
+  onto the three `FramingTransposer` damping values, so the camera lags further
+  the faster you go. That call sits at the top of `Update`, **before** the four
+  early returns (`target == null`, `IsPlayerDriving`, look-angle failure,
+  pulling), because body-follow is a property of the camera rig and has nothing
+  to do with whether anything is locked. Putting it at the end would silently
+  confine it to hard-lock frames. Do not move it into `MechaLockOnDriver`
+  either — that instance is a three-line wiring site on purpose.
 - `MechaLockOnDriver` (same GameObject as `MechaPlayer`, requires it) is the only
   place that wires the two: `HandleInput -> LockOnController.Update ->
   CameraController.Update`, three lines, one site.
@@ -131,6 +147,20 @@ the crosshair, the aim solver and the camera all read the same value and a
 target you cannot see can never be aimed at. Consumers reach it as
 `mecha.LockOnDriver.LockOnController.CurrentTarget`; `MechaPlayer` exposes only
 the `VirtualCamera` field and the `LockOnDriver` property.
+
+**There is no AC6-style `crossing` suppression, deliberately.** AC6 lowers the
+lock chase rate to 0.01 for 0.5 s when you flash past a target
+(`crossingLockRotChaseRate` / `crossingLastTime` / the distance and relative
+velocity thresholds), because its lock survives the target leaving the view and
+needs an explicit release. Here the rect already does the releasing: a target
+past roughly 31.6° off-centre leaves the 0.6×0.5 rect, `IsTargetUsable` fails,
+and the camera gets `null` on the same frame. Adding a rate cut on top would
+make the camera give up **earlier** than it already does — the target would still
+be inside the rect while the camera stopped tracking it. Do not port those four
+fields without replacing the rect-based loss rule first. (If that rule is ever
+replaced, note the shipped speed threshold would scale by *speed ratio*, not by
+body length: AC6 uses 50 of a 100 m/s peak, so the equivalent here is ~15 m/s,
+not 50 × 0.167.)
 
 Soft lock is that same query with the mode bit off: `CurrentTarget` is non-null
 whenever a target sits inside the rect, press or no press. Soft and hard lock
@@ -231,6 +261,12 @@ input into an immutable `MechaIntent` (`Move`, `Gear`, `ThrottleHeld`,
   place (`MechaInputReader.ResolveVertical`).
 - The walk/run tier is decided once in the reader. Movement states must not
   re-compare speed thresholds.
+- The reader owns the **stick-to-world projection**: it takes the basis
+  `Transform` as a constructor argument and turns the stick vector into a world
+  horizontal direction before `MechaIntent` is built. A null basis throws
+  `ArgumentNullException` rather than silently falling back. This is why
+  `MainCameraTransform` appears nowhere under `StateMachine/` and why a
+  non-player character can drive the same state machine.
 
 **Vertical policy.** States set a `MechaVerticalPolicy` (`GroundFloat`,
 `FlightControl`, `Ballistic`, `DashGate`) on `MechaReusableData`;
@@ -386,7 +422,13 @@ editor and runtime halves is the serialized `AnimationMotionData`.
   `MechaFallData.Animation`). Dash takes its speed from a time profile
   (`PeakSpeed` / `AccelDuration` / `DecelDuration` in `MechaDashData`): it starts at
   the entry speed, ramps to the peak, then falls back to the sprint speed for the
-  hand-off, with the clip's timeline as the clock. It has no consecutive-dash limit:
+  hand-off, with the clip's timeline as the clock. Both ramp durations are
+  floored at `2 * Time.fixedDeltaTime` in `ResolveRampDurations`: a value below
+  one physics step makes the ramp unsampleable, which is exactly how the original
+  `AccelDuration = 0.01` silently turned the whole ramp into a one-step jump to
+  the peak. Shipped values are 30 / 0.10 / 0.12 — the ramp is 5 steps at
+  170 m/s², the plateau 41% of the clip, and the displacement 9.11 m (1.89× the
+  sprint's same-duration travel). It has no consecutive-dash limit:
   the clip's EndTime is the only pacing knob, and a dash can only be re-entered after
   the state has handed off. All four stop motions are baked and animation-driven: the
   stop skeleton plays the clip and feeds its `NormalizedTime` to the curve, so

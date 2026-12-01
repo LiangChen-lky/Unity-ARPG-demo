@@ -164,7 +164,7 @@ MonoBehaviour:
     stablizationTimeAfterReset: 0.1
     blendWeight: 1
     damping:
-      value: 0.05
+      value: 0.1
       useCurve: 0
       curve:
         serializedVersion: 2
@@ -230,11 +230,11 @@ MonoBehaviour:
         use: 1
       localInertia: 1
       localMovementSpeedLimit:
-        value: 5
-        use: 0
+        value: 3
+        use: 1
       localRotationSpeedLimit:
-        value: 720
-        use: 0
+        value: 360
+        use: 1
       depthInertia: 0
       centrifualAcceleration: 0
       particleSpeedLimit:
@@ -244,7 +244,7 @@ MonoBehaviour:
       teleportDistance: 0.5
       teleportRotation: 90
     tetherConstraint:
-      distanceCompression: 0.4
+      distanceCompression: 0.2
     distanceConstraint:
       stiffness:
         value: 1
@@ -305,12 +305,12 @@ MonoBehaviour:
           m_PostInfinity: 2
           m_RotationOrder: 4
       velocityAttenuation: 0.8
-      gravityFalloff: 0
+      gravityFalloff: 0.5
     angleLimitConstraint:
-      useAngleLimit: 0
+      useAngleLimit: 1
       limitAngle:
-        value: 60
-        useCurve: 1
+        value: 20
+        useCurve: 0
         curve:
           serializedVersion: 2
           m_Curve:
@@ -335,7 +335,7 @@ MonoBehaviour:
           m_PreInfinity: 2
           m_PostInfinity: 2
           m_RotationOrder: 4
-      stiffness: 1
+      stiffness: 0.6
     motionConstraint:
       useMaxDistance: 0
       maxDistance:
@@ -461,7 +461,7 @@ MonoBehaviour:
       syncPartner: {fileID: 0}
       clothMass: 0
     wind:
-      influence: 1
+      influence: 0.2
       frequency: 1
       turbulence: 1
       blend: 0.7
@@ -767,7 +767,7 @@ MonoBehaviour:
       distanceCullingFadeRatio: 0.2
       distanceCullingReferenceObject: {fileID: 0}
     normalAxis: 1
-    gravity: 5
+    gravity: 6
     gravityDirection:
       x: 0
       y: -1
@@ -776,7 +776,7 @@ MonoBehaviour:
     stablizationTimeAfterReset: 0.1
     blendWeight: 1
     damping:
-      value: 0.1
+      value: 0.15
       useCurve: 0
       curve:
         serializedVersion: 2
@@ -842,11 +842,11 @@ MonoBehaviour:
         use: 1
       localInertia: 1
       localMovementSpeedLimit:
-        value: 5
-        use: 0
+        value: 3
+        use: 1
       localRotationSpeedLimit:
-        value: 720
-        use: 0
+        value: 360
+        use: 1
       depthInertia: 0
       centrifualAcceleration: 0
       particleSpeedLimit:
@@ -856,7 +856,7 @@ MonoBehaviour:
       teleportDistance: 0.5
       teleportRotation: 90
     tetherConstraint:
-      distanceCompression: 0.4
+      distanceCompression: 0.3
     distanceConstraint:
       stiffness:
         value: 1
@@ -917,12 +917,12 @@ MonoBehaviour:
           m_PostInfinity: 2
           m_RotationOrder: 4
       velocityAttenuation: 0.8
-      gravityFalloff: 0
+      gravityFalloff: 0.5
     angleLimitConstraint:
-      useAngleLimit: 0
+      useAngleLimit: 1
       limitAngle:
-        value: 60
-        useCurve: 1
+        value: 35
+        useCurve: 0
         curve:
           serializedVersion: 2
           m_Curve:
@@ -947,7 +947,7 @@ MonoBehaviour:
           m_PreInfinity: 2
           m_PostInfinity: 2
           m_RotationOrder: 4
-      stiffness: 1
+      stiffness: 0.5
     motionConstraint:
       useMaxDistance: 0
       maxDistance:
@@ -1073,7 +1073,7 @@ MonoBehaviour:
       syncPartner: {fileID: 0}
       clothMass: 0
     wind:
-      influence: 1
+      influence: 0.2
       frequency: 1
       turbulence: 1
       blend: 0.7
@@ -1301,7 +1301,7 @@ MonoBehaviour:
       distanceCullingFadeRatio: 0.2
       distanceCullingReferenceObject: {fileID: 0}
     normalAxis: 1
-    gravity: 4
+    gravity: 5
     gravityDirection:
       x: 0
       y: -1
@@ -1310,7 +1310,7 @@ MonoBehaviour:
     stablizationTimeAfterReset: 0.1
     blendWeight: 1
     damping:
-      value: 0.1
+      value: 0.15
       useCurve: 0
       curve:
         serializedVersion: 2
@@ -1376,11 +1376,11 @@ MonoBehaviour:
         use: 1
       localInertia: 1
       localMovementSpeedLimit:
-        value: 5
-        use: 0
+        value: 3
+        use: 1
       localRotationSpeedLimit:
-        value: 720
-        use: 0
+        value: 360
+        use: 1
       depthInertia: 0
       centrifualAcceleration: 0
       particleSpeedLimit:
@@ -1390,7 +1390,7 @@ MonoBehaviour:
       teleportDistance: 0.5
       teleportRotation: 90
     tetherConstraint:
-      distanceCompression: 0.4
+      distanceCompression: 0.3
     distanceConstraint:
       stiffness:
         value: 1
@@ -1451,12 +1451,12 @@ MonoBehaviour:
           m_PostInfinity: 2
           m_RotationOrder: 4
       velocityAttenuation: 0.8
-      gravityFalloff: 0
+      gravityFalloff: 0.5
     angleLimitConstraint:
-      useAngleLimit: 0
+      useAngleLimit: 1
       limitAngle:
-        value: 60
-        useCurve: 1
+        value: 45
+        useCurve: 0
         curve:
           serializedVersion: 2
           m_Curve:
@@ -1481,7 +1481,7 @@ MonoBehaviour:
           m_PreInfinity: 2
           m_PostInfinity: 2
           m_RotationOrder: 4
-      stiffness: 1
+      stiffness: 0.5
     motionConstraint:
       useMaxDistance: 0
       maxDistance:
@@ -1608,7 +1608,7 @@ MonoBehaviour:
       syncPartner: {fileID: 0}
       clothMass: 0
     wind:
-      influence: 1
+      influence: 0.2
       frequency: 1
       turbulence: 1
       blend: 0.7

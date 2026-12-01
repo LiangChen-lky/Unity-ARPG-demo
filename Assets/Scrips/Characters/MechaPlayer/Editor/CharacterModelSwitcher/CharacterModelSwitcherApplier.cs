@@ -5,9 +5,12 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// 换角色的场景写入侧：整个工具里**唯一**会改动场景的类。
-/// 触碰面刻意收得很窄——只动 Player 根下那一坨模型子树、重指 2 条跨边界引用（Animator / MechaSO）、
+/// 换角色的写入侧：整个工具里唯一会改场景的类，也是唯一会改角色预制件资产的入口。
+/// 场景侧触碰面刻意收得很窄——只动 Player 根下那一坨模型子树、重指 2 条跨边界引用（Animator / MechaSO）、
 /// 写 4 个身体尺寸数值；不碰任何运行时脚本、不动布料/碰撞体这些预制件内部绑定（它们随整块替换）。
+///
+/// 两类写入的撤销语义不同：场景写入进同一个撤销组，一次 Ctrl+Z 完整回退；
+/// 预制件写入（补武器挂点）不进撤销组，但幂等——重复切换不会叠出第二个挂点。
 ///
 /// 所有位点定位都按"既有名字 + 既有序列化引用"，**找不到就抛**，不做兜底：
 /// 静默跳过只会把引用悬空留到运行时才暴露。
@@ -62,6 +65,10 @@ internal static class CharacterModelSwitcherApplier
         Transform oldCharacter = FindCurrentCharacterRoot(mechaRoot);
         Transform cameraLookAt = FindDirectChild(mechaRoot, CameraLookAtObjectName);
 
+        // 补挂点必须在实例化之前：MechaPlayer.Start 会立刻 Remount，模型缺挂点就在那一步炸。
+        // 这一步写的是预制件资产（不可撤销，但幂等），与下面整段场景写入分属两类操作。
+        EnsureWeaponSocket(entry.CharacterPrefab, mecha);
+
         Undo.IncrementCurrentGroup();
         int undoGroup = Undo.GetCurrentGroup();
         Undo.SetCurrentGroupName(UndoGroupName);
@@ -85,6 +92,23 @@ internal static class CharacterModelSwitcherApplier
         AssetDatabase.SaveAssets();
 
         Undo.CollapseUndoOperations(undoGroup);
+    }
+
+    /// <summary>
+    /// 按场景里 MechaWeaponMount 实际要用的挂点名补挂点。
+    /// 名字从挂载组件读而不是写常量：改 Firearm.SocketName 时挂点名要跟着变，写死就会脱节。
+    /// 读不到挂载组件或没配武器时静默跳过——那不是本工具的职责，缺武器是另一条独立报错。
+    /// </summary>
+    private static void EnsureWeaponSocket(GameObject characterPrefab, MechaPlayer mecha)
+    {
+        MechaWeaponMount mount = mecha.GetComponent<MechaWeaponMount>();
+
+        if (mount == null || mount.WeaponPrefab == null)
+        {
+            return;
+        }
+
+        CharacterModelSwitcherSocketWriter.EnsureSocket(characterPrefab, mount.WeaponPrefab.SocketName);
     }
 
     #region 位点定位

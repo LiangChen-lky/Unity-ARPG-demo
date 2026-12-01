@@ -9,6 +9,10 @@ using UnityEngine;
 /// </summary>
 internal static class CharacterModelSwitcherValidator
 {
+    // 武器挂点的约定名。与 Firearm.SocketName 的默认值一致；
+    // 这里只用于"有没有"的提示，实际补挂点由 Applier 从 MechaWeaponMount 读真实名字。
+    private const string WeaponSocketName = "WeaponSocket";
+
     /// <summary>校验报告：硬失败为空才允许切换。</summary>
     internal sealed class Report
     {
@@ -47,8 +51,28 @@ internal static class CharacterModelSwitcherValidator
 
         ValidateAnimator(entry.CharacterPrefab, report);
         ValidateRenderers(entry.CharacterPrefab, report);
+        ValidateWeaponSocket(entry.CharacterPrefab, report);
 
         return report;
+    }
+
+    /// <summary>
+    /// 武器挂点只给警告不给硬失败：缺它只会在 MechaPlayer.Start 抛错，角色本身仍可正常加载；
+    /// 而且切换时 Applier 会自动补一个，报硬失败反而把能自愈的情况挡在门外。
+    /// </summary>
+    private static void ValidateWeaponSocket(GameObject characterPrefab, Report report)
+    {
+        foreach (Transform child in characterPrefab.GetComponentsInChildren<Transform>(true))
+        {
+            if (child.name == WeaponSocketName)
+            {
+                return;
+            }
+        }
+
+        report.Warnings.Add(
+            $"{characterPrefab.name}: 没有 {WeaponSocketName} 挂点，" +
+            "切换时会自动在 Humanoid 右手骨下补一个（沿手骨方向，位置零偏移）。");
     }
 
     /// <summary>

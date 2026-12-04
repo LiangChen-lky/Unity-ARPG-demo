@@ -6,7 +6,7 @@ public class MechaMovementStateMachine : StateMachine
 
     public MechaInputReader IntentReader { get; }
 
-    public MechaReusableData ReusableData { get; }
+    public MechaRuntimeData ReusableData { get; }
 
     public MechaIdlingState IdlingState { get; }
     public MechaWalkingState WalkingState { get; }
@@ -31,7 +31,7 @@ public class MechaMovementStateMachine : StateMachine
     public MechaMovementStateMachine(MechaPlayer player)
     {
         MechaPlayer = player;
-        ReusableData = new MechaReusableData();
+        ReusableData = new MechaRuntimeData();
         IntentReader = new MechaInputReader(
             player.Input.MechaActions, player.Data.InputData, player.MainCameraTransform);
 

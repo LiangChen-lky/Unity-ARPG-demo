@@ -33,12 +33,14 @@ public class MechaInputReader
 
         Vector2 move = mechaActions.Movement.ReadValue<Vector2>();
 
-        // Move 传世界方向，幅度只参与判档。
+        // 组合本帧的移动与战斗意图。
         return new MechaIntent(
             ResolveWorldDirection(move),
             ResolveGear(move),
             mechaActions.Throttle.IsPressed(),
-            ResolveVertical());
+            ResolveVertical(),
+            mechaActions.Fire.IsPressed(),
+            ResolveMissile());
     }
 
     // 摇杆输入投影到参考系的水平面，得到世界方向。
@@ -82,5 +84,23 @@ public class MechaInputReader
         }
 
         return mechaActions.Descend.IsPressed() ? VerticalIntent.Descend : VerticalIntent.None;
+    }
+
+    private MissileRequest ResolveMissile()
+    {
+        // 组合左右两侧的导弹请求。
+        MissileRequest request = MissileRequest.None;
+
+        if (mechaActions.MissileLeft.IsPressed())
+        {
+            request |= MissileRequest.Left;
+        }
+
+        if (mechaActions.MissileRight.IsPressed())
+        {
+            request |= MissileRequest.Right;
+        }
+
+        return request;
     }
 }

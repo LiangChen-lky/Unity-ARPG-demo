@@ -84,7 +84,7 @@ authority and wins over any plan or spec.
   `Airborne/` and `Maneuver/`. Flight and Fall
   are airborne states and do **not** inherit `MechaGroundedState`; Dash and
   Sprint are ground-and-air and must not either.
-- `MechaReusableData` survives state changes. Rotation-damping state must live
+- `MechaRuntimeData` survives state changes. Rotation-damping state must live
   there, never in a field of a state — swapping states would reset the damping
   and visibly stutter.
 - Dash locks its direction on entry (`MechaDashState`): the direction is taken
@@ -250,7 +250,8 @@ every target position once the unit is right.
 **Input intent.** `MechaInputReader` (`Utilities/Input/`) is the only code that
 touches `MechaActions`, and the only code that knows the device. It translates
 input into an immutable `MechaIntent` (`Move`, `Gear`, `ThrottleHeld`,
-`Vertical`); states switch on the result and never on the device.
+`Vertical`, `FireHeld`, `Missile`); states switch on the result and never on
+the device.
 
 - `MechaIntent` carries levels, never edges. Input is sampled once per dynamic
   frame and consumed by 0..N physics steps, so a "just pressed this frame" flag
@@ -269,7 +270,7 @@ input into an immutable `MechaIntent` (`Move`, `Gear`, `ThrottleHeld`,
   non-player character can drive the same state machine.
 
 **Vertical policy.** States set a `MechaVerticalPolicy` (`GroundFloat`,
-`FlightControl`, `Ballistic`, `DashGate`) on `MechaReusableData`;
+`FlightControl`, `Ballistic`, `DashGate`) on `MechaRuntimeData`;
 `MechaThruster.PhysicsUpdate` is the only place that turns a policy into
 vertical velocity. States must not write `linearVelocity.y` themselves.
 
@@ -536,7 +537,7 @@ combat, input, motion, or scene structure.
 - Data classes follow the `[Character][Feature]Data` naming convention.
   - State/config containers held long-term take the `...Data` suffix, whether
     serialized (`MechaVerticalData`, `PlayerRotationData`) or a plain runtime
-    container (`MechaReusableData`).
+    container (`MechaRuntimeData`).
   - Immutable values passed across a layer boundary (one-shot, read-only, never
     serialized) are named after their content, without the suffix. The existing
     precedent is `HitContext` (`Hit/HitContract.cs`); `MechaIntent`

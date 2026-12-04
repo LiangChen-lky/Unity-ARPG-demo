@@ -55,6 +55,39 @@ public class MechaIntentTests
         Object.DestroyImmediate(go);
     }
 
+    [Test]
+    public void Intent_CarriesFireHeldIndependentlyOfMove()
+    {
+        // 构造独立的移动与开火意图。
+        MechaIntent intent = new MechaIntent(Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, true, MissileRequest.None);
+
+        Assert.That(intent.FireHeld, Is.True);
+        Assert.That(intent.Move, Is.EqualTo(Vector3.zero));
+    }
+
+    [Test]
+    public void Intent_CarriesMissileRequestIndependentlyOfFire()
+    {
+        // 构造独立的导弹与开火意图。
+        MechaIntent intent = new MechaIntent(
+            Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.Right);
+
+        Assert.That(intent.Missile, Is.EqualTo(MissileRequest.Right));
+        Assert.That(intent.FireHeld, Is.False);
+    }
+
+    [Test]
+    public void MissileRequest_ExpressesBothSides()
+    {
+        MechaIntent intent = new MechaIntent(
+            Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false,
+            // 组合两侧的导弹请求。
+            MissileRequest.Left | MissileRequest.Right);
+
+        Assert.That(intent.Missile.HasFlag(MissileRequest.Left), Is.True);
+        Assert.That(intent.Missile.HasFlag(MissileRequest.Right), Is.True);
+    }
+
     // 与 MechaInputReader.ResolveWorldDirection 同一算法，此处独立复现以便纯计算测试。
     private static Vector3 Resolve(Transform basis, Vector2 input)
     {

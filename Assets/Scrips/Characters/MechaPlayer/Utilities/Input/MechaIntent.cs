@@ -1,6 +1,6 @@
+using System;
 using UnityEngine;
 
-// 输入层请求的档位：Idle 表示无移动请求；已兑现的速度由 MechaReusableData.HorizontalSpeed 承载。
 public enum MoveGear
 {
     Idle = 0,
@@ -15,9 +15,16 @@ public enum VerticalIntent
     Descend = 2,
 }
 
+[Flags]
+public enum MissileRequest
+{
+    None = 0,
+    Left = 1,
+    Right = 2,
+}
+
 public readonly struct MechaIntent
 {
-    // 世界水平方向（y 恒为 0，已归一化）；无输入时为零向量。
     public Vector3 Move { get; }
 
     public MoveGear Gear { get; }
@@ -26,11 +33,23 @@ public readonly struct MechaIntent
 
     public VerticalIntent Vertical { get; }
 
-    public MechaIntent(Vector3 move, MoveGear gear, bool throttleHeld, VerticalIntent vertical)
+    public bool FireHeld { get; }
+
+    public MissileRequest Missile { get; }
+
+    public MechaIntent(
+        Vector3 move,
+        MoveGear gear,
+        bool throttleHeld,
+        VerticalIntent vertical,
+        bool fireHeld,
+        MissileRequest missile)
     {
         Move = move;
         Gear = gear;
         ThrottleHeld = throttleHeld;
         Vertical = vertical;
+        FireHeld = fireHeld;
+        Missile = missile;
     }
 }

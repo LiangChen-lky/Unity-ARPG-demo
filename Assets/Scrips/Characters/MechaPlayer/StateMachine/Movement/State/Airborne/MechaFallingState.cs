@@ -14,7 +14,7 @@ public class MechaFallingState : MechaAirborneState
         PlayAnimationFromStart(Data.AirborneData.FallData.Animation);
 
         // 记落地分级的基准高度。
-        fallEnterHeight = stateMachine.MechaPlayer.Rigidbody.position.y;
+        fallEnterHeight = stateMachine.Agent.Rigidbody.position.y;
     }
 
     protected override void OnAirborneUpdate()
@@ -24,7 +24,7 @@ public class MechaFallingState : MechaAirborneState
             return;
         }
 
-        if (!stateMachine.MechaPlayer.Thruster.IsGrounded)
+        if (!stateMachine.Agent.Thruster.IsGrounded)
         {
             return;
         }
@@ -35,7 +35,7 @@ public class MechaFallingState : MechaAirborneState
         }
 
         // 失控下落速度随高度累积，距离分级即撞击速度分级。
-        float fallDistance = fallEnterHeight - stateMachine.MechaPlayer.Rigidbody.position.y;
+        float fallDistance = fallEnterHeight - stateMachine.Agent.Rigidbody.position.y;
 
         stateMachine.ChangeState(fallDistance < LandingData.HardFallDistance
             ? stateMachine.LightLandingState

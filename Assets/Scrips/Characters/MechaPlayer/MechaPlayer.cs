@@ -7,7 +7,7 @@ using UnityEngine;
 [RequireComponent(typeof(PlayerInput))]
 [RequireComponent(typeof(CapsuleCollider))]
 [RequireComponent(typeof(AnimancerComponent))]
-public class MechaPlayer : MonoBehaviour
+public class MechaPlayer : MonoBehaviour, IMechaAgent
 {
     [field: Header("Data")]
     [field: SerializeField] public MechaSO Data { get; private set; }
@@ -36,6 +36,12 @@ public class MechaPlayer : MonoBehaviour
 
     public MechaWeaponMount WeaponMount { get; private set; }
 
+    public MechaRuntimeData RuntimeData { get; private set; }
+
+    public MechaInputReader IntentReader { get; private set; }
+
+    public Targetable AttackTarget => LockOnDriver.LockOnController.CurrentTarget;
+
     private void Awake()
     {
         ResolveDependencies();
@@ -50,6 +56,8 @@ public class MechaPlayer : MonoBehaviour
             new MechaGrounding(capsule, Rigidbody, GroundingData),
             Data.VerticalData);
         CurveSampler = new MechaCurveSampler();
+        RuntimeData = new MechaRuntimeData();
+        IntentReader = new MechaInputReader(Input.MechaActions, Data.InputData, MainCameraTransform);
 
         MovementStateMachine = new MechaMovementStateMachine(this);
         FiringStateMachine = new MechaFiringStateMachine(this);

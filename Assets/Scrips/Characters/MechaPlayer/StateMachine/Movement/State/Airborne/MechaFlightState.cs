@@ -12,13 +12,13 @@ public class MechaFlightState : MechaAirborneState
         PlayAnimation(Data.AirborneData.FlightData.Animation);
 
         // 贴地起飞时给最小上升速度，避免被 GroundFloat 吸回地面。
-        if (stateMachine.MechaPlayer.Thruster.IsGrounded)
+        if (stateMachine.Agent.Thruster.IsGrounded)
         {
             float takeoff = Data.AirborneData.FlightData.TakeoffVerticalSpeed;
-            float currentY = stateMachine.MechaPlayer.Rigidbody.linearVelocity.y;
+            float currentY = stateMachine.Agent.Rigidbody.linearVelocity.y;
             if (currentY < takeoff)
             {
-                stateMachine.MechaPlayer.Thruster.SetVerticalVelocity(takeoff);
+                stateMachine.Agent.Thruster.SetVerticalVelocity(takeoff);
             }
         }
     }
@@ -26,7 +26,7 @@ public class MechaFlightState : MechaAirborneState
     protected override void OnAirborneUpdate()
     {
         // 贴地且不在爬升即捕获（按住 Space 起飞/爬升不捕，否则起飞首帧会被探针抓回）。
-        if (stateMachine.MechaPlayer.Thruster.IsGrounded
+        if (stateMachine.Agent.Thruster.IsGrounded
             && stateMachine.ReusableData.Intent.Vertical != VerticalIntent.Ascend)
         {
             if (TrySwitchToSprintOnLanding())

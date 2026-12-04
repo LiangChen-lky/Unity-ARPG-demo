@@ -42,7 +42,7 @@ public class MechaFireShootingState : MechaFireState
         }
 
         fired = true;
-        StateMachine.MechaPlayer.WeaponMount.Weapon.Fire(StateMachine.FiringAim.AimPoint);
+        StateMachine.Agent.WeaponMount.Weapon.Fire(StateMachine.FiringAim.AimPoint);
     }
 
     private void OnShootingEnded()

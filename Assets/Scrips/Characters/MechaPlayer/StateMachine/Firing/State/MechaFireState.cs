@@ -9,9 +9,9 @@ public abstract class MechaFireState : IState
         StateMachine = stateMachine;
     }
 
-    protected MechaFiringData FiringData => StateMachine.MechaPlayer.Data.FiringData;
+    protected MechaFiringData FiringData => StateMachine.Agent.Data.FiringData;
 
-    protected AnimancerLayer Layer => StateMachine.MechaPlayer.Animancer.Layers[MechaFiringStateMachine.LayerIndex];
+    protected AnimancerLayer Layer => StateMachine.Agent.Animancer.Layers[MechaFiringStateMachine.LayerIndex];
 
     public virtual void Enter() { }
 

@@ -17,7 +17,7 @@ public class MechaDashState : MechaMovementState
     {
         base.Enter();
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.DashGate;
-        stateMachine.MechaPlayer.Thruster.ClearVerticalVelocity();
+        stateMachine.Agent.Thruster.ClearVerticalVelocity();
 
         dashData = Data.ManeuverData.DashData;
         dashDirection = HasMovementInput() ? stateMachine.ReusableData.Intent.Move : GetNoseDirection();
@@ -59,7 +59,7 @@ public class MechaDashState : MechaMovementState
             speed = Ramp(dashData.PeakSpeed, handoffSpeed, decelDuration, elapsed - (clipLength - decelDuration));
         }
 
-        stateMachine.MechaPlayer.Thruster.SetHorizontalVelocity(dashDirection * speed);
+        stateMachine.Agent.Thruster.SetHorizontalVelocity(dashDirection * speed);
     }
 
     // 两段斜坡装不进剪辑时按比例压缩，入状态时算一次；下限是两个物理步，否则加速段会被采样跳过。

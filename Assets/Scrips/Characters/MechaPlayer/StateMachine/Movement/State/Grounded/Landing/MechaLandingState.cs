@@ -14,8 +14,8 @@ public abstract class MechaLandingState : MechaGroundedState
 
         // 落地即收速。
         SetMovementSpeed(0f);
-        stateMachine.MechaPlayer.Thruster.ClearHorizontalVelocity();
-        stateMachine.MechaPlayer.Thruster.ClearVerticalVelocity();
+        stateMachine.Agent.Thruster.ClearHorizontalVelocity();
+        stateMachine.Agent.Thruster.ClearVerticalVelocity();
 
         // 每次进态都从头播落地动画。
         landingAnimationState = PlayAnimationFromStart(LandAnimation);

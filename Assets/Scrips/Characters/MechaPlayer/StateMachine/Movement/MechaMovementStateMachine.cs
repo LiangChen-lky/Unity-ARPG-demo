@@ -2,11 +2,11 @@ using System;
 
 public class MechaMovementStateMachine : StateMachine
 {
-    public MechaPlayer MechaPlayer { get; }
+    public IMechaAgent Agent { get; }
 
-    public MechaInputReader IntentReader { get; }
+    public MechaRuntimeData ReusableData => Agent.RuntimeData;
 
-    public MechaRuntimeData ReusableData { get; }
+    public MechaInputReader IntentReader => Agent.IntentReader;
 
     public MechaIdlingState IdlingState { get; }
     public MechaWalkingState WalkingState { get; }
@@ -25,16 +25,13 @@ public class MechaMovementStateMachine : StateMachine
 
     public string CurrentStateName => currentState == null ? "-" : currentState.GetType().Name;
 
-    // 进入状态后对外通知，订阅者按状态身份决定做什么。
     public event Action<IState> StateEntered;
 
-    public MechaMovementStateMachine(MechaPlayer player)
+    public MechaMovementStateMachine(IMechaAgent agent)
     {
-        MechaPlayer = player;
-        ReusableData = new MechaRuntimeData();
-        IntentReader = new MechaInputReader(
-            player.Input.MechaActions, player.Data.InputData, player.MainCameraTransform);
+        Agent = agent;
 
+        // 创建运动状态实例。
         IdlingState = new MechaIdlingState(this);
         WalkingState = new MechaWalkingState(this);
         RunningState = new MechaRunningState(this);
@@ -53,6 +50,7 @@ public class MechaMovementStateMachine : StateMachine
     {
         base.ChangeState(newState);
 
+        // 广播本次进入的状态。
         if (newState != null)
         {
             StateEntered?.Invoke(newState);

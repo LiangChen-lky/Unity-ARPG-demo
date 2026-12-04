@@ -245,7 +245,7 @@ Expected: 0 error
 Run Unity Test Runner（EditMode）：`MechaIntentTests`
 Expected: 5 个用例全绿
 
-- [ ] **Step 8: 提交（未执行，等待提交授权）**
+- [x] **Step 8: 提交（`7ff296c`）**
 
 ```bash
 git add -A
@@ -263,7 +263,7 @@ git commit -m "重构：MechaReusableData 改名 MechaRuntimeData 并加开火�
 - Modify: 运动树与射击树的 `stateMachine.MechaPlayer.X` 访问路径
 - Test: `Assets/Tests/Editor/MechaArchitectureTests.cs`
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 在 `MechaArchitectureTests.cs` 末尾加入：
 
@@ -279,12 +279,12 @@ git commit -m "重构：MechaReusableData 改名 MechaRuntimeData 并加开火�
     }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run Unity Test Runner（EditMode）：`MechaArchitectureTests.StateMachinesDependOnTheAgentContract`
 Expected: FAIL，两个状态机文件命中
 
-- [ ] **Step 3: 建接口**
+- [x] **Step 3: 建接口**
 
 `Assets/Scrips/Characters/MechaPlayer/IMechaAgent.cs`：
 
@@ -312,7 +312,7 @@ public interface IMechaAgent
 }
 ```
 
-- [ ] **Step 4: 运动状态机改接口**
+- [x] **Step 4: 运动状态机改接口**
 
 `MechaMovementStateMachine.cs` 全文替换为：
 
@@ -378,7 +378,7 @@ public class MechaMovementStateMachine : StateMachine
 
 > `IntentReader` 在 Task 3 删除；本步先保留它在 `MechaPlayer` 侧不动。
 
-- [ ] **Step 5: 射击状态机改接口**
+- [x] **Step 5: 射击状态机改接口**
 
 `MechaFiringStateMachine.cs`：
 - `public MechaPlayer MechaPlayer { get; }` → `public IMechaAgent Agent { get; }`
@@ -386,7 +386,7 @@ public class MechaMovementStateMachine : StateMachine
 - 构造函数体内 `MechaPlayer = mecha;` → `Agent = agent;`
 - 其余 `MechaPlayer.Animancer` → `Agent.Animancer`，`MechaPlayer.Data` → `Agent.Data`
 
-- [ ] **Step 6: 批量替换宿主引用**
+- [x] **Step 6: 批量替换宿主引用**
 
 ```bash
 cd D:/data/code/Unity/Project/ARPG-mecha
@@ -402,7 +402,7 @@ grep -rn 'MechaPlayer\.' Assets/Scrips/Characters/MechaPlayer/StateMachine/ | gr
 
 Expected: 无输出（`MovementStateMachine` 是接口成员名，允许保留）
 
-- [ ] **Step 7: `MechaPlayer` 实现接口**
+- [x] **Step 7: `MechaPlayer` 实现接口**
 
 在 `MechaPlayer.cs`：
 - 类声明 `public class MechaPlayer : MonoBehaviour` → `public class MechaPlayer : MonoBehaviour, IMechaAgent`
@@ -422,7 +422,7 @@ Expected: 无输出（`MovementStateMachine` 是接口成员名，允许保留�
 
 - 其余成员（`Data` / `Rigidbody` / `Animancer` / `Thruster` / `CurveSampler` / `MovementStateMachine`）已满足接口。
 
-- [ ] **Step 8: 跑测试确认通过**
+- [x] **Step 8: 跑测试确认通过**
 
 Run: `dotnet build Assembly-CSharp.csproj --no-restore`
 Expected: 0 error
@@ -430,12 +430,12 @@ Expected: 0 error
 Run Unity Test Runner（EditMode）：`MechaArchitectureTests`
 Expected: 全绿
 
-- [ ] **Step 9: Play 验证机娘手感未变**
+- [ ] **Step 9: Play 验证机娘手感未变（启动与静止冒烟通过，手感待人工验证）**
 
 进 Play 验证：走/跑/停/冲刺/飞行/落地手感一致；锁定后准星跟随正常。
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 10: 提交**
+- [x] **Step 10: 提交**
 
 ```bash
 git add -A
@@ -2802,7 +2802,16 @@ git commit -m "重构：统一机娘栈注释风格"
 - 与计划的偏差：Step 1/2 未单独跑红，测试与实现同一批落盘后统一构建、跑测试；Step 7 预期写的「5 个用例」实为 7 例（含 4 例既有方向测试）。
 - 验证：`dotnet build Assembly-CSharp-Editor.csproj --no-restore` → 0 error；Unity EditMode 全量 313 例 = 309 通过 / 3 失败 / 1 跳过，`MechaIntentTests` 7/7 通过。
 - 3 个失败均为既有遗留，与本 Task 无关：`ForwardPlusToonShaderTests.ToonShaderReceivesAdditionalPointLightInForwardPlus`、`Unity6MigrationBehaviorTests.PlayerInputActionsFollowComponentLifecycle`、`Unity6MigrationBehaviorTests.SampleSceneSupportsPlayerInputPhysicsAndMagicaClothLifecycle`。
-- 未执行：Step 8 提交。
+- Step 8 已提交：`7ff296c`。
+
+#### Task 2（2026-12-04）
+
+- 实际修改：新建 `IMechaAgent.cs`；两棵状态机的构造参数与 `Agent` 属性改接口，运动/射击状态中的宿主访问改走 `Agent`；`MechaPlayer` 实现接口并持有 `RuntimeData`、`AttackTarget` 与 `IntentReader`；`MechaArchitectureTests` 新增 `StateMachinesDependOnTheAgentContract`；`AGENTS.md` 记录接口与运行时状态归属。
+- 与计划的偏差：计划全文替换会删掉 Task 3 仍需使用的 `IntentReader`，且射击树仍读 `Input`/`WeaponMount`，`MechaFiringAim` 也只接受 `MechaPlayer`。为保持本 Task 只改宿主契约，接口暂为 11 个成员（计划 8 个 + 过渡成员 `Input`、`WeaponMount`、`IntentReader`），读取器由宿主构造；`BuildAim` 暂在具体宿主边界转换。Task 3 删除 `Input`/`IntentReader`，Task 6 用 `Weapon`/`AttackTargetPosition` 取代 `WeaponMount` 并移除该转换。
+- 红测证据：新增护栏先命中 `MechaFiringStateMachine.cs`、`MechaMovementStateMachine.cs`；实现后 16 个 `MechaArchitectureTests` 全绿。
+- 验证：`dotnet build Assembly-CSharp-Editor.csproj --no-restore` 0 error；Unity EditMode 全量 314 例 = 310 通过 / 3 个既有失败 / 1 跳过。
+- Play 只完成启动与静止冒烟：机娘正常落地并显示 Idle，Console 0 error，已截图并退出，`is_playing == false`。走/跑/停/冲刺/飞行/落地与锁定手感未人工验证，Step 9 不勾选。
+- 已执行：Step 10 按授权独立提交。
 
 #### Task 12
 

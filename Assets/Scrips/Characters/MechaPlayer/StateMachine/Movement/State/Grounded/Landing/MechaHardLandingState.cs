@@ -12,6 +12,6 @@ public class MechaHardLandingState : MechaLandingState
     public override void PhysicsUpdate()
     {
         // 硬直期间不跑输入段，每步清掉残余水平速度。
-        stateMachine.MechaPlayer.Thruster.ClearHorizontalVelocity();
+        stateMachine.Agent.Thruster.ClearHorizontalVelocity();
     }
 }

@@ -159,6 +159,16 @@ public class MechaArchitectureTests
         Assert.That(rightCount, Is.EqualTo(1), "MissileRight 只能有一个绑定。");
     }
 
+    [Test]
+    public void StateMachinesDependOnTheAgentContract()
+    {
+        // 扫描状态机中的具体宿主引用。
+        Assert.That(
+            FilesContainingUnder(MechaScriptRoot + "/StateMachine", "MechaPlayer MechaPlayer"),
+            Is.Empty,
+            "状态机不得以 MechaPlayer 作为属性或参数类型。");
+    }
+
     // 逐个机娘脚本读源码，按「哪些文件出现了该 token」判定，新增违规文件会被抓住。
     private static string[] FilesContaining(string token)
     {

@@ -54,6 +54,9 @@ mecha-owned module:
   implementation, used by both stacks.
 - `MechaMovementStateMachine` and `PlayerMovementStateMachine` own their concrete
   states; neither reimplements transitions.
+- Both mecha state machines depend on `IMechaAgent`, not the concrete `MechaPlayer`.
+  The host owns `MechaRuntimeData`; `MechaMovementStateMachine.ReusableData` only
+  forwards it to the movement states.
 - Concrete states follow the `[Character][StateName]State` naming convention
   (`MechaFlightState`, `PlayerAttackState`).
 

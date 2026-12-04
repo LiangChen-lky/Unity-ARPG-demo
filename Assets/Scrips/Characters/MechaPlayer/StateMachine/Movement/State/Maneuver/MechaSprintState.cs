@@ -12,7 +12,7 @@ public class MechaSprintState : MechaMovementState
         base.Enter();
         inputClearedDuration = 0f;
         stateMachine.ReusableData.VerticalPolicy = MechaVerticalPolicy.DashGate;
-        stateMachine.MechaPlayer.Thruster.ClearVerticalVelocity();
+        stateMachine.Agent.Thruster.ClearVerticalVelocity();
         SetMovementSpeed(Data.ManeuverData.SprintData.Speed);
 
         // 冲刺循环动画。

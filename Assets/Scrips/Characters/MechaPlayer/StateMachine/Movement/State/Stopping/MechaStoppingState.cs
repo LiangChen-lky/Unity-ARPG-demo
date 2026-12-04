@@ -25,7 +25,7 @@ public abstract class MechaStoppingState : MechaMovementState
         stoppingAnimationState = PlayAnimation(StopMotion.Animation);
         stoppingAnimationState.Events(this).OnEnd = FinishStop;
 
-        stateMachine.MechaPlayer.CurveSampler.Begin(
+        stateMachine.Agent.CurveSampler.Begin(
             StopMotion, GetEntryDirection(), stoppingAnimationState.NormalizedTime);
     }
 
@@ -37,7 +37,7 @@ public abstract class MechaStoppingState : MechaMovementState
             stoppingAnimationState.Events(this).OnEnd = null;
         }
 
-        stateMachine.MechaPlayer.CurveSampler.Stop();
+        stateMachine.Agent.CurveSampler.Stop();
         stoppingAnimationState = null;
         base.Exit();
     }
@@ -67,7 +67,7 @@ public abstract class MechaStoppingState : MechaMovementState
         if (HasMovementInput())
         {
             // 空中被打断按弹道落下。
-            if (stateMachine.MechaPlayer.Thruster.IsGrounded)
+            if (stateMachine.Agent.Thruster.IsGrounded)
             {
                 OnMove();
             }
@@ -80,12 +80,12 @@ public abstract class MechaStoppingState : MechaMovementState
         }
 
         // 位移进度跟动画。
-        stateMachine.MechaPlayer.CurveSampler.SetNormalizedTime(stoppingAnimationState.NormalizedTime);
+        stateMachine.Agent.CurveSampler.SetNormalizedTime(stoppingAnimationState.NormalizedTime);
     }
 
     private void FinishStop()
     {
-        if (!stateMachine.MechaPlayer.Thruster.IsGrounded)
+        if (!stateMachine.Agent.Thruster.IsGrounded)
         {
             stateMachine.ChangeState(stateMachine.FallingState);
             return;

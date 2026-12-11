@@ -78,6 +78,7 @@ GameObject:
   - component: {fileID: 3846587121277966387}
   - component: {fileID: 1540231188344041582}
   - component: {fileID: 5654147668412597413}
+  - component: {fileID: 8914753663591237384}
   m_Layer: 8
   m_Name: Enemy_YBot
   m_TagString: Untagged
@@ -192,6 +193,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d8bcb8030bc7495d9c3f8e0a1c8ebc55, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyHitReceiver
+  <StaggerDuration>k__BackingField: 0.2
 --- !u!114 &1540231188344041582
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -236,6 +238,20 @@ MonoBehaviour:
   <HitReceiver>k__BackingField: {fileID: 3846587121277966387}
   <Targetable>k__BackingField: {fileID: 1540231188344041582}
   <ChaseTarget>k__BackingField: {fileID: 0}
+--- !u!114 &8914753663591237384
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5595328758858356007}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28e3d90f932e0a74a8b3177c4e55375e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MechaWeaponMount
+  <WeaponPrefab>k__BackingField: {fileID: 487906212354016620, guid: 89f2a6925b223024db76faf88c149a2d,
+    type: 3}
 --- !u!1001 &615327645738957790
 PrefabInstance:
   m_ObjectHideFlags: 0

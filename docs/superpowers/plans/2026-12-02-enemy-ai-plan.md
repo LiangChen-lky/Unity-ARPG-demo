@@ -1323,7 +1323,7 @@ git commit -m "敌人：新增 MechaEnemy 组合根并接入机娘运动状态�
 
 > **不新建 `EnemyWeaponMount`**：Task 3 已将 `MechaWeaponMount` 去掉 `MechaPlayer` 硬绑，保留了空预制体抛错与重名挂点抛错，敌人直接挂载同一个组件。
 
-- [ ] **Step 1: 感知（视线瞄向胸口锁点，避免打向脚底地板）**
+- [x] **Step 1: 感知（视线瞄向胸口锁点，避免打向脚底地板）**
 
 `Assets/Scrips/Characters/Enemy/Utilities/Perception/EnemyPerception.cs`：
 
@@ -1379,7 +1379,7 @@ public class EnemyPerception
 }
 ```
 
-- [ ] **Step 2: 决策层（门控未就绪时不提前吞开火冷却）**
+- [x] **Step 2: 决策层（门控未就绪时不提前吞开火冷却）**
 
 `Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs`：
 
@@ -1443,7 +1443,7 @@ public class EnemyBrain
 
 > 为什么传 `canFire`：敌人以 `Run` 追进 `StopDistance` 当帧，`RunningState` 会切入 `RunStoppingState`，而射击树在 `MechaStoppingState` 期间门控拒收开火边沿；`MechaEnemy` 传入 `MovementStateMachine.CurrentState is MechaIdlingState`（停稳后才允许触发枪械），保证首枪绝不被停步门控白吞。
 
-- [ ] **Step 3: 受击硬直**
+- [x] **Step 3: 受击硬直**
 
 `Assets/Scrips/Characters/Enemy/EnemyHitReceiver.cs` 全文替换为：
 
@@ -1488,7 +1488,7 @@ public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
 }
 ```
 
-- [ ] **Step 4: `EnemySO` 与 `Enemy.asset` 配置感知及开火参数**
+- [x] **Step 4: `EnemySO` 与 `Enemy.asset` 配置感知及开火参数**
 
 `EnemySO.cs` 在 `StopDistance` 之后追加：
 
@@ -1504,7 +1504,7 @@ public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
 
 同步在 `Assets/ScriptableObjects/Characters/Enemy/Enemy.asset` 中确认 `ObstructionMask = 64`（Layer 6 `Environment`）。
 
-- [ ] **Step 5: `MechaEnemy` 接入感知、决策与射击树**
+- [x] **Step 5: `MechaEnemy` 接入感知、决策与射击树**
 
 `MechaEnemy.cs`：
 - 属性区补 `public MechaFiringStateMachine FiringStateMachine { get; private set; }`，字段区加 `private EnemyPerception perception;` 与 `private EnemyBrain brain;`。
@@ -1568,11 +1568,11 @@ public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
     }
 ```
 
-- [ ] **Step 6: `Enemy_YBot.prefab` 挂载 `MechaWeaponMount`**
+- [x] **Step 6: `Enemy_YBot.prefab` 挂载 `MechaWeaponMount`**
 
 在 `Enemy_YBot.prefab` 根上添加 `MechaWeaponMount`，`WeaponPrefab` 指向 `Assets/Prefabs/Weapons/Firearm/Firearm_Test.prefab`（若工作树尚未提交该迁移路径则按实际存在的 `Firearm_Test.prefab` 路径绑定）。
 
-- [ ] **Step 7: Play 验证**
+- [x] **Step 7: Play 验证**
 
 进 Play 验证：
 1. 敌人进入 30 米且视锥内才开始追击
@@ -1581,7 +1581,7 @@ public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
 
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
+- [x] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
 git add Assets/Scrips/Characters/Enemy/Utilities/Perception/EnemyPerception.cs Assets/Scrips/Characters/Enemy/Utilities/Perception/EnemyPerception.cs.meta Assets/Scrips/Characters/Enemy/Utilities/Perception.meta Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs.meta Assets/Scrips/Characters/Enemy/MechaEnemy.cs Assets/Scrips/Characters/Enemy/EnemyHitReceiver.cs Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs Assets/ScriptableObjects/Characters/Enemy/Enemy.asset Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab docs/superpowers/plans/2026-12-02-enemy-ai-plan.md

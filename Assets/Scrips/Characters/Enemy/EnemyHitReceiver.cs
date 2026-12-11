@@ -1,14 +1,17 @@
 using UnityEngine;
 
-// 敌人被命中的唯一入口：把命中事实转换成属性变化。
-// 将来的受击动画、硬直、击退都落在这里，不进 EnemyStats。
 public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
 {
+    [field: Tooltip("命中后禁止行动的秒数。")]
+    [field: SerializeField, Min(0f)] public float StaggerDuration { get; private set; } = 0.2f;
+
     private EnemyStats stats;
+    private float staggerRemaining;
+
+    public bool IsStaggered => staggerRemaining > 0f;
 
     public void Initialize(EnemyStats enemyStats)
     {
-        // 依赖由 Enemy 组合根注入，受击组件不依赖 EnemySO 或攻击执行器。
         stats = enemyStats;
     }
 
@@ -19,6 +22,17 @@ public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
             return;
         }
 
+        // 结算伤害并刷新硬直计时。
         stats.TakeDamage(context.Damage);
+        staggerRemaining = StaggerDuration;
+    }
+
+    private void Update()
+    {
+        // 推进硬直剩余时间。
+        if (staggerRemaining > 0f)
+        {
+            staggerRemaining = Mathf.Max(staggerRemaining - Time.deltaTime, 0f);
+        }
     }
 }

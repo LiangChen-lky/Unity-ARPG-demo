@@ -27,6 +27,7 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
     public MechaThruster Thruster { get; private set; }
     public MechaCurveSampler CurveSampler { get; private set; }
     public MechaMovementStateMachine MovementStateMachine { get; private set; }
+    public MechaFiringStateMachine FiringStateMachine { get; private set; }
     public MechaRuntimeData RuntimeData { get; private set; }
     public MechaWeaponMount WeaponMount { get; private set; }
 
@@ -37,6 +38,8 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
     public Vector3 AttackTargetPosition => RuntimeData.AttackTargetPosition;
 
     private EnemyIntentSource intentSource;
+    private EnemyPerception perception;
+    private EnemyBrain brain;
 
     private void Awake()
     {
@@ -67,9 +70,14 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
             Data.VerticalData);
         CurveSampler = new MechaCurveSampler();
         RuntimeData = new MechaRuntimeData();
+        RuntimeData.TargetRotationAngle = transform.eulerAngles.y;
         MovementStateMachine = new MechaMovementStateMachine(this);
 
         intentSource = new EnemyIntentSource(transform, EnemyData.StopDistance);
+        perception = new EnemyPerception(
+            transform, EnemyData.ObstructionMask, EnemyData.SightRange, EnemyData.FieldOfView);
+        brain = new EnemyBrain(perception, intentSource, EnemyData.FireInterval);
+        FiringStateMachine = new MechaFiringStateMachine(this);
 
         // 推导胸部锁定点并初始化受击组件。
         if (!Targetable.HasLockPoint && Animancer.Animator != null)
@@ -93,17 +101,45 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
 
     private void Start()
     {
-        // 启动待机状态。
+        // 挂载武器、构建上半身瞄准约束并启动两棵状态机。
+        WeaponMount?.Remount();
+        FiringStateMachine.BuildAim();
         MovementStateMachine.ChangeState(MovementStateMachine.IdlingState);
+        FiringStateMachine.ChangeState(FiringStateMachine.IdlingState);
     }
 
     private void Update()
     {
-        // 采样追击意图并推进运动状态机。
-        RuntimeData.Intent = intentSource.Read(ChaseTarget);
+        // 解析本帧对目标胸口的瞄准点。
+        if (AttackTarget == null && ChaseTarget != null)
+        {
+            AttackTarget = ChaseTarget.GetComponent<Targetable>();
+        }
 
+        Vector3 aimPoint = AttackTarget != null
+            ? AttackTarget.LockPoint.position
+            : ChaseTarget != null
+                ? ChaseTarget.position + Vector3.up
+                : transform.position + transform.forward;
+        RuntimeData.AttackTargetPosition = aimPoint;
+
+        // 在硬直期间清空意图，否则运行决策。
+        if (HitReceiver.IsStaggered)
+        {
+            RuntimeData.Intent = new MechaIntent(
+                Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.None);
+        }
+        else
+        {
+            bool canFire = MovementStateMachine.CurrentState is MechaIdlingState;
+            brain.Tick(ChaseTarget, aimPoint, RuntimeData, Time.deltaTime, canFire);
+        }
+
+        // 按顺序推进运动与射击状态机。
         MovementStateMachine.HandleInput();
         MovementStateMachine.Update();
+        FiringStateMachine.HandleInput();
+        FiringStateMachine.Update();
     }
 
     private void FixedUpdate()

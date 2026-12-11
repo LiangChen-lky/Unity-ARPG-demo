@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-[RequireComponent(typeof(MechaPlayer))]
 public class MechaWeaponMount : MonoBehaviour
 {
     [field: Tooltip("角色要用的武器预制体；换它等于换枪。")]
@@ -10,16 +9,10 @@ public class MechaWeaponMount : MonoBehaviour
 
     private readonly Dictionary<string, Transform> sockets = new Dictionary<string, Transform>();
 
-    private MechaPlayer mecha;
     private Firearm weapon;
 
     // 角色唯一的武器出口；未挂上时为 null。
     public IFirearm Weapon => weapon;
-
-    private void Awake()
-    {
-        mecha = GetComponent<MechaPlayer>();
-    }
 
     // 找挂点、实例化武器并父子化。换模型后可以再调一次重建。
     public void Remount()
@@ -35,7 +28,7 @@ public class MechaWeaponMount : MonoBehaviour
         if (!sockets.TryGetValue(WeaponPrefab.SocketName, out Transform socket))
         {
             throw new InvalidOperationException(
-                "武器要挂的节点 " + WeaponPrefab.SocketName + " 在 " + mecha.name + " 的模型里不存在。"
+                "武器要挂的节点 " + WeaponPrefab.SocketName + " 在 " + name + " 的模型里不存在。"
                 + "请在角色预制体的右手腕下新建同名空节点。");
         }
 

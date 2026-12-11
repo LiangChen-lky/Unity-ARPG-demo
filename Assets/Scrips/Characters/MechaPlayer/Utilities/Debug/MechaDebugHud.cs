@@ -44,15 +44,15 @@ public class MechaDebugHud : MonoBehaviour
     {
         Vector3 velocity = player.Rigidbody.linearVelocity;
         Vector3 horizontalVelocity = new Vector3(velocity.x, 0f, velocity.z);
-        MechaIntent intent = player.MovementStateMachine.ReusableData.Intent;
+        MechaIntent intent = player.RuntimeData.Intent;
 
         return "水平速度 : " + horizontalVelocity.magnitude.ToString("0.00") + " m/s\n"
             + "垂直速度 : " + velocity.y.ToString("0.00") + " m/s\n"
             + "档位请求 : " + DescribeGear(intent.Gear) + "\n"
-            + "档位速度 : " + player.MovementStateMachine.ReusableData.HorizontalSpeed.ToString("0.00") + " m/s\n"
+            + "档位速度 : " + player.RuntimeData.HorizontalSpeed.ToString("0.00") + " m/s\n"
             + "油门     : " + (intent.ThrottleHeld ? "按住" : "松开") + "\n"
             + "垂直意图 : " + DescribeVerticalIntent(intent.Vertical) + "\n"
-            + "垂直政策 : " + player.MovementStateMachine.ReusableData.VerticalPolicy + "\n"
+            + "垂直政策 : " + player.RuntimeData.VerticalPolicy + "\n"
             + "机体高度 : " + player.Rigidbody.position.y.ToString("0.000") + "\n"
             + "贴地     : " + (player.Thruster.IsGrounded ? "是" : "否") + "\n"
             + "状态     : " + player.MovementStateMachine.CurrentStateName;

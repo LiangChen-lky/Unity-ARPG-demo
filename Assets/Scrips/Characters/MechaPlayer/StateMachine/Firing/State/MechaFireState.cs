@@ -13,16 +13,28 @@ public abstract class MechaFireState : IState
 
     protected AnimancerLayer Layer => StateMachine.Agent.Animancer.Layers[MechaFiringStateMachine.LayerIndex];
 
+    protected MechaRuntimeData RuntimeData => StateMachine.Agent.RuntimeData;
+
+    protected MechaIntent Intent => RuntimeData.Intent;
+
+    protected bool FireEdge { get; private set; }
+
     public virtual void Enter() { }
 
     public virtual void Exit() { }
 
-    public virtual void HandleInput() { }
+    public virtual void HandleInput()
+    {
+        // 比较并记录开火电平。
+        bool fireHeld = Intent.FireHeld;
+        FireEdge = fireHeld && !RuntimeData.WasFireHeld;
+        RuntimeData.WasFireHeld = fireHeld;
+    }
 
-    // 每帧让约束权重跟随开火层权重。
     public virtual void Update()
     {
-        StateMachine.FiringAim.Update();
+        // 驱动上半身瞄准约束跟随开火层权重。
+        StateMachine.FiringAim?.Update();
     }
 
     public virtual void PhysicsUpdate() { }

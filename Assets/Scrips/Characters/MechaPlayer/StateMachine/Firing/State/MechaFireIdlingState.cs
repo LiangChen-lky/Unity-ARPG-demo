@@ -1,28 +1,22 @@
-using UnityEngine.InputSystem;
-
 public class MechaFireIdlingState : MechaFireState
 {
     public MechaFireIdlingState(MechaFiringStateMachine stateMachine) : base(stateMachine) { }
 
-    // 进待命即退订；不在待命状态时收不到开火回调，门限天然生效。
-    public override void Enter()
+    public override void HandleInput()
     {
-        StateMachine.Agent.Input.MechaActions.Fire.started += OnFireStarted;
-    }
+        base.HandleInput();
 
-    public override void Exit()
-    {
-        StateMachine.Agent.Input.MechaActions.Fire.started -= OnFireStarted;
-    }
+        if (!FireEdge)
+        {
+            return;
+        }
 
-    // 冲刺与停步占用了本步的位移权。
-    private void OnFireStarted(InputAction.CallbackContext context)
-    {
         if (StateMachine.Agent.MovementStateMachine.CurrentState is MechaDashState or MechaStoppingState)
         {
             return;
         }
 
+        // 切换到射击状态。
         StateMachine.ChangeState(StateMachine.ShootingState);
     }
 }

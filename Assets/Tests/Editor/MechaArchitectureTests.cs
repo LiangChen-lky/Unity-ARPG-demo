@@ -162,11 +162,32 @@ public class MechaArchitectureTests
     [Test]
     public void StateMachinesDependOnTheAgentContract()
     {
-        // 扫描状态机中的具体宿主引用。
+        // 扫描状态机子树中的具体玩家宿主引用。
         Assert.That(
-            FilesContainingUnder(MechaScriptRoot + "/StateMachine", "MechaPlayer MechaPlayer"),
+            FilesContainingUnder(MechaScriptRoot + "/StateMachine", "MechaPlayer"),
             Is.Empty,
-            "状态机不得以 MechaPlayer 作为属性或参数类型。");
+            "状态机子树不得引用具体宿主 MechaPlayer。");
+    }
+
+    [Test]
+    public void FiringTreeDoesNotTouchInputActions()
+    {
+        // 扫描射击树中的输入动作依赖。
+        Assert.That(
+            FilesContainingUnder(MechaScriptRoot + "/StateMachine/Firing", "MechaActions"),
+            Is.Empty);
+        Assert.That(
+            FilesContainingUnder(MechaScriptRoot + "/StateMachine/Firing", "InputSystem"),
+            Is.Empty);
+    }
+
+    [Test]
+    public void InputIsCollectedByTheCompositionRoot()
+    {
+        // 扫描状态机中的意图读取器引用。
+        Assert.That(
+            FilesContainingUnder(MechaScriptRoot + "/StateMachine", "IntentReader"),
+            Is.Empty);
     }
 
     // 逐个机娘脚本读源码，按「哪些文件出现了该 token」判定，新增违规文件会被抓住。

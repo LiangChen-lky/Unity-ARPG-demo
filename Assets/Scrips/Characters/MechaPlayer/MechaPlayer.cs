@@ -38,9 +38,13 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
 
     public MechaRuntimeData RuntimeData { get; private set; }
 
-    public MechaInputReader IntentReader { get; private set; }
-
     public Targetable AttackTarget => LockOnDriver.LockOnController.CurrentTarget;
+
+    public IFirearm Weapon => WeaponMount.Weapon;
+
+    public Vector3 AttackTargetPosition => RuntimeData.AttackTargetPosition;
+
+    private MechaInputReader intentReader;
 
     private void Awake()
     {
@@ -57,7 +61,7 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
             Data.VerticalData);
         CurveSampler = new MechaCurveSampler();
         RuntimeData = new MechaRuntimeData();
-        IntentReader = new MechaInputReader(Input.MechaActions, Data.InputData, MainCameraTransform);
+        intentReader = new MechaInputReader(Input.MechaActions, Data.InputData, MainCameraTransform);
 
         MovementStateMachine = new MechaMovementStateMachine(this);
         FiringStateMachine = new MechaFiringStateMachine(this);
@@ -89,8 +93,16 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
 
     private void Update()
     {
+        // 采集本帧输入与瞄准点并推进两棵状态机。
+        RuntimeData.Intent = intentReader.Read();
+        Targetable lockTarget = AttackTarget;
+        RuntimeData.AttackTargetPosition = lockTarget != null
+            ? lockTarget.LockPoint.position
+            : MainCameraTransform.position + MainCameraTransform.forward * Data.FiringData.AimDistance;
+
         MovementStateMachine.HandleInput();
         MovementStateMachine.Update();
+        FiringStateMachine.HandleInput();
         FiringStateMachine.Update();
     }
 
@@ -98,9 +110,7 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
     {
         // 状态机先提交本步候选，推力器最后统一落笔。
         MovementStateMachine.PhysicsUpdate();
-        Thruster.PhysicsUpdate(
-            MovementStateMachine.ReusableData.VerticalPolicy,
-            MovementStateMachine.ReusableData.Intent.Vertical);
+        Thruster.PhysicsUpdate(RuntimeData.VerticalPolicy, RuntimeData.Intent.Vertical);
     }
 
     private void ResolveDependencies()

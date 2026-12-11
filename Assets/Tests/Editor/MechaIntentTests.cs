@@ -79,9 +79,9 @@ public class MechaIntentTests
     [Test]
     public void MissileRequest_ExpressesBothSides()
     {
+        // 组合两侧的导弹请求。
         MechaIntent intent = new MechaIntent(
             Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false,
-            // 组合两侧的导弹请求。
             MissileRequest.Left | MissileRequest.Right);
 
         Assert.That(intent.Missile.HasFlag(MissileRequest.Left), Is.True);

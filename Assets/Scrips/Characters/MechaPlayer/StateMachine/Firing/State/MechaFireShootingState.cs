@@ -41,8 +41,9 @@ public class MechaFireShootingState : MechaFireState
             return;
         }
 
+        // 在射击时机发射弹丸。
         fired = true;
-        StateMachine.Agent.WeaponMount.Weapon.Fire(StateMachine.FiringAim.AimPoint);
+        StateMachine.Agent.Weapon?.Fire(StateMachine.Agent.AttackTargetPosition);
     }
 
     private void OnShootingEnded()

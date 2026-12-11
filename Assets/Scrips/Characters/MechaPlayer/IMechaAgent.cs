@@ -19,9 +19,7 @@ public interface IMechaAgent
 
     Targetable AttackTarget { get; }
 
-    PlayerInput Input { get; }
+    IFirearm Weapon { get; }
 
-    MechaWeaponMount WeaponMount { get; }
-
-    MechaInputReader IntentReader { get; }
+    Vector3 AttackTargetPosition { get; }
 }

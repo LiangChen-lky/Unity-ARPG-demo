@@ -26,9 +26,7 @@ public class MechaMovementState : IState
 
     public virtual void HandleInput()
     {
-        ReadIntent();
-
-        // 边沿由消费者自算：先比较上一帧电平再写回，避免每帧覆盖吃不到边沿。
+        // 比较并记录油门电平。
         ThrottleEdge = stateMachine.ReusableData.Intent.ThrottleHeld
             && !stateMachine.ReusableData.WasThrottleHeld;
         stateMachine.ReusableData.WasThrottleHeld = stateMachine.ReusableData.Intent.ThrottleHeld;
@@ -52,11 +50,6 @@ public class MechaMovementState : IState
     #endregion
 
     #region Main Methods
-
-    private void ReadIntent()
-    {
-        stateMachine.ReusableData.Intent = stateMachine.IntentReader.Read();
-    }
 
     protected void Move()
     {

@@ -6,8 +6,6 @@ public class MechaMovementStateMachine : StateMachine
 
     public MechaRuntimeData ReusableData => Agent.RuntimeData;
 
-    public MechaInputReader IntentReader => Agent.IntentReader;
-
     public MechaIdlingState IdlingState { get; }
     public MechaWalkingState WalkingState { get; }
     public MechaRunningState RunningState { get; }

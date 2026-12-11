@@ -1,3 +1,5 @@
+using UnityEngine;
+
 public class MechaRuntimeData
 {
     public MechaIntent Intent { get; set; }
@@ -19,4 +21,6 @@ public class MechaRuntimeData
     public bool WasFireHeld { get; set; }
 
     public MissileRequest WasMissile { get; set; }
+
+    public Vector3 AttackTargetPosition { get; set; }
 }

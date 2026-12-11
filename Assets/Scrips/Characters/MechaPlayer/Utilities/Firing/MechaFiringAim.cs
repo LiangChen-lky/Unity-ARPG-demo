@@ -5,7 +5,7 @@ using UnityEngine.Animations.Rigging;
 
 public class MechaFiringAim
 {
-    private readonly MechaPlayer mecha;
+    private readonly IMechaAgent agent;
     private readonly AnimancerLayer layer;
     private readonly Transform aimTarget;
     private readonly Transform handTarget;
@@ -17,9 +17,9 @@ public class MechaFiringAim
     private float appliedTwist;
     private float unwrappedAimYaw;
 
-    public MechaFiringAim(MechaPlayer mecha, AnimancerLayer layer)
+    public MechaFiringAim(IMechaAgent agent, AnimancerLayer layer)
     {
-        this.mecha = mecha;
+        this.agent = agent;
         this.layer = layer;
 
         // 目标是世界空间里的点，挂 Rig 下会跟着角色转，瞄准方向就退化成角色局部固定方向。
@@ -27,7 +27,7 @@ public class MechaFiringAim
         handTarget = CreateTarget("HandTarget");
         elbowHint = CreateTarget("ElbowHint");
 
-        BuildRig(mecha.Animancer.Animator);
+        BuildRig(agent.Animancer.Animator);
     }
 
     // 每帧把腰部目标推到钳制后的方向，并让两个约束的权重跟随开火层权重。
@@ -44,27 +44,27 @@ public class MechaFiringAim
             return;
         }
 
-        Transform cameraTransform = mecha.MainCameraTransform;
-        Vector3 aimPoint = GetAimPoint(cameraTransform);
-        Vector3 aimDirection = (aimPoint - mecha.transform.position).normalized;
-
-        // 瞄准轴是躯干左侧（-X），准星相对角色的偏角加 90° 就是腰部要扭的角度。
-        Vector3 characterForward = mecha.transform.forward;
+        // 计算瞄准点相对角色朝向的偏角并钳制腰部扭角。
+        Transform root = agent.Rigidbody.transform;
+        Vector3 aimPoint = agent.AttackTargetPosition;
+        Vector3 aimDirection = (aimPoint - root.position).normalized;
+        Vector3 characterForward = root.forward;
         float aimYaw = Vector3.SignedAngle(characterForward, aimDirection, Vector3.up);
 
-        // 连续跟踪准星角：跨 ±180 走短弧累计，避免「准星角 + 90 = 180」时分支歧义拧反。
         unwrappedAimYaw += Mathf.DeltaAngle(unwrappedAimYaw, aimYaw);
 
-        // 再由连续准星角算扭角并钳制：到界就停在同侧。
         float wantedTwist = unwrappedAimYaw + 90f;
-        appliedTwist = Mathf.Clamp(wantedTwist, mecha.Data.FiringData.TwistLimits.x, mecha.Data.FiringData.TwistLimits.y);
+        appliedTwist = Mathf.Clamp(
+            wantedTwist,
+            agent.Data.FiringData.TwistLimits.x,
+            agent.Data.FiringData.TwistLimits.y);
 
         Vector3 waistDirection = Quaternion.Euler(0f, appliedTwist - 90f, 0f) * characterForward;
-        aimTarget.position = spine.position + waistDirection * mecha.Data.FiringData.AimDistance;
+        aimTarget.position = spine.position + waistDirection * agent.Data.FiringData.AimDistance;
 
-        // 手臂 IK 用真实准星方向，补上腰部到界后剩下的角度。
+        // 计算左臂 IK 目标与肘部提示位置。
         Vector3 handDirection = (aimPoint - leftUpperArm.position).normalized;
-        handTarget.position = leftUpperArm.position + handDirection * mecha.Data.FiringData.HandTargetDistance;
+        handTarget.position = leftUpperArm.position + handDirection * agent.Data.FiringData.HandTargetDistance;
 
         // 手骨的手指轴是本地 up（实测与指骨同向仅差 16.7°；forward/right 各差 101°）。
         // 所以要让手指沿瞄准方向，必须把 up 轴对齐 handDirection；forward 取世界 up 在垂直平面的投影，手掌就朝上。
@@ -78,25 +78,10 @@ public class MechaFiringAim
         elbowHint.position = leftUpperArm.position + handDirection * 0.3f + Vector3.down * 0.6f;
     }
 
-    // 开火与瞄准必须共用同一个瞄准点，否则腰部被限幅钳到界时枪口方向会与准星分叉。
-    public Vector3 AimPoint => GetAimPoint(mecha.MainCameraTransform);
-
-    // 有可锁定目标就瞄它，否则取相机前方一段距离上的点。
-    private Vector3 GetAimPoint(Transform cameraTransform)
-    {
-        Targetable lockTarget = mecha.LockOnDriver.LockOnController.CurrentTarget;
-        if (lockTarget != null)
-        {
-            return lockTarget.LockPoint.position;
-        }
-
-        return cameraTransform.position + cameraTransform.forward * mecha.Data.FiringData.AimDistance;
-    }
-
     private Transform CreateTarget(string name)
     {
         GameObject targetObject = new GameObject(name);
-        targetObject.transform.SetParent(mecha.transform, false);
+        targetObject.transform.SetParent(agent.Rigidbody.transform, false);
         return targetObject.transform;
     }
 
@@ -142,7 +127,7 @@ public class MechaFiringAim
 
         MultiAimConstraintData aimData = aimConstraint.data;
         aimData.constrainedObject = spine;
-        aimData.aimAxis = mecha.Data.FiringData.AimAxis;
+        aimData.aimAxis = agent.Data.FiringData.AimAxis;
         // up 修正会在限幅之外再叠加扭转，实测让 135° 限幅实际转到 ~160°，故关闭。
         aimData.worldUpType = MultiAimConstraintData.WorldUpType.None;
         // 限幅由 MechaFiringAim 的准星钳制负责；约束放宽，否则钳制后的目标会被它再截断一次。

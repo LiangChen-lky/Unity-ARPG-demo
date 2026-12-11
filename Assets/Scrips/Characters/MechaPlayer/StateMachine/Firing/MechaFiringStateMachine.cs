@@ -39,14 +39,9 @@ public class MechaFiringStateMachine : StateMachine
         layer.Weight = 0f;
     }
 
-    // 由组合根在 Start 调用：依赖已就绪，且首发不付建图开销。
     public void BuildAim()
     {
-        if (Agent is not MechaPlayer player)
-        {
-            throw new InvalidOperationException("MechaFiringAim 目前只支持 MechaPlayer，其他宿主由 AttackTargetPosition 提供瞄准点。");
-        }
-
-        FiringAim = new MechaFiringAim(player, Agent.Animancer.Layers[LayerIndex]);
+        // 构建当前宿主的上半身瞄准约束。
+        FiringAim = new MechaFiringAim(Agent, Agent.Animancer.Layers[LayerIndex]);
     }
 }

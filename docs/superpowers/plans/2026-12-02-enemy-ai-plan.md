@@ -467,7 +467,7 @@ git commit -m "重构：两棵状态机改依赖 IMechaAgent，宿主持有运�
 - Modify: `Assets/Tests/Editor/MechaIntentTests.cs`（顺手修正第 84 行实参内错位注释）
 - Test: `Assets/Tests/Editor/MechaArchitectureTests.cs`
 
-- [ ] **Step 1: 写失败的测试并强化宿主契约护栏**
+- [x] **Step 1: 写失败的测试并强化宿主契约护栏**
 
 在 `MechaArchitectureTests.cs` 中把 `StateMachinesDependOnTheAgentContract` 强化为禁止任何 `"MechaPlayer"` 出现，并在末尾追加两条护栏：
 
@@ -504,12 +504,12 @@ git commit -m "重构：两棵状态机改依赖 IMechaAgent，宿主持有运�
     }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run Unity Test Runner（EditMode）：上述三个用例
 Expected: FAIL（`MechaFiringStateMachine` 命中 `MechaPlayer`，`MechaFireIdlingState` 命中 `MechaActions`/`InputSystem`，`MechaMovementStateMachine`/`MechaMovementState` 命中 `IntentReader`）
 
-- [ ] **Step 3: 收敛 `IMechaAgent` 与 `MechaRuntimeData`**
+- [x] **Step 3: 收敛 `IMechaAgent` 与 `MechaRuntimeData`**
 
 `Assets/Scrips/Characters/MechaPlayer/IMechaAgent.cs` 全文替换为最终 10 成员：
 
@@ -547,7 +547,7 @@ public interface IMechaAgent
     public Vector3 AttackTargetPosition { get; set; }
 ```
 
-- [ ] **Step 4: 删运动树的意图生产**
+- [x] **Step 4: 删运动树的意图生产**
 
 `MechaMovementStateMachine.cs` 删除第 9 行的 `public MechaInputReader IntentReader => Agent.IntentReader;`。
 
@@ -563,7 +563,7 @@ public interface IMechaAgent
     }
 ```
 
-- [ ] **Step 5: `MechaFiringAim` 改依赖 `IMechaAgent`、消除 `BuildAim()` 强转并改走基类电平边沿**
+- [x] **Step 5: `MechaFiringAim` 改依赖 `IMechaAgent`、消除 `BuildAim()` 强转并改走基类电平边沿**
 
 `MechaFiringStateMachine.cs` 将 `BuildAim()`（第 42-51 行）中的 `if (Agent is not MechaPlayer player)` 强转删除，直接构造：
 
@@ -687,7 +687,7 @@ public class MechaFireIdlingState : MechaFireState
         StateMachine.Agent.Weapon?.Fire(StateMachine.Agent.AttackTargetPosition);
 ```
 
-- [ ] **Step 6: `MechaWeaponMount` 去角色化与 `MechaPlayer` 组合根收口**
+- [x] **Step 6: `MechaWeaponMount` 去角色化与 `MechaPlayer` 组合根收口**
 
 `MechaWeaponMount.cs`：
 - 删除 `[RequireComponent(typeof(MechaPlayer))]`、`private MechaPlayer mecha;` 字段与 `Awake()` 方法；
@@ -732,7 +732,7 @@ public class MechaFireIdlingState : MechaFireState
     }
 ```
 
-- [ ] **Step 7: HUD 改读路径并顺手归位 `MechaIntentTests` 注释**
+- [x] **Step 7: HUD 改读路径并顺手归位 `MechaIntentTests` 注释**
 
 `MechaDebugHud.cs` 三处：
 - `player.MovementStateMachine.ReusableData.Intent` → `player.RuntimeData.Intent`
@@ -741,7 +741,7 @@ public class MechaFireIdlingState : MechaFireState
 
 `MechaIntentTests.cs` 第 82-86 行将 `// 组合两侧的导弹请求。` 移到 `MechaIntent intent = new MechaIntent(` 上方。
 
-- [ ] **Step 8: 跑测试确认通过**
+- [x] **Step 8: 跑测试确认通过**
 
 Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
 Expected: 0 error
@@ -759,7 +759,7 @@ Expected: 全绿
 
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 10: 提交（仅经明确授权后按文件点名暂存，禁止 `git add -A`）**
+- [x] **Step 10: 提交（`b40f9f5`）**
 
 ```bash
 git add Assets/Scrips/Characters/MechaPlayer/IMechaAgent.cs Assets/Scrips/Characters/MechaPlayer/Data/MechaRuntimeData.cs Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Movement/MechaMovementStateMachine.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Movement/State/MechaMovementState.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/MechaFiringStateMachine.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/State/MechaFireState.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/State/MechaFireIdlingState.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/State/MechaFireShootingState.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Firing/MechaFiringAim.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaWeaponMount.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Debug/MechaDebugHud.cs Assets/Tests/Editor/MechaArchitectureTests.cs Assets/Tests/Editor/MechaIntentTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
@@ -783,7 +783,7 @@ git commit -m "重构：输入采集收归宿主，射击树、瞄准表现与�
 >
 > **为什么不改签名**：`Missile.Initialize` 在 `MissileTests.cs` 被调用约 45 次，改签名等于连带改 45 处。阵营可以从已有的 `owner` 参数推导——`Firearm` 与 `MissileLauncher` 传的都是 `transform.root`。
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 在 `ProjectileTests.cs` 末尾（`CreateBox` 之前）加入：
 
@@ -862,12 +862,12 @@ git commit -m "重构：输入采集收归宿主，射击树、瞄准表现与�
     }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore`
 Expected: FAIL，`CS1501`（`TryFindHit` 没有 6 个参数的重载）+ `CS0246`（`HitFaction` 不存在）
 
-- [ ] **Step 3: 给 `Targetable` 加阵营**
+- [x] **Step 3: 给 `Targetable` 加阵营**
 
 `Assets/Scrips/Targeting/Targetable.cs` 全文替换为：
 
@@ -911,7 +911,7 @@ public class Targetable : MonoBehaviour
 
 > `HitFaction` 与 `Targetable` 同文件：两者是同一个概念（一个可被打击单位的归属），拆两个文件只为对齐类名反而多一次跳转。
 
-- [ ] **Step 4: `Projectile` 在扫掠里跳过同阵营**
+- [x] **Step 4: `Projectile` 在扫掠里跳过同阵营**
 
 `Assets/Scrips/Weapons/Firearms/Projectile.cs`：
 
@@ -1009,7 +1009,7 @@ public class Targetable : MonoBehaviour
 
 > `ResolveFaction` 是 public：`Missile` 也要解析发射方阵营，重复写一遍等于把「阵营怎么读」变成两份。
 
-- [ ] **Step 5: `Missile` 用解析好的阵营**
+- [x] **Step 5: `Missile` 用解析好的阵营**
 
 `Assets/Scrips/Weapons/Missiles/Missile.cs`：
 
@@ -1031,13 +1031,13 @@ public class Targetable : MonoBehaviour
         if (Projectile.TryFindHit(transform.position, next, HitRadius, fireOwner, fireFaction, out RaycastHit hit))
 ```
 
-- [ ] **Step 6: 接线确认（场景不改）**
+- [x] **Step 6: 接线确认（场景不改）**
 
 三个内联敌人的 `Targetable` 缺省即 `Hostile`，**不需要任何操作**；玩家的 `Targetable` 在 Task 7 加，届时设为 `Player`。
 
 此时敌人互炸已被修好：即使玩家还没有 `Targetable`，敌人打敌人也是同阵营跳过。
 
-- [ ] **Step 7: 跑测试确认通过**
+- [x] **Step 7: 跑测试确认通过**
 
 Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore`
 Expected: 0 error
@@ -1045,7 +1045,7 @@ Expected: 0 error
 Run Unity Test Runner（EditMode）：`ProjectileTests`、`MissileTests`
 Expected: 新增 4 例全绿，既有用例（含 3 处 5 参 `TryFindHit` 直调）全部不变
 
-- [ ] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
+- [x] **Step 8: 提交（`9e415bb`）**
 
 ```bash
 git add Assets/Scrips/Targeting/Targetable.cs Assets/Scrips/Weapons/Firearms/Projectile.cs Assets/Scrips/Weapons/Missiles/Missile.cs Assets/Tests/Editor/ProjectileTests.cs Assets/Tests/Editor/MissileTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
@@ -1066,7 +1066,7 @@ git commit -m "战斗：命中阵营并入 Targetable，同阵营不挡弹也不
 
 > **为什么新建 `MechaEnemy` 而不改 `Enemy.cs`**：`SampleScene.unity` 与当前 `MechaSandbox.unity` 里的内联 `Enemy` 都没有 `Rigidbody`/`AnimancerComponent`，且 `<Data>k__BackingField` 绑的是 `EnemySO`。保留 `Enemy.cs` 不动，既保住 `SampleScene` 遗留栈与 `CombatArchitectureTests.SampleSceneUsesEnemyComposition` 零回归，也允许 `MechaSandbox` 在 Task 10 批量替换前新旧敌人安全并存。
 
-- [ ] **Step 1: 建追击意图源**
+- [x] **Step 1: 建追击意图源**
 
 `Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyIntentSource.cs`：
 
@@ -1107,7 +1107,7 @@ public class EnemyIntentSource
 }
 ```
 
-- [ ] **Step 2: `EnemySO` 加追击参数**
+- [x] **Step 2: `EnemySO` 加追击参数**
 
 `Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs` 全文替换为：
 
@@ -1124,7 +1124,7 @@ public class EnemySO : ScriptableObject
 }
 ```
 
-- [ ] **Step 3: 新建 `MechaEnemy` 实现 `IMechaAgent`**
+- [x] **Step 3: 新建 `MechaEnemy` 实现 `IMechaAgent`**
 
 `Assets/Scrips/Characters/Enemy/MechaEnemy.cs`：
 
@@ -1262,7 +1262,7 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
 }
 ```
 
-- [ ] **Step 4: 复制生成敌人的 `Enemy_Mecha.asset`**
+- [x] **Step 4: 复制生成敌人的 `Enemy_Mecha.asset`**
 
 **禁止从右键菜单新建空白 `MechaSO`**（空白资产缺少全部动画剪辑、离线烘焙的 `StopData` 曲线与 `FiringData.UpperBodyMask`，启动与停步都会直接抛 `InvalidOperationException`）。
 
@@ -1272,7 +1272,7 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
 - `GroundedData.RunData.Speed`：`5`
 - `AirborneData.AirSpeed`：`5`
 
-- [ ] **Step 5: 搭 `Enemy_YBot.prefab`**
+- [x] **Step 5: 搭 `Enemy_YBot.prefab`**
 
 在 `Assets/Prefabs/Characters/Enemies/` 下构建 `Enemy_YBot.prefab`：
 
@@ -1287,11 +1287,11 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
 9. 在**根对象 `Enemy_YBot` 下**（而非 `Y Bot` 模型内，保持与机娘挂点层级一致）新建空节点 `MissileSocket_L` `(-0.35, 1.62, 0)` 与 `MissileSocket_R` `(0.35, 1.62, 0)`
 10. 保存为 `Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab`
 
-- [ ] **Step 6: 场景放一个测试实例验证**
+- [x] **Step 6: 场景放一个测试实例验证**
 
 把 `Enemy_YBot.prefab` 拖进 `MechaSandbox`，位置 `(0, 0, 12)`（原有三个内联 `Enemy` 仍挂旧脚本，互不干扰）。
 
-- [ ] **Step 7: Play 验证**
+- [x] **Step 7: Play 验证**
 
 进 Play 验证：
 1. `Enemy_YBot` 朝机娘跑动，原有三个内联靶子零报错
@@ -1301,7 +1301,7 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
 
 退出 Play，删除临时验证实例（或在 Task 10 统一替换），并回读 `is_playing == false`。
 
-- [ ] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
+- [x] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
 git add Assets/Scrips/Characters/Enemy/MechaEnemy.cs Assets/Scrips/Characters/Enemy/MechaEnemy.cs.meta Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyIntentSource.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyIntentSource.cs.meta Assets/Scrips/Characters/Enemy/Utilities.meta Assets/Scrips/Characters/Enemy/Utilities/Brain.meta Assets/ScriptableObjects/Characters/Enemy/Enemy_Mecha.asset Assets/ScriptableObjects/Characters/Enemy/Enemy_Mecha.asset.meta Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab.meta Assets/Prefabs/Characters/Enemies.meta docs/superpowers/plans/2026-12-02-enemy-ai-plan.md

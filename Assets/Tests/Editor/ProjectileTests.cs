@@ -72,6 +72,51 @@ public class ProjectileTests
         Assert.That(hit.collider.gameObject, Is.SameAs(near), "必须返回最近的命中。");
     }
 
+    [Test]
+    public void SameFactionIsNeitherHitNorBlocking()
+    {
+        // 放置同阵营目标和后方障碍。
+        GameObject friend = CreateBox(new Vector3(0f, 0f, 3f), new Vector3(2f, 2f, 0.1f));
+        friend.AddComponent<Targetable>();
+        GameObject wall = CreateBox(new Vector3(0f, 0f, 6f), new Vector3(5f, 5f, 0.1f));
+
+        bool found = Projectile.TryFindHit(
+            Vector3.zero, new Vector3(0f, 0f, 10f), 0.02f, null,
+            HitFaction.Hostile, out RaycastHit hit);
+
+        Assert.That(found, Is.True);
+        Assert.That(hit.collider.gameObject, Is.SameAs(wall), "同阵营不阻挡，命中落在友军之后的墙上。");
+    }
+
+    [Test]
+    public void DifferentFactionIsStillHit()
+    {
+        // 放置不同阵营目标。
+        GameObject enemy = CreateBox(new Vector3(0f, 0f, 3f), new Vector3(2f, 2f, 0.1f));
+        enemy.AddComponent<Targetable>();
+
+        bool found = Projectile.TryFindHit(
+            Vector3.zero, new Vector3(0f, 0f, 10f), 0.02f, null,
+            HitFaction.Player, out RaycastHit hit);
+
+        Assert.That(found, Is.True);
+        Assert.That(hit.collider.gameObject, Is.SameAs(enemy));
+    }
+
+    [Test]
+    public void UnmarkedObjectBlocksEveryFaction()
+    {
+        // 放置没有阵营的障碍物。
+        GameObject wall = CreateBox(new Vector3(0f, 0f, 3f), new Vector3(2f, 2f, 0.1f));
+
+        bool found = Projectile.TryFindHit(
+            Vector3.zero, new Vector3(0f, 0f, 10f), 0.02f, null,
+            HitFaction.Hostile, out RaycastHit hit);
+
+        Assert.That(found, Is.True);
+        Assert.That(hit.collider.gameObject, Is.SameAs(wall));
+    }
+
     private GameObject CreateBox(Vector3 center, Vector3 size)
     {
         GameObject box = new GameObject("Box");

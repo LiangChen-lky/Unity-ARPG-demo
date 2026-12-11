@@ -22,24 +22,31 @@ public class Projectile : MonoBehaviour
     [field: SerializeField] public float ImpactLifetime { get; private set; } = 2f;
 
     private Transform owner;
+    private HitFaction ownerFaction;
     private Vector3 direction;
     private Vector3 origin;
 
-    // 沿线段找最近的、不属于 owner 的命中，供弹丸推进与测试共用。
     public static bool TryFindHit(
         Vector3 from, Vector3 to, float radius, Transform owner, out RaycastHit hit)
     {
+        return TryFindHit(from, to, radius, owner, ResolveFaction(owner), out hit);
+    }
+
+    public static bool TryFindHit(
+        Vector3 from, Vector3 to, float radius, Transform owner, HitFaction ownerFaction, out RaycastHit hit)
+    {
         hit = default;
 
+        // 计算扫掠方向与距离。
         Vector3 delta = to - from;
         float distance = delta.magnitude;
 
-        // 零长线段没有方向，SphereCast 会报错。
         if (distance <= 0f)
         {
             return false;
         }
 
+        // 执行球形扫掠。
         RaycastHit[] candidates = Physics.SphereCastAll(
             from,
             radius,
@@ -50,14 +57,21 @@ public class Projectile : MonoBehaviour
 
         float nearest = float.PositiveInfinity;
 
+        // 筛选发射者与同阵营目标。
         foreach (RaycastHit candidate in candidates)
         {
-            // 自己的胶囊、模型、HitPoints 都在同一个场景根下，一条规则全排掉。
             if (owner != null && (candidate.transform == owner || candidate.transform.IsChildOf(owner)))
             {
                 continue;
             }
 
+            // 跳过同阵营目标。
+            if (ownerFaction != HitFaction.None && ResolveFaction(candidate.transform) == ownerFaction)
+            {
+                continue;
+            }
+
+            // 保留最近的有效命中。
             if (candidate.distance >= nearest)
             {
                 continue;
@@ -70,6 +84,18 @@ public class Projectile : MonoBehaviour
         return nearest < float.PositiveInfinity;
     }
 
+    public static HitFaction ResolveFaction(Transform target)
+    {
+        // 从目标层级读取阵营。
+        if (target == null)
+        {
+            return HitFaction.None;
+        }
+
+        Targetable targetable = target.GetComponentInParent<Targetable>();
+        return targetable != null ? targetable.Faction : HitFaction.None;
+    }
+
     // 由 Firearm 在实例化后立刻调用：方向与发射者由枪决定，弹道数据由本组件自己决定。
     public void Initialize(Vector3 fireDirection, Transform fireOwner)
     {
@@ -80,6 +106,7 @@ public class Projectile : MonoBehaviour
 
         direction = fireDirection.normalized;
         owner = fireOwner;
+        ownerFaction = ResolveFaction(fireOwner);
         origin = transform.position;
         transform.rotation = Quaternion.LookRotation(direction);
 
@@ -90,7 +117,7 @@ public class Projectile : MonoBehaviour
     {
         Vector3 next = transform.position + direction * (Speed * Time.deltaTime);
 
-        if (TryFindHit(transform.position, next, HitRadius, owner, out RaycastHit hit))
+        if (TryFindHit(transform.position, next, HitRadius, owner, ownerFaction, out RaycastHit hit))
         {
             ResolveHit(hit);
             return;

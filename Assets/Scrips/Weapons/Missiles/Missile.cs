@@ -101,6 +101,7 @@ public class Missile : MonoBehaviour
     private string telemetryId;
     private Targetable target;
     private Transform fireOwner;
+    private HitFaction fireFaction;
     private Vector3 origin;
     private float elapsed;
 
@@ -134,6 +135,7 @@ public class Missile : MonoBehaviour
         // 初始化时固定目标和发射者，之后不再读取角色速度。
         this.target = target;
         this.fireOwner = fireOwner;
+        fireFaction = Projectile.ResolveFaction(fireOwner);
         origin = transform.position;
         this.launchDirection = launchDirection.normalized;
         elapsed = 0f;
@@ -194,7 +196,7 @@ public class Missile : MonoBehaviour
 
         // 扫掠本帧线段，命中结算先于位移写入。
         Vector3 next = transform.position + Velocity * deltaTime;
-        if (Projectile.TryFindHit(transform.position, next, HitRadius, fireOwner, out RaycastHit hit))
+        if (Projectile.TryFindHit(transform.position, next, HitRadius, fireOwner, fireFaction, out RaycastHit hit))
         {
             ResolveHit(hit);
             return;

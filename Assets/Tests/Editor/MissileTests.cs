@@ -802,6 +802,30 @@ public class MissileTests
         yield return null;
     }
 
+    [Test]
+    public void SameFactionMissilePassesThroughFriendlyUnit()
+    {
+        // 创建同阵营发射者与目标。
+        GameObject owner = new GameObject("Owner");
+        owner.transform.position = new Vector3(0f, IsolationHeight, -1f);
+        owner.AddComponent<Targetable>();
+        spawned.Add(owner);
+
+        CreateHitTarget(new Vector3(0f, IsolationHeight, 2f), out HitCounter friendHits);
+
+        Missile missile = CreateMissile();
+        missile.Initialize(null, owner.transform, Vector3.zero, Vector3.forward);
+
+        // 推进导弹穿过同阵营目标。
+        for (float elapsed = 0f; elapsed < 0.3f && missile != null; elapsed += 0.01f)
+        {
+            Advance(missile, 0.01f);
+        }
+
+        Assert.That(friendHits.HitCount, Is.EqualTo(0), "同阵营不该被结算伤害。");
+        Assert.That(missile == null, Is.False, "友军也不该把导弹拦下来。");
+    }
+
     #endregion
 
     #region Helpers

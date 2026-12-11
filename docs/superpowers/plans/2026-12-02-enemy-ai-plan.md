@@ -2,11 +2,11 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 让敌人复用机娘的运动与射击状态机并接入导弹装备，不建第二套状态；同时补上多单位共存所需的敌我归属。
+**Goal:** 让机娘栈敌人 `MechaEnemy` 复用机娘的运动与射击状态机及同一套武器/导弹挂载，不建第二套状态或第二套挂载；保留旧 `Enemy.cs` 给 `SampleScene` 遗留受击靶不动，并补上多单位共存所需的敌我归属与玩家受击。
 
-**Architecture:** 两棵状态机的宿主类型由具体类 `MechaPlayer` 改为接口 `IMechaAgent`（8 个成员；Task 6 再加 `Weapon` 与 `AttackTargetPosition` 共 10 个）；运行时状态容器 `MechaReusableData` 改名 `MechaRuntimeData` 并从状态机移到宿主；输入采集上移到宿主。敌人实现同一接口，意图由 AI 产出。
+**Architecture:** 两棵状态机的宿主类型由具体类 `MechaPlayer` 改为接口 `IMechaAgent`（Task 3 一步收敛为最终 10 个成员）；运行时状态容器 `MechaReusableData` 改名 `MechaRuntimeData` 并归宿主持有；输入采集与目标点解析收归宿主，`MechaFiringAim` 改依赖 `IMechaAgent` 与相机解耦并留归射击状态机。`MechaEnemy` 实现同一接口，意图由 `EnemyBrain` 产出。
 
-导弹**不是第三棵状态树**：发射器自持节拍，因此只做「意图进 `MechaIntent`、目标由宿主出口 `AttackTarget` 给出」，不为它建状态类。敌我归属并入 `Targetable` 的字段（不新增组件），弹丸按「同阵营不挡弹也不结算」过滤，玩家与敌人共用同一条命中链。
+导弹**不是第三棵状态树**：发射器自持节拍，`MechaMissileMount` 依赖 `IMechaAgent`、支持单/双巢可空配置，由宿主 `Update` 显式调用 `Tick()` 消费边沿（消除脚本 `Update` 竞态）。敌我归属并入 `Targetable.Faction`（不新增组件），弹丸与导弹同阵营不挡弹也不结算，玩家与敌人共用同一条命中链与同一套枪械/导弹挂载。
 
 **Tech Stack:** Unity 6000.5.3f1、C#、Animancer、Unity Input System、NUnit（EditMode）
 
@@ -18,28 +18,33 @@
 
 | 文件 | 职责 |
 |---|---|
-| `MechaPlayer/IMechaAgent.cs`（新建） | 状态机对宿主的全部要求 |
+| `MechaPlayer/IMechaAgent.cs`（已建，Task 3 收口） | 状态机与武器/导弹挂载对宿主的全部要求（最终 10 成员） |
 | `MechaPlayer/Data/MechaRuntimeData.cs`（由 MechaReusableData 改名） | 运动、射击与导弹共享的运行时状态 |
-| `MechaPlayer/Utilities/Input/MechaIntent.cs`（改） | 加 `FireHeld` 与 `Missile`（导弹请求电平） |
-| `MechaPlayer/Utilities/Input/MechaInputReader.cs`（改） | 读 `Fire.IsPressed()` |
-| `MechaPlayer/StateMachine/Movement/MechaMovementStateMachine.cs`（改） | 宿主改接口，删 ReusableData/IntentReader |
-| `MechaPlayer/StateMachine/Firing/MechaFiringStateMachine.cs`（改） | 宿主改接口 |
-| `MechaPlayer/StateMachine/Firing/State/MechaFireIdlingState.cs`（改） | 事件订阅改电平边沿 |
-| `MechaPlayer/MechaPlayer.cs`（改） | 实现接口、持有 RuntimeData 与 intentReader |
-| `Enemy/Enemy.cs`（改） | 实现 `IMechaAgent`，组合根装配 |
-| `Enemy/Data/States/EnemyIntentSource.cs`（新建） | AI 意图源 |
-| `Enemy/Utilities/Perception/EnemyPerception.cs`（新建） | 距离 + 视锥 + 遮挡 |
-| `Enemy/Utilities/Brain/EnemyBrain.cs`（新建） | 决策层 |
-| `Enemy/Utilities/Weapons/EnemyWeaponMount.cs`（新建） | 武器挂载 |
-| `Enemy/Editor/EnemyPrefabGenerator.cs`（新建） | prefab 生成工具（含武器与导弹挂点） |
-| `Targeting/Targetable.cs`（改） | 加 `HitFaction` 枚举与 `faction` 字段，敌我归属的唯一出处 |
-| `Weapons/Firearms/Projectile.cs`（改） | `TryFindHit` 加阵营重载；同阵营不挡弹也不结算 |
-| `Weapons/Missiles/Missile.cs`（改） | 缓存发射方阵营，调用新重载 |
-| `Weapons/Missiles/MissileSocket.cs`（新建） | 挂点查找，玩家与敌人共用 |
-| `MechaPlayer/Utilities/Weapons/MechaMissileMount.cs`（改） | 导弹触发改读 `RuntimeData` 边沿，退订 Input System |
+| `MechaPlayer/Utilities/Input/MechaIntent.cs`（已改） | 加 `FireHeld` 与 `Missile`（导弹请求电平） |
+| `MechaPlayer/Utilities/Input/MechaInputReader.cs`（已改） | 读 `Fire` 与左右导弹电平 |
+| `MechaPlayer/StateMachine/Movement/MechaMovementStateMachine.cs`（改） | 宿主改接口，删 `IntentReader` |
+| `MechaPlayer/StateMachine/Firing/MechaFiringStateMachine.cs`（改） | 宿主改接口，消除 `BuildAim()` 强转 |
+| `MechaPlayer/StateMachine/Firing/State/MechaFireState.cs`（改） | 基类统一维护 `WasFireHeld` 与 `FireEdge` |
+| `MechaPlayer/StateMachine/Firing/State/MechaFireIdlingState.cs`（改） | 事件订阅改消费基类 `FireEdge` |
+| `MechaPlayer/Utilities/Firing/MechaFiringAim.cs`（改） | 改依赖 `IMechaAgent`，消费 `AttackTargetPosition` 与相机解耦 |
+| `MechaPlayer/MechaPlayer.cs`（改） | 实现接口、解析 `AttackTargetPosition`、显式调 `MissileMount?.Tick()` |
+| `MechaPlayer/Utilities/Weapons/MechaWeaponMount.cs`（改） | 去掉 `MechaPlayer` 硬绑，玩家与敌人共用 |
+| `MechaPlayer/Utilities/Weapons/MechaMissileMount.cs`（改） | 依赖 `IMechaAgent`、支持单/双巢可空、改走显式 `Tick()`，玩家与敌人共用 |
 | `MechaPlayer/Combat/MechaStats.cs`（新建） | 玩家生命值与死亡广播 |
 | `MechaPlayer/Combat/MechaHitReceiver.cs`（新建） | 玩家受击入口 |
-| `Enemy/Utilities/Weapons/EnemyMissileMount.cs`（新建） | 敌人导弹挂载 |
+| `Enemy/Enemy.cs`（保留不动） | `SampleScene` 遗留轻量受击靶，零改动 |
+| `Enemy/MechaEnemy.cs`（新建） | 机娘栈敌人组合根，实现 `IMechaAgent` |
+| `Enemy/EnemyHitReceiver.cs`（改） | 增加受击硬直计时 `IsStaggered` |
+| `Enemy/Data/ScriptableObject/EnemySO.cs`（改） | 追击、感知、开火与导弹间隔参数 |
+| `Enemy/Utilities/Brain/EnemyIntentSource.cs`（新建） | 水平追击方向与停止距离判定 |
+| `Enemy/Utilities/Perception/EnemyPerception.cs`（新建） | 距离 + 视锥 + 瞄向胸口锁点的视线遮挡 |
+| `Enemy/Utilities/Brain/EnemyBrain.cs`（新建） | 优先级决策与开火/导弹双冷却 |
+| `Enemy/Editor/EnemyPrefabGenerator.cs`（新建） | 敌人 prefab 生成工具（复用右手挂点写入器，含导弹挂点与可选导弹挂载） |
+| `Enemy/Editor/EnemyPrefabGeneratorWindow.cs`（新建） | 生成工具菜单窗口 |
+| `Targeting/Targetable.cs`（改） | 加 `HitFaction` 枚举与 `faction` 字段，敌我归属唯一出处 |
+| `Weapons/Firearms/Projectile.cs`（改） | `TryFindHit` 加阵营重载；同阵营不挡弹也不结算 |
+| `Weapons/Missiles/Missile.cs`（改） | 缓存发射方阵营，调用新重载 |
+| `Weapons/Missiles/MissileSocket.cs`（新建） | 导弹挂点查找唯一出处，玩家与敌人共用 |
 
 所有代码示例都遵守全局注释规则：在方法内用一句话说明接下来的代码块做什么，保留正常的阅读分块；文件顶说明、字段与属性复述、方法前的大段描述都不写。设计依据留在 Markdown 中，不放进 C# 注释。
 
@@ -82,9 +87,9 @@
     [Test]
     public void MissileRequest_ExpressesBothSides()
     {
+        // 组合两侧的导弹请求。
         MechaIntent intent = new MechaIntent(
             Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false,
-            // 组合两侧的导弹请求。
             MissileRequest.Left | MissileRequest.Right);
 
         Assert.That(intent.Missile.HasFlag(MissileRequest.Left), Is.True);
@@ -435,30 +440,48 @@ Expected: 全绿
 进 Play 验证：走/跑/停/冲刺/飞行/落地手感一致；锁定后准星跟随正常。
 退出 Play 并回读 `is_playing == false`。
 
-- [x] **Step 10: 提交**
+- [x] **Step 10: 提交（`ea4e4dd`）**
+
+> 历史记录注记：本 Task 落地提交 `ea4e4dd` 时，为保住 Task 3 之前的编译，接口暂留了 `Input`、`WeaponMount`、`IntentReader` 三个过渡属性及 `MechaFiringStateMachine.BuildAim()` 强转；全部过渡项由紧接的 Task 3 一步清理收口。
 
 ```bash
-git add -A
 git commit -m "重构：两棵状态机改依赖 IMechaAgent，宿主持有运行时状态"
 ```
 
 ---
-## Task 3: 输入上移 + 射击树电平化
+## Task 3: 输入上移 + 射击树与武器挂载彻底解耦
 
 **Files:**
-- Modify: `MechaPlayer.cs`（加 intentReader、Update 顺序）
-- Modify: `MechaMovementState.cs`（删 ReadIntent）
-- Modify: `MechaMovementStateMachine.cs`（删 IntentReader）
-- Modify: `MechaFireIdlingState.cs`（订阅改边沿）
-- Modify: `MechaFireState.cs`（加 Intent 访问器）
-- Modify: `MechaDebugHud.cs`（改读路径）
-- Test: `MechaArchitectureTests.cs`
+- Modify: `Assets/Scrips/Characters/MechaPlayer/IMechaAgent.cs`（移除 3 个过渡属性，加入 `Weapon` 与 `AttackTargetPosition`，一步收敛为最终 10 成员）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Data/MechaRuntimeData.cs`（加 `AttackTargetPosition`）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs`（持有私有 `intentReader`，实现 `Weapon`/`AttackTargetPosition`，在 `Update` 解析瞄准点）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/StateMachine/Movement/MechaMovementState.cs`（删 `ReadIntent`）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/StateMachine/Movement/MechaMovementStateMachine.cs`（删 `IntentReader` 转发属性）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/MechaFiringStateMachine.cs`（消除 `BuildAim()` 中的 `MechaPlayer` 强转）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/Firing/MechaFiringAim.cs`（改依赖 `IMechaAgent`，消费 `agent.AttackTargetPosition` 并与相机解耦）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/State/MechaFireState.cs`（基类计算 `FireEdge` 并维护 `WasFireHeld`，`Update` 改调 `FiringAim?.Update()`）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/State/MechaFireIdlingState.cs`（订阅改消费 `FireEdge`）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/State/MechaFireShootingState.cs`（改调 `Agent.Weapon?.Fire(Agent.AttackTargetPosition)`）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaWeaponMount.cs`（去掉 `MechaPlayer` 硬绑，供玩家与敌人共用）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/Debug/MechaDebugHud.cs`（改读 `player.RuntimeData`）
+- Modify: `Assets/Tests/Editor/MechaIntentTests.cs`（顺手修正第 84 行实参内错位注释）
+- Test: `Assets/Tests/Editor/MechaArchitectureTests.cs`
 
-- [ ] **Step 1: 写失败的测试**
+- [ ] **Step 1: 写失败的测试并强化宿主契约护栏**
 
-在 `MechaArchitectureTests.cs` 末尾加入：
+在 `MechaArchitectureTests.cs` 中把 `StateMachinesDependOnTheAgentContract` 强化为禁止任何 `"MechaPlayer"` 出现，并在末尾追加两条护栏：
 
 ```csharp
+    [Test]
+    public void StateMachinesDependOnTheAgentContract()
+    {
+        // 扫描状态机子树中的具体玩家宿主引用。
+        Assert.That(
+            FilesContainingUnder(MechaScriptRoot + "/StateMachine", "MechaPlayer"),
+            Is.Empty,
+            "状态机子树不得引用具体宿主 MechaPlayer。");
+    }
+
     [Test]
     public void FiringTreeDoesNotTouchInputActions()
     {
@@ -474,23 +497,61 @@ git commit -m "重构：两棵状态机改依赖 IMechaAgent，宿主持有运�
     [Test]
     public void InputIsCollectedByTheCompositionRoot()
     {
-        // 扫描状态机中的意图读取调用。
+        // 扫描状态机中的意图读取器引用。
         Assert.That(
-            FilesContainingUnder(MechaScriptRoot + "/StateMachine", "IntentReader.Read"),
+            FilesContainingUnder(MechaScriptRoot + "/StateMachine", "IntentReader"),
             Is.Empty);
     }
 ```
 
 - [ ] **Step 2: 跑测试确认失败**
 
-Run Unity Test Runner（EditMode）：上述两个用例
-Expected: FAIL，`MechaFireIdlingState` 命中 `MechaActions`，`MechaMovementState` 命中 `IntentReader.Read`
+Run Unity Test Runner（EditMode）：上述三个用例
+Expected: FAIL（`MechaFiringStateMachine` 命中 `MechaPlayer`，`MechaFireIdlingState` 命中 `MechaActions`/`InputSystem`，`MechaMovementStateMachine`/`MechaMovementState` 命中 `IntentReader`）
 
-- [ ] **Step 3: 删运动树的意图生产**
+- [ ] **Step 3: 收敛 `IMechaAgent` 与 `MechaRuntimeData`**
 
-`MechaMovementState.cs`：
-- 删除 `ReadIntent()` 方法（原第 56-59 行）
-- `HandleInput` 中的 `ReadIntent();` 调用删除，方法变为：
+`Assets/Scrips/Characters/MechaPlayer/IMechaAgent.cs` 全文替换为最终 10 成员：
+
+```csharp
+using Animancer;
+using UnityEngine;
+
+public interface IMechaAgent
+{
+    MechaSO Data { get; }
+
+    Rigidbody Rigidbody { get; }
+
+    AnimancerComponent Animancer { get; }
+
+    MechaThruster Thruster { get; }
+
+    MechaCurveSampler CurveSampler { get; }
+
+    MechaMovementStateMachine MovementStateMachine { get; }
+
+    MechaRuntimeData RuntimeData { get; }
+
+    Targetable AttackTarget { get; }
+
+    IFirearm Weapon { get; }
+
+    Vector3 AttackTargetPosition { get; }
+}
+```
+
+`Assets/Scrips/Characters/MechaPlayer/Data/MechaRuntimeData.cs` 末尾新增属性：
+
+```csharp
+    public Vector3 AttackTargetPosition { get; set; }
+```
+
+- [ ] **Step 4: 删运动树的意图生产**
+
+`MechaMovementStateMachine.cs` 删除第 9 行的 `public MechaInputReader IntentReader => Agent.IntentReader;`。
+
+`MechaMovementState.cs` 删除 `ReadIntent()` 方法（第 56-59 行），并将 `HandleInput()` 改为：
 
 ```csharp
     public virtual void HandleInput()
@@ -502,49 +563,93 @@ Expected: FAIL，`MechaFireIdlingState` 命中 `MechaActions`，`MechaMovementSt
     }
 ```
 
-`MechaMovementStateMachine.cs` 删除 `public MechaInputReader IntentReader { get; }` 属性与构造函数里 3 行 `IntentReader = new MechaInputReader(...)`。
+- [ ] **Step 5: `MechaFiringAim` 改依赖 `IMechaAgent`、消除 `BuildAim()` 强转并改走基类电平边沿**
 
-- [ ] **Step 4: 宿主采集意图**
-
-`MechaPlayer.cs` 加字段：
+`MechaFiringStateMachine.cs` 将 `BuildAim()`（第 42-51 行）中的 `if (Agent is not MechaPlayer player)` 强转删除，直接构造：
 
 ```csharp
-    private MechaInputReader intentReader;
-```
-
-`Awake()` 中 `RuntimeData = new MechaRuntimeData();` 之后加：
-
-```csharp
-        intentReader = new MechaInputReader(Input.MechaActions, Data.InputData, MainCameraTransform);
-```
-
-`Update()` 全文替换为：
-
-```csharp
-    private void Update()
+    public void BuildAim()
     {
-        // 采集输入并推进两棵状态机。
-        RuntimeData.Intent = intentReader.Read();
-
-        MovementStateMachine.HandleInput();
-        MovementStateMachine.Update();
-        FiringStateMachine.HandleInput();
-        FiringStateMachine.Update();
+        // 构建当前宿主的上半身瞄准约束。
+        FiringAim = new MechaFiringAim(Agent, Agent.Animancer.Layers[LayerIndex]);
     }
 ```
 
-`FixedUpdate()` 两处改读宿主：
-- `MovementStateMachine.ReusableData.VerticalPolicy` → `RuntimeData.VerticalPolicy`
-- `MovementStateMachine.ReusableData.Intent.Vertical` → `RuntimeData.Intent.Vertical`
-
-- [ ] **Step 5: 射击树改电平边沿**
-
-`MechaFireState.cs` 在 `FiringData` 属性之后加：
+`Assets/Scrips/Characters/MechaPlayer/Utilities/Firing/MechaFiringAim.cs`：
+- 将 `private readonly MechaPlayer mecha;` 与构造函数参数 `MechaPlayer mecha` 改为 `IMechaAgent agent`；
+- `CreateTarget` 改为 `targetObject.transform.SetParent(agent.Rigidbody.transform, false);`；
+- `BuildRig` 传入 `agent.Animancer.Animator`，`CreateSpineConstraint` 读 `agent.Data.FiringData.AimAxis`；
+- 删除 `AimPoint` 属性与 `GetAimPoint(Transform cameraTransform)` 方法；
+- `Update()` 开头改为从 `agent.Rigidbody.transform` 与 `agent.AttackTargetPosition` 计算瞄准方向：
 
 ```csharp
+        // 计算瞄准点相对角色朝向的偏角并钳制腰部扭角。
+        Transform root = agent.Rigidbody.transform;
+        Vector3 aimPoint = agent.AttackTargetPosition;
+        Vector3 aimDirection = (aimPoint - root.position).normalized;
+        Vector3 characterForward = root.forward;
+        float aimYaw = Vector3.SignedAngle(characterForward, aimDirection, Vector3.up);
+
+        unwrappedAimYaw += Mathf.DeltaAngle(unwrappedAimYaw, aimYaw);
+
+        float wantedTwist = unwrappedAimYaw + 90f;
+        appliedTwist = Mathf.Clamp(
+            wantedTwist,
+            agent.Data.FiringData.TwistLimits.x,
+            agent.Data.FiringData.TwistLimits.y);
+
+        Vector3 waistDirection = Quaternion.Euler(0f, appliedTwist - 90f, 0f) * characterForward;
+        aimTarget.position = spine.position + waistDirection * agent.Data.FiringData.AimDistance;
+
+        // 计算左臂 IK 目标与肘部提示位置。
+        Vector3 handDirection = (aimPoint - leftUpperArm.position).normalized;
+        handTarget.position = leftUpperArm.position + handDirection * agent.Data.FiringData.HandTargetDistance;
+```
+
+`MechaFireState.cs` 全文替换为：
+
+```csharp
+using Animancer;
+
+public abstract class MechaFireState : IState
+{
+    protected readonly MechaFiringStateMachine StateMachine;
+
+    protected MechaFireState(MechaFiringStateMachine stateMachine)
+    {
+        StateMachine = stateMachine;
+    }
+
+    protected MechaFiringData FiringData => StateMachine.Agent.Data.FiringData;
+
+    protected AnimancerLayer Layer => StateMachine.Agent.Animancer.Layers[MechaFiringStateMachine.LayerIndex];
+
     protected MechaRuntimeData RuntimeData => StateMachine.Agent.RuntimeData;
 
     protected MechaIntent Intent => RuntimeData.Intent;
+
+    protected bool FireEdge { get; private set; }
+
+    public virtual void Enter() { }
+
+    public virtual void Exit() { }
+
+    public virtual void HandleInput()
+    {
+        // 比较并记录开火电平。
+        bool fireHeld = Intent.FireHeld;
+        FireEdge = fireHeld && !RuntimeData.WasFireHeld;
+        RuntimeData.WasFireHeld = fireHeld;
+    }
+
+    public virtual void Update()
+    {
+        // 驱动上半身瞄准约束跟随开火层权重。
+        StateMachine.FiringAim?.Update();
+    }
+
+    public virtual void PhysicsUpdate() { }
+}
 ```
 
 `MechaFireIdlingState.cs` 全文替换为：
@@ -556,12 +661,9 @@ public class MechaFireIdlingState : MechaFireState
 
     public override void HandleInput()
     {
-        // 比较并记录开火电平。
-        bool fireHeld = Intent.FireHeld;
-        bool fireEdge = fireHeld && !RuntimeData.WasFireHeld;
-        RuntimeData.WasFireHeld = fireHeld;
+        base.HandleInput();
 
-        if (!fireEdge)
+        if (!FireEdge)
         {
             return;
         }
@@ -577,36 +679,92 @@ public class MechaFireIdlingState : MechaFireState
 }
 ```
 
-- [ ] **Step 6: HUD 改读路径**
+`MechaFireShootingState.cs` 第 44-45 行改为：
+
+```csharp
+        // 在射击时机发射弹丸。
+        fired = true;
+        StateMachine.Agent.Weapon?.Fire(StateMachine.Agent.AttackTargetPosition);
+```
+
+- [ ] **Step 6: `MechaWeaponMount` 去角色化与 `MechaPlayer` 组合根收口**
+
+`MechaWeaponMount.cs`：
+- 删除 `[RequireComponent(typeof(MechaPlayer))]`、`private MechaPlayer mecha;` 字段与 `Awake()` 方法；
+- 第 38 行异常信息中的 `mecha.name` 改为 `name`（`MonoBehaviour.name` 即同一根对象名）。
+
+`MechaPlayer.cs`：
+- 将公开属性 `public MechaInputReader IntentReader { get; private set; }` 替换为私有字段，并加入两个新接口属性：
+
+```csharp
+    public IFirearm Weapon => WeaponMount.Weapon;
+
+    public Vector3 AttackTargetPosition => RuntimeData.AttackTargetPosition;
+
+    private MechaInputReader intentReader;
+```
+
+- `Awake()` 中 `IntentReader = new MechaInputReader(...)` 改为 `intentReader = new MechaInputReader(...)`。
+- `Start()` 保持 `FiringStateMachine.BuildAim();` 不变。
+- `Update()` 与 `FixedUpdate()` 改为：
+
+```csharp
+    private void Update()
+    {
+        // 采集本帧输入与瞄准点并推进两棵状态机。
+        RuntimeData.Intent = intentReader.Read();
+        Targetable lockTarget = AttackTarget;
+        RuntimeData.AttackTargetPosition = lockTarget != null
+            ? lockTarget.LockPoint.position
+            : MainCameraTransform.position + MainCameraTransform.forward * Data.FiringData.AimDistance;
+
+        MovementStateMachine.HandleInput();
+        MovementStateMachine.Update();
+        FiringStateMachine.HandleInput();
+        FiringStateMachine.Update();
+    }
+
+    private void FixedUpdate()
+    {
+        // 状态机先提交本步候选，推力器最后统一落笔。
+        MovementStateMachine.PhysicsUpdate();
+        Thruster.PhysicsUpdate(RuntimeData.VerticalPolicy, RuntimeData.Intent.Vertical);
+    }
+```
+
+- [ ] **Step 7: HUD 改读路径并顺手归位 `MechaIntentTests` 注释**
 
 `MechaDebugHud.cs` 三处：
 - `player.MovementStateMachine.ReusableData.Intent` → `player.RuntimeData.Intent`
 - `player.MovementStateMachine.ReusableData.HorizontalSpeed` → `player.RuntimeData.HorizontalSpeed`
 - `player.MovementStateMachine.ReusableData.VerticalPolicy` → `player.RuntimeData.VerticalPolicy`
 
-- [ ] **Step 7: 跑测试确认通过**
+`MechaIntentTests.cs` 第 82-86 行将 `// 组合两侧的导弹请求。` 移到 `MechaIntent intent = new MechaIntent(` 上方。
 
-Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore`
+- [ ] **Step 8: 跑测试确认通过**
+
+Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
 Expected: 0 error
 
-Run Unity Test Runner（EditMode）：`MechaArchitectureTests`
+Run Unity Test Runner（EditMode）：`MechaArchitectureTests`、`MechaIntentTests`
 Expected: 全绿
 
-- [ ] **Step 8: Play 验证开火节奏**
+- [ ] **Step 9: Play 验证开火与瞄准节奏**
 
 进 Play 验证：
-1. 左键点一次 → 打一发
-2. 按住不放 → 只打一发
-3. Dash 中按左键 → 不开火
-4. 走/跑/飞中开火 → 正常
+1. 左键点一次 → 打一发，腰部与左臂 IK 正常跟随准星
+2. 按住左键不放 → 只打一发（不连发）
+3. 射击动作未完时松开再重新按下并按住 → 回待命后正常打出下一发（不吞输入）
+4. Dash 中按左键 → 不开火；走/跑/飞中开火 → 正常
 
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 9: 提交**
+- [ ] **Step 10: 提交（仅经明确授权后按文件点名暂存，禁止 `git add -A`）**
 
 ```bash
-git add -A
-git commit -m "重构：输入采集上移到组合根，射击树改消费意图电平"
+git add Assets/Scrips/Characters/MechaPlayer/IMechaAgent.cs Assets/Scrips/Characters/MechaPlayer/Data/MechaRuntimeData.cs Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Movement/MechaMovementStateMachine.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Movement/State/MechaMovementState.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/MechaFiringStateMachine.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/State/MechaFireState.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/State/MechaFireIdlingState.cs Assets/Scrips/Characters/MechaPlayer/StateMachine/Firing/State/MechaFireShootingState.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Firing/MechaFiringAim.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaWeaponMount.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Debug/MechaDebugHud.cs Assets/Tests/Editor/MechaArchitectureTests.cs Assets/Tests/Editor/MechaIntentTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git diff --cached --check
+git commit -m "重构：输入采集收归宿主，射击树、瞄准表现与武器挂载彻底解耦"
 ```
 
 ---
@@ -887,26 +1045,30 @@ Expected: 0 error
 Run Unity Test Runner（EditMode）：`ProjectileTests`、`MissileTests`
 Expected: 新增 4 例全绿，既有用例（含 3 处 5 参 `TryFindHit` 直调）全部不变
 
-- [ ] **Step 8: 提交**
+- [ ] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
-git add -A
+git add Assets/Scrips/Targeting/Targetable.cs Assets/Scrips/Weapons/Firearms/Projectile.cs Assets/Scrips/Weapons/Missiles/Missile.cs Assets/Tests/Editor/ProjectileTests.cs Assets/Tests/Editor/MissileTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git diff --cached --check
 git commit -m "战斗：命中阵营并入 Targetable，同阵营不挡弹也不结算"
 ```
 
 ---
-## Task 5: 敌人接入运动树
+## Task 5: `MechaEnemy` 接入运动树与死亡停机
 
 **Files:**
-- Modify: `Assets/Scrips/Characters/Enemy/Enemy.cs`
+- Keep untouched: `Assets/Scrips/Characters/Enemy/Enemy.cs`（`SampleScene` 遗留受击靶保持零改动）
+- Create: `Assets/Scrips/Characters/Enemy/MechaEnemy.cs`
 - Modify: `Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs`
-- Create: `Assets/Scrips/Characters/Enemy/Data/States/EnemyIntentSource.cs`
-- Create: `Assets/ScriptableObjects/Characters/Enemy/Enemy_Mecha.asset`（MechaSO 类型）
+- Create: `Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyIntentSource.cs`
+- Create: `Assets/ScriptableObjects/Characters/Enemy/Enemy_Mecha.asset`（由 `Mecha.asset` 复制生成）
 - Create: `Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab`
 
-- [ ] **Step 1: 建意图源**
+> **为什么新建 `MechaEnemy` 而不改 `Enemy.cs`**：`SampleScene.unity` 与当前 `MechaSandbox.unity` 里的内联 `Enemy` 都没有 `Rigidbody`/`AnimancerComponent`，且 `<Data>k__BackingField` 绑的是 `EnemySO`。保留 `Enemy.cs` 不动，既保住 `SampleScene` 遗留栈与 `CombatArchitectureTests.SampleSceneUsesEnemyComposition` 零回归，也允许 `MechaSandbox` 在 Task 10 批量替换前新旧敌人安全并存。
 
-`Assets/Scrips/Characters/Enemy/Data/States/EnemyIntentSource.cs`：
+- [ ] **Step 1: 建追击意图源**
+
+`Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyIntentSource.cs`：
 
 ```csharp
 using UnityEngine;
@@ -933,7 +1095,7 @@ public class EnemyIntentSource
         Vector3 toTarget = target.position - self.position;
         toTarget.y = 0f;
 
-        // 在停止距离内保持原地。
+        // 在停止距离内保持待机。
         if (toTarget.magnitude <= stopDistance)
         {
             return new MechaIntent(Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.None);
@@ -962,18 +1124,19 @@ public class EnemySO : ScriptableObject
 }
 ```
 
-- [ ] **Step 3: `Enemy` 实现 `IMechaAgent`**
+- [ ] **Step 3: 新建 `MechaEnemy` 实现 `IMechaAgent`**
 
-`Assets/Scrips/Characters/Enemy/Enemy.cs` 全文替换为：
+`Assets/Scrips/Characters/Enemy/MechaEnemy.cs`：
 
 ```csharp
+using System;
 using Animancer;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
 [RequireComponent(typeof(CapsuleCollider))]
 [RequireComponent(typeof(AnimancerComponent))]
-public class Enemy : MonoBehaviour, IMechaAgent
+public class MechaEnemy : MonoBehaviour, IMechaAgent
 {
     [field: Header("Data")]
     [field: SerializeField] public MechaSO Data { get; private set; }
@@ -996,13 +1159,31 @@ public class Enemy : MonoBehaviour, IMechaAgent
     public MechaCurveSampler CurveSampler { get; private set; }
     public MechaMovementStateMachine MovementStateMachine { get; private set; }
     public MechaRuntimeData RuntimeData { get; private set; }
+    public MechaWeaponMount WeaponMount { get; private set; }
+
+    public Targetable AttackTarget { get; private set; }
+
+    public IFirearm Weapon => WeaponMount != null ? WeaponMount.Weapon : null;
+
+    public Vector3 AttackTargetPosition => RuntimeData.AttackTargetPosition;
 
     private EnemyIntentSource intentSource;
 
     private void Awake()
     {
+        if (Data == null)
+        {
+            throw new InvalidOperationException(name + " 未指定 " + nameof(Data) + "，无法装配运动参数。");
+        }
+
+        if (EnemyData == null)
+        {
+            throw new InvalidOperationException(name + " 未指定 " + nameof(EnemyData) + "，无法读取敌人配置。");
+        }
+
         Rigidbody = GetComponent<Rigidbody>();
         Animancer = GetComponent<AnimancerComponent>();
+        WeaponMount = GetComponent<MechaWeaponMount>();
 
         // 按配置更新胶囊尺寸。
         CapsuleCollider capsule = GetComponent<CapsuleCollider>();
@@ -1021,26 +1202,35 @@ public class Enemy : MonoBehaviour, IMechaAgent
 
         intentSource = new EnemyIntentSource(transform, EnemyData.StopDistance);
 
-        // 初始化受击组件与追击目标。
+        // 推导胸部锁定点并初始化受击组件。
+        if (!Targetable.HasLockPoint && Animancer.Animator != null)
+        {
+            Targetable.SetLockPoint(Animancer.Animator.GetBoneTransform(HumanBodyBones.Chest));
+        }
+
         Stats.Initialize(EnemyData.MaxHealth);
         HitReceiver.Initialize(Stats);
         Stats.Died += OnDied;
 
+        // 解析追击目标与可锁定引用。
         if (ChaseTarget == null)
         {
             GameObject player = GameObject.FindGameObjectWithTag("Player");
             ChaseTarget = player != null ? player.transform : null;
         }
+
+        AttackTarget = ChaseTarget != null ? ChaseTarget.GetComponent<Targetable>() : null;
     }
 
     private void Start()
     {
+        // 启动待机状态。
         MovementStateMachine.ChangeState(MovementStateMachine.IdlingState);
     }
 
     private void Update()
     {
-        // 采样意图并推进运动状态机。
+        // 采样追击意图并推进运动状态机。
         RuntimeData.Intent = intentSource.Read(ChaseTarget);
 
         MovementStateMachine.HandleInput();
@@ -1049,89 +1239,91 @@ public class Enemy : MonoBehaviour, IMechaAgent
 
     private void FixedUpdate()
     {
-        // 最后统一写入速度。
+        // 先推进状态机再由推力器统一落笔速度。
         MovementStateMachine.PhysicsUpdate();
         Thruster.PhysicsUpdate(RuntimeData.VerticalPolicy, RuntimeData.Intent.Vertical);
     }
 
     private void OnDestroy()
     {
-        Stats.Died -= OnDied;
+        // 退订死亡事件。
+        if (Stats != null)
+        {
+            Stats.Died -= OnDied;
+        }
     }
 
     private void OnDied()
     {
+        // 关闭被锁定资格并停用敌人对象。
         Targetable.SetAvailable(false);
+        gameObject.SetActive(false);
     }
 }
 ```
 
-- [ ] **Step 4: 建敌人的 `MechaSO` 资产**
+- [ ] **Step 4: 复制生成敌人的 `Enemy_Mecha.asset`**
 
-在 Unity 里 `Assets/ScriptableObjects/Characters/Enemy/` 右键 → `Create → Custom → Character → Mecha`，命名 `Enemy_Mecha`。
+**禁止从右键菜单新建空白 `MechaSO`**（空白资产缺少全部动画剪辑、离线烘焙的 `StopData` 曲线与 `FiringData.UpperBodyMask`，启动与停步都会直接抛 `InvalidOperationException`）。
 
-填值（其余保持默认）：
-- `RotationData.TargetRotationReachTime`：0.15
-- `GroundedData` 各档 `Speed`：Walk 2 / Run 5
-- `AirborneData.AirSpeed`：5
-- `FiringData`：本次留空（Task 6 填）
-- `LockOnData`：留空
+复制 `Assets/ScriptableObjects/Characters/Mecha/Mecha.asset` 到 `Assets/ScriptableObjects/Characters/Enemy/Enemy_Mecha.asset`（`AssetDatabase.CopyAsset` 或编辑器 Ctrl+D 复制），在此基础上只改以下数值（保留所有 Clip、烘焙停步数据与 `UpperBodyMask`）：
+- `RotationData.TargetRotationReachTime`：`0.15`
+- `GroundedData.WalkData.Speed`：`2`
+- `GroundedData.RunData.Speed`：`5`
+- `AirborneData.AirSpeed`：`5`
 
-- [ ] **Step 5: 手工搭 `Enemy_YBot.prefab`**
+- [ ] **Step 5: 搭 `Enemy_YBot.prefab`**
 
-在 `Assets/Prefabs/Characters/Enemies/` 下新建空 GameObject 命名 `Enemy_YBot`：
+在 `Assets/Prefabs/Characters/Enemies/` 下构建 `Enemy_YBot.prefab`：
 
-1. Layer 设为 `Enemy`（8）
-2. 加 `Rigidbody`，取消勾选 `useGravity`
-3. 加 `CapsuleCollider`
-4. 加 `AnimancerComponent`
-5. 加 `EnemyStats` / `EnemyHitReceiver` / `Targetable`
-6. 加 `Enemy`，字段填：`Data` = `Enemy_Mecha`，`EnemyData` = 现有 `Enemy.asset`，`Stats` / `HitReceiver` / `Targetable` 指向本物体上对应组件
-7. 把 `Y Bot.prefab` 从 Project 拖进 `Enemy_YBot` 作子物体（**必须拖，不要复制粘贴**，否则 65 根骨骼被拍平）
-8. `AnimancerComponent` 的 `_Animator` 指向 `Y Bot` 内的 `Animator`
-9. `Enemy.GroundingData` 填：`groundLayer` = Environment，`groundRayDistance` = 1.3，`defaultHeight` = 1.8，`defaultYCenter` = 0.9，`defaultRadius` = 0.2，`stepHeightPercentage` = 0.25，`groundReachForce` = 25
-10. 在 `Y Bot` 的 `RightLowerArm` 骨骼下新建空节点 `WeaponSocket`，位置 `(0, -0.1, 0.1)`——缺它敌人开不了枪
-11. 在 `Y Bot` 根下新建空节点 `MissileSocket_L`，位置 `(-0.35, 1.62, 0)`
-12. 在 `Y Bot` 根下新建空节点 `MissileSocket_R`，位置 `(0.35, 1.62, 0)`
-13. 在 `Y Bot` 下新建空节点 `LockPoint`，位置 `(0, 0.9, 0)`
-14. `Targetable.lockPoint` 指向 `LockPoint`
-15. 把层级里的 `Enemy_YBot` 拖进 `Assets/Prefabs/Characters/Enemies/`
+1. 根对象 `Enemy_YBot`，Layer 设为 `Enemy`（8）
+2. 加 `Rigidbody`，取消勾选 `useGravity`，勾选冻结 X/Z 旋转（`FreezeRotationX | FreezeRotationZ`，与机娘物理一致）
+3. 加 `CapsuleCollider`、`AnimancerComponent`
+4. 加 `EnemyStats`、`EnemyHitReceiver`、`Targetable`（`Faction` 保持默认 `Hostile`，`lockPoint` 留空由 `Awake` 按 `Chest` 自动推导）
+5. 加 `MechaEnemy`，绑定 `Data = Enemy_Mecha`、`EnemyData = Enemy.asset`、`Stats` / `HitReceiver` / `Targetable` 指向本物体对应组件
+6. 用 `PrefabUtility.InstantiatePrefab` 将 `Assets/Prefabs/Characters/Players/Y Bot.prefab` 作为子物体挂入（**禁止复制粘贴展开骨骼**；注：`Y Bot.prefab` 右手已自带 `WeaponSocket`，**不要**再在 `RightLowerArm` 下重复新建同名节点）
+7. `AnimancerComponent._Animator` 指向 `Y Bot` 内的 `Animator`
+8. `MechaEnemy.GroundingData`：`groundLayer = Environment (1<<6)`，`groundRayDistance = 2`，`defaultHeight = 1.8`，`defaultYCenter = 0.9`，`defaultRadius = 0.2`，`stepHeightPercentage = 0.25`，`groundReachForce = 25`
+9. 在**根对象 `Enemy_YBot` 下**（而非 `Y Bot` 模型内，保持与机娘挂点层级一致）新建空节点 `MissileSocket_L` `(-0.35, 1.62, 0)` 与 `MissileSocket_R` `(0.35, 1.62, 0)`
+10. 保存为 `Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab`
 
-- [ ] **Step 6: 场景放一个实例验证**
+- [ ] **Step 6: 场景放一个测试实例验证**
 
-把 `Enemy_YBot.prefab` 拖进 `MechaSandbox`，位置 `(0, 0, 12)`。
+把 `Enemy_YBot.prefab` 拖进 `MechaSandbox`，位置 `(0, 0, 12)`（原有三个内联 `Enemy` 仍挂旧脚本，互不干扰）。
 
 - [ ] **Step 7: Play 验证**
 
 进 Play 验证：
-1. 敌人朝机娘移动
-2. 距离 ≤ 6 米时停下
-3. 转向平滑，无抖动
-4. 胶囊贴合模型（脚不悬空、头不穿模）
+1. `Enemy_YBot` 朝机娘跑动，原有三个内联靶子零报错
+2. 距离 ≤ 6 米时走 `RunStoppingState` 平滑停下并切回 `IdlingState`
+3. 转向平滑无抖动，胶囊贴合模型
+4. 将 `Enemy_YBot` 打死（3 血）→ 立即失锁并消失（`SetActive(false)`）
 
-退出 Play 并回读 `is_playing == false`。
+退出 Play，删除临时验证实例（或在 Task 10 统一替换），并回读 `is_playing == false`。
 
-- [ ] **Step 8: 提交**
+- [ ] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
-git add -A
-git commit -m "敌人：接入机娘运动状态机，新增 Enemy_YBot prefab"
+git add Assets/Scrips/Characters/Enemy/MechaEnemy.cs Assets/Scrips/Characters/Enemy/MechaEnemy.cs.meta Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyIntentSource.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyIntentSource.cs.meta Assets/Scrips/Characters/Enemy/Utilities.meta Assets/Scrips/Characters/Enemy/Utilities/Brain.meta Assets/ScriptableObjects/Characters/Enemy/Enemy_Mecha.asset Assets/ScriptableObjects/Characters/Enemy/Enemy_Mecha.asset.meta Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab.meta Assets/Prefabs/Characters/Enemies.meta docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git diff --cached --check
+git commit -m "敌人：新增 MechaEnemy 组合根并接入机娘运动状态机"
 ```
 
 ---
-## Task 6: 感知 + 决策 + 开火
+## Task 6: 感知 + 决策 + 共用武器开火
 
 **Files:**
 - Create: `Assets/Scrips/Characters/Enemy/Utilities/Perception/EnemyPerception.cs`
 - Create: `Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs`
-- Create: `Assets/Scrips/Characters/Enemy/Utilities/Weapons/EnemyWeaponMount.cs`
-- Modify: `Enemy.cs`（接 brain 与 mount）
-- Modify: `EnemyHitReceiver.cs`（硬直）
-- Modify: `EnemySO.cs`（感知与攻击参数）
-- Modify: `IMechaAgent.cs` + `MechaRuntimeData.cs` + `MechaPlayer.cs`（开火出口）
-- Modify: `MechaFireShootingState.cs`（瞄准点来源参数化）
+- Modify: `Assets/Scrips/Characters/Enemy/MechaEnemy.cs`（接 `EnemyPerception`、`EnemyBrain`、`FiringStateMachine` 与共用的 `MechaWeaponMount`）
+- Modify: `Assets/Scrips/Characters/Enemy/EnemyHitReceiver.cs`（受击硬直）
+- Modify: `Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs`（感知与开火参数）
+- Modify: `Assets/ScriptableObjects/Characters/Enemy/Enemy.asset`（`ObstructionMask` 设为 `Environment`）
+- Modify: `Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab`（挂 `MechaWeaponMount` 并指定 `Firearm_Test.prefab`）
 
-- [ ] **Step 1: 感知**
+> **不新建 `EnemyWeaponMount`**：Task 3 已将 `MechaWeaponMount` 去掉 `MechaPlayer` 硬绑，保留了空预制体抛错与重名挂点抛错，敌人直接挂载同一个组件。
+
+- [ ] **Step 1: 感知（视线瞄向胸口锁点，避免打向脚底地板）**
 
 `Assets/Scrips/Characters/Enemy/Utilities/Perception/EnemyPerception.cs`：
 
@@ -1153,16 +1345,16 @@ public class EnemyPerception
         this.fieldOfView = fieldOfView;
     }
 
-    public bool CanSee(Transform target)
+    public bool CanSee(Transform target, Vector3 targetAimPoint)
     {
         if (target == null)
         {
             return false;
         }
 
-        // 计算观察点与目标距离。
+        // 计算观察点到目标瞄准点的距离。
         Vector3 eye = self.position + Vector3.up * 1.2f;
-        Vector3 toTarget = target.position - eye;
+        Vector3 toTarget = targetAimPoint - eye;
         float distance = toTarget.magnitude;
 
         if (distance > sightRange)
@@ -1170,23 +1362,24 @@ public class EnemyPerception
             return false;
         }
 
-        // 跳过过近目标的视锥检查。
-        if (distance > 0.5f)
+        // 检查水平视锥角。
+        Vector3 flatToTarget = new Vector3(toTarget.x, 0f, toTarget.z);
+        if (flatToTarget.sqrMagnitude > 0.25f)
         {
-            float angle = Vector3.Angle(self.forward, new Vector3(toTarget.x, 0f, toTarget.z));
+            float angle = Vector3.Angle(self.forward, flatToTarget);
             if (angle > fieldOfView * 0.5f)
             {
                 return false;
             }
         }
 
-        // 检查视线遮挡。
-        return !Physics.Raycast(eye, toTarget.normalized, distance, obstructionMask, QueryTriggerInteraction.Ignore);
+        // 检查视线路径上的环境遮挡。
+        return !Physics.Raycast(eye, toTarget / distance, distance, obstructionMask, QueryTriggerInteraction.Ignore);
     }
 }
 ```
 
-- [ ] **Step 2: 决策层**
+- [ ] **Step 2: 决策层（门控未就绪时不提前吞开火冷却）**
 
 `Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs`：
 
@@ -1197,35 +1390,38 @@ public class EnemyBrain
 {
     private readonly EnemyPerception perception;
     private readonly EnemyIntentSource intentSource;
-    private readonly float attackRange;
     private readonly float fireInterval;
 
     private float fireCooldown;
 
-    public EnemyBrain(
-        EnemyPerception perception, EnemyIntentSource intentSource, float attackRange, float fireInterval)
+    public EnemyBrain(EnemyPerception perception, EnemyIntentSource intentSource, float fireInterval)
     {
         this.perception = perception;
         this.intentSource = intentSource;
-        this.attackRange = attackRange;
         this.fireInterval = fireInterval;
     }
 
-    public void Tick(Transform target, MechaRuntimeData runtimeData, float deltaTime)
+    public void Tick(
+        Transform target,
+        Vector3 targetAimPoint,
+        MechaRuntimeData runtimeData,
+        float deltaTime,
+        bool canFire = true)
     {
         // 推进开火冷却。
         fireCooldown = Mathf.Max(fireCooldown - deltaTime, 0f);
 
         // 在不可见时清空意图。
-        if (!perception.CanSee(target))
+        if (!perception.CanSee(target, targetAimPoint))
         {
-            runtimeData.Intent = new MechaIntent(Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.None);
+            runtimeData.Intent = new MechaIntent(
+                Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.None);
             return;
         }
 
         MechaIntent move = intentSource.Read(target);
         bool inRange = move.Gear == MoveGear.Idle;
-        bool shouldFire = inRange && fireCooldown <= 0f;
+        bool shouldFire = inRange && canFire && fireCooldown <= 0f;
 
         // 组合移动与开火意图。
         runtimeData.Intent = new MechaIntent(
@@ -1234,9 +1430,9 @@ public class EnemyBrain
             false,
             VerticalIntent.None,
             shouldFire,
-            // 记录本次开火冷却。
             MissileRequest.None);
 
+        // 记录本次开火冷却。
         if (shouldFire)
         {
             fireCooldown = fireInterval;
@@ -1245,103 +1441,18 @@ public class EnemyBrain
 }
 ```
 
-> `inRange` 借 `EnemyIntentSource` 的停止距离判定，避免两处各写一遍距离比较。`AttackRange` 在 `EnemySO` 里与 `StopDistance` 取同一值。
+> 为什么传 `canFire`：敌人以 `Run` 追进 `StopDistance` 当帧，`RunningState` 会切入 `RunStoppingState`，而射击树在 `MechaStoppingState` 期间门控拒收开火边沿；`MechaEnemy` 传入 `MovementStateMachine.CurrentState is MechaIdlingState`（停稳后才允许触发枪械），保证首枪绝不被停步门控白吞。
 
-- [ ] **Step 3: 武器挂载**
+- [ ] **Step 3: 受击硬直**
 
-`Assets/Scrips/Characters/Enemy/Utilities/Weapons/EnemyWeaponMount.cs`：
-
-```csharp
-using UnityEngine;
-
-public class EnemyWeaponMount : MonoBehaviour
-{
-    [field: SerializeField] public Firearm WeaponPrefab { get; private set; }
-
-    public IFirearm Weapon { get; private set; }
-
-    public void Remount()
-    {
-        if (WeaponPrefab == null)
-        {
-            return;
-        }
-
-        // 在挂点实例化武器。
-        Transform socket = FindSocket(transform, WeaponPrefab.SocketName);
-
-        Firearm weapon = Instantiate(WeaponPrefab, socket, false);
-        weapon.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-        Weapon = weapon;
-    }
-
-    private static Transform FindSocket(Transform root, string socketName)
-    {
-        // 查找武器挂点。
-        foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
-        {
-            if (child.name == socketName)
-            {
-                return child;
-            }
-        }
-
-        throw new InvalidOperationException(
-            "角色模型里找不到名为 " + socketName + " 的节点，武器没有挂点。");
-    }
-}
-```
-
-- [ ] **Step 4: 开火出口加到接口**
-
-`IMechaAgent.cs` 加两个成员：
-
-```csharp
-    IFirearm Weapon { get; }
-
-    Vector3 AttackTargetPosition { get; }
-```
-
-`MechaRuntimeData.cs` 加：
-
-```csharp
-    public Vector3 AttackTargetPosition { get; set; }
-```
-
-`MechaPlayer.cs` 加：
-
-```csharp
-    public IFirearm Weapon => WeaponMount.Weapon;
-
-    public Vector3 AttackTargetPosition => RuntimeData.AttackTargetPosition;
-```
-
-`MechaPlayer.Update()` 末尾加一行：
-
-```csharp
-        RuntimeData.AttackTargetPosition = FiringStateMachine.FiringAim != null
-            ? FiringStateMachine.FiringAim.AimPoint
-            : transform.position + transform.forward;
-```
-
-`MechaFireShootingState.Update()` 的开火调用改为：
-
-```csharp
-        fired = true;
-
-        StateMachine.Agent.Weapon?.Fire(StateMachine.Agent.AttackTargetPosition);
-```
-
-- [ ] **Step 5: 受击硬直**
-
-`EnemyHitReceiver.cs` 全文替换为：
+`Assets/Scrips/Characters/Enemy/EnemyHitReceiver.cs` 全文替换为：
 
 ```csharp
 using UnityEngine;
 
 public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
 {
-    [field: Tooltip("命中后禁止移动的秒数。")]
+    [field: Tooltip("命中后禁止行动的秒数。")]
     [field: SerializeField, Min(0f)] public float StaggerDuration { get; private set; } = 0.2f;
 
     private EnemyStats stats;
@@ -1361,26 +1472,29 @@ public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
             return;
         }
 
-        // 结算伤害并进入硬直。
+        // 结算伤害并刷新硬直计时。
         stats.TakeDamage(context.Damage);
         staggerRemaining = StaggerDuration;
     }
 
     private void Update()
     {
-        // 推进硬直计时。
-        staggerRemaining = Mathf.Max(staggerRemaining - Time.deltaTime, 0f);
+        // 推进硬直剩余时间。
+        if (staggerRemaining > 0f)
+        {
+            staggerRemaining = Mathf.Max(staggerRemaining - Time.deltaTime, 0f);
+        }
     }
 }
 ```
 
-- [ ] **Step 6: `EnemySO` 加感知与攻击参数**
+- [ ] **Step 4: `EnemySO` 与 `Enemy.asset` 配置感知及开火参数**
 
 `EnemySO.cs` 在 `StopDistance` 之后追加：
 
 ```csharp
     [field: Header("Perception")]
-    [field: SerializeField] public LayerMask ObstructionMask { get; private set; }
+    [field: SerializeField] public LayerMask ObstructionMask { get; private set; } = 1 << 6;
     [field: SerializeField, Min(0f)] public float SightRange { get; private set; } = 30f;
     [field: SerializeField, Range(0f, 360f)] public float FieldOfView { get; private set; } = 120f;
 
@@ -1388,62 +1502,65 @@ public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
     [field: SerializeField, Min(0.01f)] public float FireInterval { get; private set; } = 1.5f;
 ```
 
-- [ ] **Step 7: `Enemy` 接入 brain 与 mount**
+同步在 `Assets/ScriptableObjects/Characters/Enemy/Enemy.asset` 中确认 `ObstructionMask = 64`（Layer 6 `Environment`）。
 
-`Enemy.cs` 加字段：
+- [ ] **Step 5: `MechaEnemy` 接入感知、决策与射击树**
 
-```csharp
-    private EnemyPerception perception;
-    private EnemyBrain brain;
-    private EnemyWeaponMount weaponMount;
-
-    public IFirearm Weapon => weaponMount != null ? weaponMount.Weapon : null;
-
-    public Vector3 AttackTargetPosition => RuntimeData.AttackTargetPosition;
-```
-
-`Awake()` 中 `intentSource = ...` 之后加：
+`MechaEnemy.cs`：
+- 属性区补 `public MechaFiringStateMachine FiringStateMachine { get; private set; }`，字段区加 `private EnemyPerception perception;` 与 `private EnemyBrain brain;`。
+- `Awake()` 中 `intentSource = ...` 之后加：
 
 ```csharp
         perception = new EnemyPerception(
             transform, EnemyData.ObstructionMask, EnemyData.SightRange, EnemyData.FieldOfView);
-        brain = new EnemyBrain(perception, intentSource, EnemyData.StopDistance, EnemyData.FireInterval);
-        weaponMount = GetComponent<EnemyWeaponMount>();
+        brain = new EnemyBrain(perception, intentSource, EnemyData.FireInterval);
+        FiringStateMachine = new MechaFiringStateMachine(this);
 ```
 
-`Start()` 改为：
+- `Start()` 改为：
 
 ```csharp
     private void Start()
     {
-        // 挂载武器并启动两棵状态机。
-        weaponMount?.Remount();
+        // 挂载武器、构建上半身瞄准约束并启动两棵状态机。
+        WeaponMount?.Remount();
+        FiringStateMachine.BuildAim();
         MovementStateMachine.ChangeState(MovementStateMachine.IdlingState);
-        FiringStateMachine = new MechaFiringStateMachine(this);
         FiringStateMachine.ChangeState(FiringStateMachine.IdlingState);
     }
 ```
 
-> `FiringStateMachine` 需在 `Enemy` 上声明为属性，并在 `Awake` 里置空、`Start` 里构造（`MechaFiringAim` 依赖 `Agent.Animancer`，构造时机与 `MechaPlayer` 一致）。
-
-`Update()` 改为：
+- `Update()` 改为（优先瞄准 `AttackTarget.LockPoint.position`，无 `Targetable` 时退回目标胸口高度 `position + Vector3.up`）：
 
 ```csharp
     private void Update()
     {
-        // 在硬直期间清空意图。
+        // 解析本帧对目标胸口的瞄准点。
+        if (AttackTarget == null && ChaseTarget != null)
+        {
+            AttackTarget = ChaseTarget.GetComponent<Targetable>();
+        }
+
+        Vector3 aimPoint = AttackTarget != null
+            ? AttackTarget.LockPoint.position
+            : ChaseTarget != null
+                ? ChaseTarget.position + Vector3.up
+                : transform.position + transform.forward;
+        RuntimeData.AttackTargetPosition = aimPoint;
+
+        // 在硬直期间清空意图，否则运行决策。
         if (HitReceiver.IsStaggered)
         {
-            RuntimeData.Intent = new MechaIntent(Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.None);
+            RuntimeData.Intent = new MechaIntent(
+                Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.None);
         }
         else
         {
-            brain.Tick(ChaseTarget, RuntimeData, Time.deltaTime);
+            bool canFire = MovementStateMachine.CurrentState is MechaIdlingState;
+            brain.Tick(ChaseTarget, aimPoint, RuntimeData, Time.deltaTime, canFire);
         }
 
-        // 更新攻击目标位置并推进两棵状态机。
-        RuntimeData.AttackTargetPosition = ChaseTarget != null ? ChaseTarget.position : transform.position;
-
+        // 按顺序推进运动与射击状态机。
         MovementStateMachine.HandleInput();
         MovementStateMachine.Update();
         FiringStateMachine.HandleInput();
@@ -1451,21 +1568,25 @@ public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
     }
 ```
 
-- [ ] **Step 8: Play 验证**
+- [ ] **Step 6: `Enemy_YBot.prefab` 挂载 `MechaWeaponMount`**
+
+在 `Enemy_YBot.prefab` 根上添加 `MechaWeaponMount`，`WeaponPrefab` 指向 `Assets/Prefabs/Weapons/Firearm/Firearm_Test.prefab`（若工作树尚未提交该迁移路径则按实际存在的 `Firearm_Test.prefab` 路径绑定）。
+
+- [ ] **Step 7: Play 验证**
 
 进 Play 验证：
-1. 敌人进入 30 米且视锥内才开始追
-2. 距离 ≤ 6 米停下开火
-3. 子弹命中机娘时无伤害（机娘无 `IHitReceiver`），但特效与弹道正确
-4. 敌人被子弹打中时有 0.2 秒硬直
+1. 敌人进入 30 米且视锥内才开始追击
+2. 跑到 ≤ 6 米停稳进入 `IdlingState` 后立即打出第一发（不吞首枪），之后每 1.5s 开火，弹道水平飞向机娘胸口而非脚底地板
+3. 敌人被机娘子弹打中时有 0.2 秒硬直，打满 3 血消失
 
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 9: 提交**
+- [ ] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
-git add -A
-git commit -m "敌人：加入感知、优先级决策与开火"
+git add Assets/Scrips/Characters/Enemy/Utilities/Perception/EnemyPerception.cs Assets/Scrips/Characters/Enemy/Utilities/Perception/EnemyPerception.cs.meta Assets/Scrips/Characters/Enemy/Utilities/Perception.meta Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs.meta Assets/Scrips/Characters/Enemy/MechaEnemy.cs Assets/Scrips/Characters/Enemy/EnemyHitReceiver.cs Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs Assets/ScriptableObjects/Characters/Enemy/Enemy.asset Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git diff --cached --check
+git commit -m "敌人：加入感知、优先级决策、硬直与共用武器开火"
 ```
 
 ---
@@ -1739,15 +1860,14 @@ Unity 里选中 `Player`（层 0），加 `Targetable`、`MechaStats`、`MechaHi
 
 ```csharp
             // 拼接状态与生命值显示。
-            + "状态     : " + player.MovementStateMachine.CurrentStateName + "
-"
+            + "状态     : " + player.MovementStateMachine.CurrentStateName + "\n"
             + "生命     : " + player.Stats.CurrentHealth.ToString("0") + "/" + player.Stats.MaxHealth.ToString("0")
             + (player.IsDown ? "（倒地）" : "");
 ```
 
 - [ ] **Step 9: 跑测试与 Play 验证**
 
-Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore`
+Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
 Expected: 0 error；`MechaCombatTests` 全绿
 
 进 Play 验证：
@@ -1758,24 +1878,25 @@ Expected: 0 error；`MechaCombatTests` 全绿
 
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 10: 提交**
+- [ ] **Step 10: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
-git add -A
+git add Assets/Scrips/Characters/MechaPlayer/Combat/MechaStats.cs Assets/Scrips/Characters/MechaPlayer/Combat/MechaStats.cs.meta Assets/Scrips/Characters/MechaPlayer/Combat/MechaHitReceiver.cs Assets/Scrips/Characters/MechaPlayer/Combat/MechaHitReceiver.cs.meta Assets/Scrips/Characters/MechaPlayer/Combat.meta Assets/Scrips/Characters/MechaPlayer/Data/ScriptableObject/MechaSO.cs Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Debug/MechaDebugHud.cs Assets/Scenes/MechaSandbox.unity Assets/Tests/Editor/MechaCombatTests.cs Assets/Tests/Editor/MechaCombatTests.cs.meta docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git diff --cached --check
 git commit -m "玩家：接入 Targetable 与受击，倒地后关闭运动输入与制导锚点"
 ```
 
 ---
-## Task 8: 导弹意图上移，挂载去角色化
+## Task 8: 导弹意图上移，挂载去角色化并改为显式 `Tick()`
 
 **Files:**
 - Create: `Assets/Scrips/Weapons/Missiles/MissileSocket.cs`
 - Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs`
+- Modify: `Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs`
 - Test: `Assets/Tests/Editor/MechaArchitectureTests.cs`（改写一条护栏）
+- Test: `Assets/Tests/Editor/MissileLauncherTests.cs`（同步更新挂载测试与反射桩）
 
-> **为什么现在做**：这是让敌人能复用导弹的唯一路径。改之前 `MechaMissileMount` 有三处只对机娘成立——`[RequireComponent(typeof(MechaPlayer))]`、`mecha.Input.MechaActions`、`mecha.LockOnDriver.LockOnController.CurrentTarget`；敌人三者都没有。
->
-> **为什么触发走意图**：`FireSalvo` 是「批次」而不是「每帧电平」，但边沿语义与开火完全同型。走 `RuntimeData` 后，玩家的 Q/E 与敌人的决策层写同一个字段，敌人不需要一个假的输入源。
+> **为什么改走宿主显式 `Tick()` 而不是独立 `Update()`**：Unity 同优先级 `MonoBehaviour.Update()` 顺序未定义；若挂载先于宿主执行，读到的是上一帧意图（在玩家刚倒地或敌人刚进硬直当帧仍会把上一帧残留请求打出去）。改为 `public void Tick()` 由宿主 `Update` 末尾显式调用，帧内时序 100% 确定，且玩家双巢与敌人单/双巢共用同一个 `MechaMissileMount`。
 
 - [ ] **Step 1: 写失败的护栏**
 
@@ -1790,6 +1911,7 @@ git commit -m "玩家：接入 Targetable 与受击，倒地后关闭运动输�
         Assert.That(source, Does.Not.Contain("InputSystem"), "导弹触发走 MechaIntent 电平。");
         Assert.That(source, Does.Not.Contain("MechaActions"), "动作表属于输入所有者。");
         Assert.That(source, Does.Not.Contain("LockOnController"), "目标由 IMechaAgent.AttackTarget 给出。");
+        Assert.That(source, Does.Not.Contain("MechaPlayer"), "挂载只依赖 IMechaAgent，供玩家与敌人共用。");
         Assert.That(source, Does.Contain("RuntimeData.Intent.Missile"), "必须消费意图电平。");
     }
 ```
@@ -1797,7 +1919,7 @@ git commit -m "玩家：接入 Targetable 与受击，倒地后关闭运动输�
 - [ ] **Step 2: 跑测试确认失败**
 
 Run Unity Test Runner（EditMode）：`MechaArchitectureTests.MissileMountOnlyReadsIntentAndTarget`
-Expected: FAIL，源码仍含 `InputSystem`
+Expected: FAIL，源码仍含 `InputSystem` 与 `MechaPlayer`
 
 - [ ] **Step 3: 挂点查找上提**
 
@@ -1813,7 +1935,7 @@ public static class MissileSocket
     {
         if (root == null)
         {
-            throw new InvalidOperationException("找不到挂点 " + socketName + "：角色根节点为空。");
+            throw new InvalidOperationException("找不到挂点 " + socketName + "，角色根节点为空。");
         }
 
         Transform found = null;
@@ -1822,7 +1944,6 @@ public static class MissileSocket
         // 遍历层级查找同名挂点。
         foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
         {
-            // 跳过名称不同的节点。
             if (child.name != socketName)
             {
                 continue;
@@ -1837,7 +1958,7 @@ public static class MissileSocket
             }
         }
 
-        // 校验挂点数量。
+        // 校验挂点数量唯一性。
         if (count == 0)
         {
             throw new InvalidOperationException(
@@ -1855,59 +1976,208 @@ public static class MissileSocket
 }
 ```
 
-- [ ] **Step 4: 挂载改读意图**
+- [ ] **Step 4: `MechaMissileMount` 改依赖 `IMechaAgent`、支持单/双巢并暴露 `Tick()`**
 
-`MechaMissileMount.cs` 的改动：
-
-1. 删 `using UnityEngine.InputSystem;`
-2. 删 `OnEnable` / `OnDisable` / `Subscribe` / `Unsubscribe` / `OnLeftStarted` / `OnRightStarted`
-3. `Start` 只保留两侧挂载
-4. 新增 `Update`：
+`Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs` 全文替换为：
 
 ```csharp
-    private void Update()
+using System;
+using UnityEngine;
+
+public class MechaMissileMount : MonoBehaviour
+{
+    [field: Tooltip("左巢的发射器预制体；单巢配置时可只填一侧，但左右不能同时为空。")]
+    [field: SerializeField] public MissileLauncher LeftLauncherPrefab { get; private set; }
+
+    [field: Tooltip("右巢的发射器预制体；单巢配置时可留空。")]
+    [field: SerializeField] public MissileLauncher RightLauncherPrefab { get; private set; }
+
+    [field: Tooltip("左巢挂点节点名，在角色根下按名查找。")]
+    [field: SerializeField] public string LeftSocketName { get; private set; } = "MissileSocket_L";
+
+    [field: Tooltip("右巢挂点节点名，在角色根下按名查找。")]
+    [field: SerializeField] public string RightSocketName { get; private set; } = "MissileSocket_R";
+
+    private IMechaAgent agent;
+    private IMissileLauncher leftLauncher;
+    private IMissileLauncher rightLauncher;
+
+    public MissileRequest ConfiguredSides =>
+        (LeftLauncherPrefab != null ? MissileRequest.Left : MissileRequest.None)
+        | (RightLauncherPrefab != null ? MissileRequest.Right : MissileRequest.None);
+
+    #region Lifecycle
+
+    private void Awake()
     {
-        // 比较并记录导弹请求。
-        MissileRequest request = mecha.RuntimeData.Intent.Missile;
-        MissileRequest pressed = request & ~mecha.RuntimeData.WasMissile;
-        mecha.RuntimeData.WasMissile = request;
+        // 解析同一根对象上的代理宿主。
+        agent = GetComponent<IMechaAgent>();
+        if (agent == null)
+        {
+            throw new InvalidOperationException(name + " 缺少 " + nameof(IMechaAgent) + " 宿主，导弹无法挂载。");
+        }
+    }
+
+    private void Start()
+    {
+        // 校验至少配置了一侧发射器并完成挂载。
+        if (LeftLauncherPrefab == null && RightLauncherPrefab == null)
+        {
+            throw new InvalidOperationException(
+                name + " 的左右两侧都没有指定发射器预制体，导弹挂载无效。");
+        }
+
+        if (LeftLauncherPrefab != null)
+        {
+            leftLauncher = MountLauncher(LeftLauncherPrefab, LeftSocketName, "左");
+        }
+
+        if (RightLauncherPrefab != null)
+        {
+            rightLauncher = MountLauncher(RightLauncherPrefab, RightSocketName, "右");
+        }
+    }
+
+    private void OnDestroy()
+    {
+        // 清理已挂载的发射器对象。
+        if (leftLauncher is Component left)
+        {
+            if (Application.isPlaying)
+            {
+                Destroy(left.gameObject);
+            }
+            else
+            {
+                DestroyImmediate(left.gameObject);
+            }
+        }
+
+        if (rightLauncher is Component right)
+        {
+            if (Application.isPlaying)
+            {
+                Destroy(right.gameObject);
+            }
+            else
+            {
+                DestroyImmediate(right.gameObject);
+            }
+        }
+    }
+
+    #endregion
+
+    #region Dispatch
+
+    public void Tick()
+    {
+        // 比较并记录导弹请求电平。
+        MissileRequest request = agent.RuntimeData.Intent.Missile;
+        MissileRequest pressed = request & ~agent.RuntimeData.WasMissile;
+        agent.RuntimeData.WasMissile = request;
 
         if (pressed == MissileRequest.None)
         {
             return;
         }
 
-        // 按新按下的侧边发射导弹。
-        Targetable target = mecha.AttackTarget;
+        Targetable target = agent.AttackTarget;
 
-        if ((pressed & MissileRequest.Left) != 0)
+        // 发射左侧导弹。
+        if ((pressed & MissileRequest.Left) != 0 && leftLauncher != null)
         {
             leftLauncher.FireSalvo(target);
         }
 
-        if ((pressed & MissileRequest.Right) != 0)
+        // 发射右侧导弹。
+        if ((pressed & MissileRequest.Right) != 0 && rightLauncher != null)
         {
             rightLauncher.FireSalvo(target);
         }
     }
-```
 
-5. `FindSocket` 保留为转发，既有测试与调用点零改动：
+    #endregion
 
-```csharp
+    #region Mounting
+
     public static Transform FindSocket(Transform root, string socketName)
     {
         return MissileSocket.Find(root, socketName);
     }
+
+    private IMissileLauncher MountLauncher(MissileLauncher prefab, string socketName, string side)
+    {
+        if (prefab == null)
+        {
+            string fieldName = side == "右" ? nameof(RightLauncherPrefab) : nameof(LeftLauncherPrefab);
+            throw new InvalidOperationException(
+                name + " 的" + side + "侧没有指定 " + fieldName + "，该侧不会有导弹。");
+        }
+
+        // 在挂点实例化发射器并注入发射者与刚体。
+        Transform socket = MissileSocket.Find(transform.root, socketName);
+        MissileLauncher launcher = Instantiate(prefab, socket, false);
+        launcher.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+        launcher.Initialize(transform.root, agent.Rigidbody);
+        return launcher;
+    }
+
+    #endregion
+}
 ```
 
-6. `MountLauncher` 里 `FindSocket(transform.root, socketName)` 改为 `MissileSocket.Find(transform.root, socketName)`
+- [ ] **Step 5: `MechaPlayer` 显式调用 `MissileMount?.Tick()` 并同步更新 `MissileLauncherTests`**
 
-> `OnDestroy` 原样保留（含 `Application.isPlaying` 分支），`MissileLauncherTests.DestroyingMountDestroysMountedLaunchersButNotLiveMissiles` 依赖它。
+`MechaPlayer.cs`：
+- 属性区加 `public MechaMissileMount MissileMount { get; private set; }`；
+- `ResolveDependencies()` 末尾加 `MissileMount = GetComponent<MechaMissileMount>();`；
+- `Update()` 末尾（`FiringStateMachine.Update();` 之后）加一行 `MissileMount?.Tick();`。
 
-- [ ] **Step 5: 跑测试与 Play 验证**
+`Assets/Tests/Editor/MissileLauncherTests.cs`：
+- `CreateMountHarness()` 中增加 `SetAutoProperty(mecha, "RuntimeData", new MechaRuntimeData());`，并将 `SetPrivateField(mount, "mecha", mecha);` 改为 `SetPrivateField(mount, "agent", mecha);`；
+- 删除不再使用的 `StartedCallbackCount` 反射辅助函数，把 `MountInputForwardsTargetAndRestoresAfterDisable` 替换为边沿测试：
 
-Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore`
+```csharp
+    [Test]
+    public void MountTickFiresOnRisingEdgeAndForwardsTarget()
+    {
+        MountHarness harness = CreateMountHarness();
+
+        // 按下左侧请求触发一次齐射。
+        harness.Mecha.RuntimeData.Intent = new MechaIntent(
+            Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.Left);
+        harness.Mount.Tick();
+        Assert.That(harness.Left.FireCount, Is.EqualTo(1));
+        Assert.That(harness.Left.LastTarget, Is.SameAs(harness.Target));
+        Assert.That(harness.Right.FireCount, Is.Zero);
+
+        // 持续按住左侧不重复齐射。
+        harness.Mount.Tick();
+        Assert.That(harness.Left.FireCount, Is.EqualTo(1));
+
+        // 叠加按下右侧只触发右侧新边沿。
+        harness.Mecha.RuntimeData.Intent = new MechaIntent(
+            Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false,
+            MissileRequest.Left | MissileRequest.Right);
+        harness.Mount.Tick();
+        Assert.That(harness.Left.FireCount, Is.EqualTo(1));
+        Assert.That(harness.Right.FireCount, Is.EqualTo(1));
+        Assert.That(harness.Right.LastTarget, Is.SameAs(harness.Target));
+
+        // 松开后再按下可再次触发。
+        harness.Mecha.RuntimeData.Intent = default;
+        harness.Mount.Tick();
+        harness.Mecha.RuntimeData.Intent = new MechaIntent(
+            Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.Left);
+        harness.Mount.Tick();
+        Assert.That(harness.Left.FireCount, Is.EqualTo(2));
+    }
+```
+
+- [ ] **Step 6: 跑测试与 Play 验证**
+
+Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
 Expected: 0 error
 
 Run Unity Test Runner（EditMode）：`MechaArchitectureTests`、`MissileLauncherTests`
@@ -1921,15 +2191,16 @@ Expected: 全绿
 
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 6: 提交**
+- [ ] **Step 7: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
-git add -A
-git commit -m "导弹：触发改走 MechaIntent 电平，挂点查找上提到共用工具"
+git add Assets/Scrips/Weapons/Missiles/MissileSocket.cs Assets/Scrips/Weapons/Missiles/MissileSocket.cs.meta Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs Assets/Tests/Editor/MechaArchitectureTests.cs Assets/Tests/Editor/MissileLauncherTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git diff --cached --check
+git commit -m "导弹：触发改走宿主显式 Tick 与意图电平，挂载脱离具体玩家类"
 ```
 
 ---
-## Task 9: 护栏扩展
+## Task 9: 护栏扩展与 `AGENTS.md` 同步
 
 **Files:**
 - Modify: `Assets/Tests/Editor/MechaArchitectureTests.cs`
@@ -1943,7 +2214,7 @@ git commit -m "导弹：触发改走 MechaIntent 电平，挂点查找上提到�
     private const string EnemyScriptRoot = "Assets/Scrips/Characters/Enemy";
 ```
 
-- [ ] **Step 2: 三条新护栏**
+- [ ] **Step 2: 五条新护栏**
 
 在 `MechaArchitectureTests.cs` 末尾加：
 
@@ -1951,7 +2222,7 @@ git commit -m "导弹：触发改走 MechaIntent 电平，挂点查找上提到�
     [Test]
     public void EachCharacterStackHasOneVelocityAuthority()
     {
-        // 扫描敌人的速度写入。
+        // 扫描敌人的速度直接赋值。
         Assert.That(
             FilesContainingUnder(EnemyScriptRoot, "linearVelocity ="),
             Is.Empty,
@@ -1996,44 +2267,47 @@ git commit -m "导弹：触发改走 MechaIntent 电平，挂点查找上提到�
 
 - [ ] **Step 3: 跑测试确认通过**
 
-Run Unity Test Runner（EditMode）：`MechaArchitectureTests`
+Run Unity Test Runner（EditMode）：`MechaArchitectureTests`、`CombatArchitectureTests`
 Expected: 全绿
 
 - [ ] **Step 4: 更新 `AGENTS.md`**
 
-在 `### State Machine` 段末尾加：
+1. 在 `### State Machine` 段把 `IMechaAgent` 说明更新为最终形态：
 
 ```markdown
-- `IMechaAgent`（`MechaPlayer/IMechaAgent.cs`）是状态机对宿主的全部要求：
+- `IMechaAgent`（`MechaPlayer/IMechaAgent.cs`）是状态机与共享武器/导弹挂载对宿主的全部要求：
   `Data` / `Rigidbody` / `Animancer` / `Thruster` / `CurveSampler` /
-  `MovementStateMachine` / `RuntimeData` / `Weapon` / `AttackTargetPosition`。
-  两棵状态机只依赖这个接口，`MechaPlayer` 与 `Enemy` 各自实现。
+  `MovementStateMachine` / `RuntimeData` / `AttackTarget` / `Weapon` /
+  `AttackTargetPosition`。两棵状态机只依赖该接口，`MechaPlayer` 与 `MechaEnemy`
+  各自实现（旧 `Enemy.cs` 保留给 `SampleScene` 遗留受击靶不动）。
 - **每棵角色栈各有一棵速度权威树**：`MechaThruster` 是唯一 `linearVelocity`
-  写入点，`MechaMovementState` 是唯一 `MoveRotation` 调用点。敌人复用同一套
-  状态机与推力器，因此规则自动成立；`MechaArchitectureTests` 同时扫描两个角色目录。
+  写入点，`MechaMovementState` 是唯一 `MoveRotation` 调用点。`MechaEnemy` 复用同一套
+  状态机与推力器，规则自动成立；`MechaArchitectureTests` 同时扫描两个角色目录。
 - **决策层与执行层分离**：`EnemyBrain` 只写 `RuntimeData.Intent`，不碰
-  `Rigidbody`；状态不懂「为什么选了我」，只懂「执行 Chase」。
-- **Humanoid 优先于配置**：凡 Humanoid 已定义的（骨骼、部位、朝向关系），
-  一律走 `HumanBodyBones` 与骨骼位置推导，不放 per-model 配置字段。
+  `Rigidbody`；枪械与导弹挂载（`MechaWeaponMount` / `MechaMissileMount`）敌我共用，
+  导弹由组合根 `Update` 显式调用 `Tick()` 消费边沿。
 ```
 
-- [ ] **Step 5: 提交**
+2. 在 `### Weapons and Projectiles` 最后一条（`Hit filtering is geometry, not layers`）补记阵营过滤规则：同阵营（`Targetable.Faction` 非 `None` 且与发射方相同）既不阻挡弹道也不结算伤害，无 `Targetable` 的环境碰撞体对所有阵营均阻挡。
+
+- [ ] **Step 5: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
-git add -A
-git commit -m "测试：扩展架构护栏到敌人栈并更新 AGENTS.md"
+git add Assets/Tests/Editor/MechaArchitectureTests.cs AGENTS.md docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git diff --cached --check
+git commit -m "测试：扩展架构护栏到敌人栈并同步 AGENTS.md"
 ```
 
 ---
 
-## Task 10: 敌人 prefab 生成工具
+## Task 10: 敌人 Prefab 生成工具与场景靶子替换
 
 **Files:**
 - Create: `Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGenerator.cs`
 - Create: `Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGeneratorWindow.cs`
-- Modify: `Assets/Scenes/MechaSandbox.unity`（三个内联敌人替换为 prefab 实例）
+- Modify: `Assets/Scenes/MechaSandbox.unity`（三个内联 `Enemy` 替换为 `Enemy_YBot.prefab` 实例）
 
-- [ ] **Step 1: 生成器**
+- [ ] **Step 1: 生成器（复用右手挂点写入器，支持可选导弹挂载，`try/finally` 防泄漏）**
 
 `Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGenerator.cs`：
 
@@ -2049,125 +2323,127 @@ internal static class EnemyPrefabGenerator
         GameObject modelPrefab,
         MechaSO data,
         EnemySO enemyData,
-        GameObject weaponPrefab,
+        Firearm weaponPrefab,
+        MissileLauncher leftLauncherPrefab,
+        MissileLauncher rightLauncherPrefab,
         int layer,
         string outputPath)
     {
-        // 校验生成参数。
+        // 校验必填生成参数。
         if (modelPrefab == null) throw new ArgumentNullException(nameof(modelPrefab));
         if (data == null) throw new ArgumentNullException(nameof(data));
         if (enemyData == null) throw new ArgumentNullException(nameof(enemyData));
+        if (string.IsNullOrEmpty(outputPath)) throw new ArgumentException("输出路径不能为空。", nameof(outputPath));
 
-        // 创建敌人根对象。
-        GameObject root = new GameObject("Enemy_" + modelPrefab.name);
-        root.layer = layer;
-
-        Rigidbody body = root.AddComponent<Rigidbody>();
-        body.useGravity = false;
-
-        CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
-
-        // 实例化模型并绑定 Animator。
-        GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(modelPrefab, root.transform);
-        model.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-
-        Animator animator = model.GetComponentInChildren<Animator>(true);
-        if (animator == null)
-        {
-            throw new InvalidOperationException(modelPrefab.name + " 内没有 Animator。");
-        }
-
-        AnimancerComponent animancer = root.AddComponent<AnimancerComponent>();
-        SerializedObject animancerObject = new SerializedObject(animancer);
-        animancerObject.FindProperty("_Animator").objectReferenceValue = animator;
-        animancerObject.ApplyModifiedPropertiesWithoutUndo();
-
-        // 装配战斗与武器组件。
-        EnemyStats stats = root.AddComponent<EnemyStats>();
-        EnemyHitReceiver hitReceiver = root.AddComponent<EnemyHitReceiver>();
-        Targetable targetable = root.AddComponent<Targetable>();
-        EnemyWeaponMount mount = root.AddComponent<EnemyWeaponMount>();
-
-        // 配置敌人的序列化引用。
-        Enemy enemy = root.AddComponent<Enemy>();
-        SerializedObject enemyObject = new SerializedObject(enemy);
-        enemyObject.FindProperty("<Data>k__BackingField").objectReferenceValue = data;
-        enemyObject.FindProperty("<EnemyData>k__BackingField").objectReferenceValue = enemyData;
-        enemyObject.FindProperty("<Stats>k__BackingField").objectReferenceValue = stats;
-        enemyObject.FindProperty("<HitReceiver>k__BackingField").objectReferenceValue = hitReceiver;
-        enemyObject.FindProperty("<Targetable>k__BackingField").objectReferenceValue = targetable;
-        enemyObject.ApplyModifiedPropertiesWithoutUndo();
-
+        // 预制体实例化前先按右手骨长规范补齐武器挂点。
         if (weaponPrefab != null)
         {
-            SerializedObject mountObject = new SerializedObject(mount);
-            mountObject.FindProperty("<WeaponPrefab>k__BackingField").objectReferenceValue = weaponPrefab;
-            mountObject.ApplyModifiedPropertiesWithoutUndo();
+            CharacterModelSwitcherSocketWriter.EnsureSocket(modelPrefab, weaponPrefab.SocketName);
         }
 
-        // 按模型高度配置胶囊。
-        float height = MeasureHeight(model);
-        SerializedObject groundingObject = new SerializedObject(enemy);
-        SerializedProperty grounding = groundingObject.FindProperty("<GroundingData>k__BackingField");
-        grounding.FindPropertyRelative("defaultHeight").floatValue = height;
-        grounding.FindPropertyRelative("defaultYCenter").floatValue = height * 0.5f;
-        grounding.FindPropertyRelative("defaultRadius").floatValue = 0.2f;
-        groundingObject.ApplyModifiedPropertiesWithoutUndo();
-
-        MechaCapsuleSizing.Apply(capsule, enemy.GroundingData);
-
-        // 补齐武器和导弹挂点。
-        EnsureSocket(model.transform, "WeaponSocket",
-            FindBone(animator, HumanBodyBones.RightLowerArm), new Vector3(0f, -0.1f, 0.1f));
-        EnsureSocket(model.transform, "MissileSocket_L", model.transform, new Vector3(-0.35f, height * 0.9f, 0f));
-        EnsureSocket(model.transform, "MissileSocket_R", model.transform, new Vector3(0.35f, height * 0.9f, 0f));
-
-        // 创建或复用锁定点。
-        Transform lockPoint = FindChild(model.transform, "LockPoint");
-        if (lockPoint == null)
+        GameObject root = new GameObject("Enemy_" + modelPrefab.name);
+        try
         {
-            GameObject lockObject = new GameObject("LockPoint");
-            lockObject.transform.SetParent(model.transform, false);
-            lockObject.transform.localPosition = new Vector3(0f, height * 0.5f, 0f);
-            lockPoint = lockObject.transform;
+            root.layer = layer;
+
+            // 配置刚体与碰撞胶囊。
+            Rigidbody body = root.AddComponent<Rigidbody>();
+            body.useGravity = false;
+            body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+
+            CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();
+
+            // 实例化嵌套模型预制体并绑定 Animator。
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(modelPrefab, root.transform);
+            model.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
+
+            Animator animator = model.GetComponentInChildren<Animator>(true);
+            if (animator == null)
+            {
+                throw new InvalidOperationException(modelPrefab.name + " 内没有 Animator。");
+            }
+
+            AnimancerComponent animancer = root.AddComponent<AnimancerComponent>();
+            SerializedObject animancerObject = new SerializedObject(animancer);
+            animancerObject.FindProperty("_Animator").objectReferenceValue = animator;
+            animancerObject.ApplyModifiedPropertiesWithoutUndo();
+
+            // 装配受击、锁定与共用武器挂载。
+            EnemyStats stats = root.AddComponent<EnemyStats>();
+            EnemyHitReceiver hitReceiver = root.AddComponent<EnemyHitReceiver>();
+            Targetable targetable = root.AddComponent<Targetable>();
+
+            if (weaponPrefab != null)
+            {
+                MechaWeaponMount weaponMount = root.AddComponent<MechaWeaponMount>();
+                SerializedObject weaponMountObject = new SerializedObject(weaponMount);
+                weaponMountObject.FindProperty("<WeaponPrefab>k__BackingField").objectReferenceValue = weaponPrefab;
+                weaponMountObject.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            if (leftLauncherPrefab != null || rightLauncherPrefab != null)
+            {
+                MechaMissileMount missileMount = root.AddComponent<MechaMissileMount>();
+                SerializedObject missileMountObject = new SerializedObject(missileMount);
+                missileMountObject.FindProperty("<LeftLauncherPrefab>k__BackingField").objectReferenceValue = leftLauncherPrefab;
+                missileMountObject.FindProperty("<RightLauncherPrefab>k__BackingField").objectReferenceValue = rightLauncherPrefab;
+                missileMountObject.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            // 配置 MechaEnemy 序列化引用与身高胶囊参数。
+            MechaEnemy enemy = root.AddComponent<MechaEnemy>();
+            float height = MeasureHeight(model);
+            SerializedObject enemyObject = new SerializedObject(enemy);
+            enemyObject.FindProperty("<Data>k__BackingField").objectReferenceValue = data;
+            enemyObject.FindProperty("<EnemyData>k__BackingField").objectReferenceValue = enemyData;
+            enemyObject.FindProperty("<Stats>k__BackingField").objectReferenceValue = stats;
+            enemyObject.FindProperty("<HitReceiver>k__BackingField").objectReferenceValue = hitReceiver;
+            enemyObject.FindProperty("<Targetable>k__BackingField").objectReferenceValue = targetable;
+
+            SerializedProperty grounding = enemyObject.FindProperty("<GroundingData>k__BackingField");
+            grounding.FindPropertyRelative("defaultHeight").floatValue = height;
+            grounding.FindPropertyRelative("defaultYCenter").floatValue = height * 0.5f;
+            grounding.FindPropertyRelative("defaultRadius").floatValue = 0.2f;
+            enemyObject.ApplyModifiedPropertiesWithoutUndo();
+
+            MechaCapsuleSizing.Apply(capsule, enemy.GroundingData);
+
+            // 在敌人根对象下建立左右导弹挂点。
+            EnsureRootSocket(root.transform, "MissileSocket_L", new Vector3(-0.35f, height * 0.9f, 0f));
+            EnsureRootSocket(root.transform, "MissileSocket_R", new Vector3(0.35f, height * 0.9f, 0f));
+
+            // 保存为预制体资产。
+            PrefabUtility.SaveAsPrefabAsset(root, outputPath);
         }
-
-        SerializedObject targetableObject = new SerializedObject(targetable);
-        targetableObject.FindProperty("lockPoint").objectReferenceValue = lockPoint;
-        targetableObject.ApplyModifiedPropertiesWithoutUndo();
-
-        // 保存并清理 prefab 编辑对象。
-        PrefabUtility.SaveAsPrefabAsset(root, outputPath);
-        UnityEngine.Object.DestroyImmediate(root);
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(root);
+        }
 
         AssetDatabase.Refresh();
     }
 
-    private static void EnsureSocket(Transform model, string socketName, Transform parent, Vector3 localPosition)
+    private static void EnsureRootSocket(Transform root, string socketName, Vector3 localPosition)
     {
-        // 保留已配置的挂点。
-        if (FindChild(model, socketName) != null)
+        // 在根层级下创建导弹挂点。
+        Transform existing = root.Find(socketName);
+        if (existing != null)
         {
             return;
         }
 
         GameObject socket = new GameObject(socketName);
-        socket.transform.SetParent(parent != null ? parent : model, false);
+        socket.transform.SetParent(root, false);
         socket.transform.localPosition = localPosition;
-    }
-
-    private static Transform FindBone(Animator animator, HumanBodyBones bone)
-    {
-        return animator != null ? animator.GetBoneTransform(bone) : null;
     }
 
     private static float MeasureHeight(GameObject model)
     {
-        // 测量所有渲染器的总高度。
+        // 测量模型所有渲染器的总高度。
         Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
         if (renderers.Length == 0)
         {
-            throw new InvalidOperationException(model.name + " 内没有 Renderer，无法量身高。");
+            throw new InvalidOperationException(model.name + " 内没有 Renderer，无法测量身高。");
         }
 
         Bounds bounds = renderers[0].bounds;
@@ -2177,19 +2453,6 @@ internal static class EnemyPrefabGenerator
         }
 
         return bounds.size.y;
-    }
-
-    private static Transform FindChild(Transform root, string name)
-    {
-        foreach (Transform child in root.GetComponentsInChildren<Transform>(true))
-        {
-            if (child.name == name)
-            {
-                return child;
-            }
-        }
-
-        return null;
     }
 }
 ```
@@ -2207,7 +2470,9 @@ internal class EnemyPrefabGeneratorWindow : EditorWindow
     private GameObject modelPrefab;
     private MechaSO data;
     private EnemySO enemyData;
-    private GameObject weaponPrefab;
+    private Firearm weaponPrefab;
+    private MissileLauncher leftLauncherPrefab;
+    private MissileLauncher rightLauncherPrefab;
     private int layer = 8;
     private string outputPath = "Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab";
 
@@ -2219,86 +2484,82 @@ internal class EnemyPrefabGeneratorWindow : EditorWindow
 
     private void OnGUI()
     {
-        // 绘制生成参数。
+        // 绘制生成参数输入项。
         modelPrefab = (GameObject)EditorGUILayout.ObjectField("模型 Prefab", modelPrefab, typeof(GameObject), false);
         data = (MechaSO)EditorGUILayout.ObjectField("MechaSO", data, typeof(MechaSO), false);
         enemyData = (EnemySO)EditorGUILayout.ObjectField("EnemySO", enemyData, typeof(EnemySO), false);
-        weaponPrefab = (GameObject)EditorGUILayout.ObjectField("武器 Prefab", weaponPrefab, typeof(GameObject), false);
+        weaponPrefab = (Firearm)EditorGUILayout.ObjectField("武器 Prefab", weaponPrefab, typeof(Firearm), false);
+        leftLauncherPrefab = (MissileLauncher)EditorGUILayout.ObjectField(
+            "左导弹巢（可选）", leftLauncherPrefab, typeof(MissileLauncher), false);
+        rightLauncherPrefab = (MissileLauncher)EditorGUILayout.ObjectField(
+            "右导弹巢（可选）", rightLauncherPrefab, typeof(MissileLauncher), false);
         layer = EditorGUILayout.IntField("Layer", layer);
         outputPath = EditorGUILayout.TextField("输出路径", outputPath);
 
-        // 按当前参数生成敌人。
+        // 按当前参数生成敌人预制体。
         if (GUILayout.Button("生成"))
         {
-            EnemyPrefabGenerator.Generate(modelPrefab, data, enemyData, weaponPrefab, layer, outputPath);
+            EnemyPrefabGenerator.Generate(
+                modelPrefab,
+                data,
+                enemyData,
+                weaponPrefab,
+                leftLauncherPrefab,
+                rightLauncherPrefab,
+                layer,
+                outputPath);
         }
     }
 }
 ```
 
-- [ ] **Step 3: 用工具生成一个 prefab**
+- [ ] **Step 3: 用工具重新生成并对比验证 `Enemy_YBot.prefab`**
 
-菜单 `Tools → Characters → Enemy Prefab Generator`，填：
-- 模型 Prefab：`Y Bot`
-- MechaSO：`Enemy_Mecha`
-- EnemySO：`Enemy`
-- 武器 Prefab：`Firearm_Test`
-- Layer：8
-- 输出路径：`Assets/Prefabs/Characters/Enemies/Enemy_YBot_Generated.prefab`
+调用 `EnemyPrefabGenerator.Generate`（模型 `Y Bot.prefab`、`Enemy_Mecha.asset`、`Enemy.asset`、武器 `Assets/Prefabs/Weapons/Firearm/Firearm_Test.prefab`、导弹暂留空、Layer `8`），确认：
+1. `Y Bot.prefab` 内无新增重复 `WeaponSocket`，`MissileSocket_L/R` 挂在 `Enemy_YBot` 根下
+2. `GroundingData` 身高参数与胶囊尺寸一致
+3. Play 中移动、停步、开火、硬直、死亡消失与手工版一致
 
-点「生成」。
+- [ ] **Step 4: 替换 `MechaSandbox` 三个内联敌人**
 
-- [ ] **Step 4: 对比验证**
+在 `MechaSandbox` 里（**不动 `SampleScene.unity`**）：
+1. 记录三个内联敌人的位置：`(3.13, 0, 0)`、`(-3, 0, 8)`、`(3, 0, 8)`
+2. 删除三个内联 `Enemy` 对象
+3. 用 `PrefabUtility.InstantiatePrefab` 放入三个 `Enemy_YBot.prefab` 实例，设回原位置，命名为 `Enemy` / `Enemy (Left)` / `Enemy (Right)`
 
-把生成的 prefab 拖进场景，与 Task 5 手工搭的对比：
-1. 组件数量与类型一致
-2. `GroundingData` 三个默认值一致
-3. `LockPoint` 位置一致
-4. Play 中行为一致
-
-删除对比用的临时实例。
-
-- [ ] **Step 5: 替换场景三个内联敌人**
-
-在 `MechaSandbox` 里：
-1. 记录三个内联敌人的位置：`(3.13,0,0)`、`(-3,0,8)`、`(3,0,8)`
-2. 删除三个内联对象
-3. 拖入三个 `Enemy_YBot.prefab` 实例，分别设位置，重命名为 `Enemy` / `Enemy (Left)` / `Enemy (Right)`
-
-- [ ] **Step 6: 验证场景 diff**
+- [ ] **Step 5: 验证场景 diff 与测试**
 
 ```bash
 cd D:/data/code/Unity/Project/ARPG-mecha
 git diff --numstat Assets/Scenes/MechaSandbox.unity
 ```
 
-Expected: 增删行数在几百行内；**不出现 65 根骨骼逐个展开**（若出现说明用了 `Object.Instantiate`，必须回退重做）。
+Expected: 删除旧内联展开节点、只新增三个 `PrefabInstance`（**绝不出现 65 根骨骼逐个展开**）；`CombatArchitectureTests.SampleSceneUsesEnemyComposition` 仍全绿。
 
-- [ ] **Step 7: Play 验证**
+- [ ] **Step 6: Play 验证**
 
-进 Play，三个敌人行为与 Task 5 一致。
-退出 Play 并回读 `is_playing == false`。
+进 Play，三个敌人各自感知、追击、停步开火且互不挡弹/互不误伤（Task 4 阵营生效）。退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 8: 提交**
+- [ ] **Step 7: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
-git add -A
-git commit -m "敌人：新增 prefab 生成工具，场景敌人改为 prefab 实例"
+git add Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGenerator.cs Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGenerator.cs.meta Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGeneratorWindow.cs Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGeneratorWindow.cs.meta Assets/Scrips/Characters/Enemy/Editor.meta Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab Assets/Scenes/MechaSandbox.unity docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git diff --cached --check
+git commit -m "敌人：新增 prefab 生成工具并将 MechaSandbox 靶子替换为实例"
 ```
 
 ---
-## Task 11: 敌人导弹
+## Task 11: 敌人接入共用导弹挂载
 
 **Files:**
-- Create: `Assets/Scrips/Characters/Enemy/Utilities/Weapons/EnemyMissileMount.cs`
-- Modify: `Assets/Scrips/Characters/Enemy/Enemy.cs`
 - Modify: `Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs`
 - Modify: `Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs`
+- Modify: `Assets/Scrips/Characters/Enemy/MechaEnemy.cs`
+- Modify: `Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab`（经生成器绑定单侧 `MissileLauncher_Mk12.prefab`）
+- Modify: `Assets/Tests/Editor/MissileAssetTests.cs`（玩家双巢断言按 `MechaPlayer` 过滤）
 - Test: `Assets/Tests/Editor/EnemyBrainTests.cs`（新建）
 
-> **前置**：Task 4（阵营）必须先完成，否则导弹会穿过友军判定失效、把身边敌人一起炸掉；Task 8（意图上移）让 `MechaIntent` 有了 `Missile` 通道；Task 5/6 之后敌人才跑得动、打得响。
->
-> **不复用 `MechaMissileMount`**：它 `[RequireComponent(typeof(MechaPlayer))]` 且用 `mecha.Rigidbody`。能共享的部分（`MissileLauncher`、`Missile`、`MissileSocket.Find`）已经全部抽出，这里只写挂载与目标转发。
+> **零重复挂载组件**：Task 8 已让 `MechaMissileMount` 依赖 `IMechaAgent` 并支持单/双巢可空配置，这里直接给 `Enemy_YBot.prefab` 挂 `MechaMissileMount`（仅配左巢 `MissileLauncher_Mk12`），`EnemyBrain` 读取 `MissileMount.ConfiguredSides` 按实际可用侧请求齐射（单巢固定请求该侧，双巢左右交替）。
 
 - [ ] **Step 1: 写失败的测试**
 
@@ -2316,44 +2577,83 @@ public class EnemyBrainTests
     [TearDown]
     public void TearDown()
     {
-        Object.DestroyImmediate(self);
-        Object.DestroyImmediate(target);
+        if (self != null) Object.DestroyImmediate(self);
+        if (target != null) Object.DestroyImmediate(target);
     }
 
     [Test]
-    public void Brain_RequestsMissileOnIntervalAndAlternatesSides()
+    public void Brain_AlternatesSidesWhenBothPodsConfigured()
     {
         EnemyBrain brain = CreateBrain(missileInterval: 6f);
         MechaRuntimeData data = new MechaRuntimeData();
+        MissileRequest both = MissileRequest.Left | MissileRequest.Right;
 
-        // 请求第一轮左侧齐射。
-        brain.Tick(target.transform, data, 0.016f);
-        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Left), "首发用左侧。");
+        // 首发请求左侧齐射。
+        brain.Tick(target.transform, target.transform.position, data, 0.016f, true, both);
+        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Left));
 
-        // 在冷却期间不再请求。
-        data.WasMissile = MissileRequest.None;
-        brain.Tick(target.transform, data, 0.016f);
-        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.None), "冷却内不重复齐射。");
+        // 冷却期间不再请求。
+        brain.Tick(target.transform, target.transform.position, data, 0.016f, true, both);
+        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.None));
 
-        // 等待冷却后请求右侧齐射。
+        // 冷却结束后交替请求右侧齐射。
         for (float t = 0f; t < 6.1f; t += 0.1f)
         {
-            brain.Tick(target.transform, data, 0.1f);
+            brain.Tick(target.transform, target.transform.position, data, 0.1f, true, both);
         }
 
-        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Right), "第二轮用右侧。");
+        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Right));
     }
 
     [Test]
-    public void Brain_DoesNotRequestMissileWithoutSight()
+    public void Brain_SingleLeftPodAlwaysRequestsLeft()
     {
         EnemyBrain brain = CreateBrain(missileInterval: 6f);
         MechaRuntimeData data = new MechaRuntimeData();
 
-        // 将目标移到视锥外。
-        target.transform.position = new Vector3(0f, 0f, -5f);
+        // 单左巢首发与次发都请求左侧。
+        brain.Tick(target.transform, target.transform.position, data, 0.016f, true, MissileRequest.Left);
+        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Left));
 
-        brain.Tick(target.transform, data, 0.016f);
+        for (float t = 0f; t < 6.1f; t += 0.1f)
+        {
+            brain.Tick(target.transform, target.transform.position, data, 0.1f, true, MissileRequest.Left);
+        }
+
+        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Left));
+    }
+
+    [Test]
+    public void Brain_DoesNotConsumeGunCooldownWhileCannotFire()
+    {
+        EnemyBrain brain = CreateBrain(missileInterval: 6f);
+        MechaRuntimeData data = new MechaRuntimeData();
+
+        // 停步门控期间不开枪且保留首发冷却。
+        brain.Tick(target.transform, target.transform.position, data, 0.016f, canFire: false, MissileRequest.None);
+        Assert.That(data.Intent.FireHeld, Is.False);
+
+        // 停稳解除门控后立即打出首枪。
+        brain.Tick(target.transform, target.transform.position, data, 0.016f, canFire: true, MissileRequest.None);
+        Assert.That(data.Intent.FireHeld, Is.True);
+    }
+
+    [Test]
+    public void Brain_DoesNotRequestWeaponsWithoutSight()
+    {
+        EnemyBrain brain = CreateBrain(missileInterval: 6f);
+        MechaRuntimeData data = new MechaRuntimeData();
+
+        // 将目标移到背后视锥外。
+        target.transform.position = new Vector3(0f, 1f, -5f);
+
+        brain.Tick(
+            target.transform,
+            target.transform.position,
+            data,
+            0.016f,
+            true,
+            MissileRequest.Left | MissileRequest.Right);
 
         Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.None));
         Assert.That(data.Intent.FireHeld, Is.False);
@@ -2361,27 +2661,27 @@ public class EnemyBrainTests
 
     private EnemyBrain CreateBrain(float missileInterval)
     {
-        // 创建可见的追击目标。
+        // 创建朝向目标的观察者与追击目标。
         self = new GameObject("Self");
         self.transform.position = Vector3.zero;
 
         target = new GameObject("Target");
-        target.transform.position = new Vector3(0f, 0f, 3f);
+        target.transform.position = new Vector3(0f, 1f, 3f);
 
         Physics.SyncTransforms();
 
         EnemyPerception perception = new EnemyPerception(self.transform, 0, 30f, 120f);
         EnemyIntentSource intentSource = new EnemyIntentSource(self.transform, 6f);
 
-        return new EnemyBrain(perception, intentSource, 6f, 1.5f, missileInterval);
+        return new EnemyBrain(perception, intentSource, 1.5f, missileInterval);
     }
 }
 ```
 
 - [ ] **Step 2: 跑测试确认失败**
 
-Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore`
-Expected: FAIL，`CS1729`（`EnemyBrain` 没有 5 个参数的构造函数）
+Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
+Expected: FAIL，`CS1729`（`EnemyBrain` 尚无 4 参构造与 `availableMissiles` 参数）
 
 - [ ] **Step 3: `EnemySO` 加导弹间隔**
 
@@ -2393,30 +2693,50 @@ Expected: FAIL，`CS1729`（`EnemyBrain` 没有 5 个参数的构造函数）
     [field: SerializeField, Min(5f)] public float MissileInterval { get; private set; } = 6f;
 ```
 
-- [ ] **Step 4: 决策层产出导弹请求**
+- [ ] **Step 4: `EnemyBrain` 按实际可用侧产出导弹请求**
 
-`EnemyBrain.cs` 加字段：
+`Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs` 全文替换为：
 
 ```csharp
+using UnityEngine;
+
+public class EnemyBrain
+{
+    private readonly EnemyPerception perception;
+    private readonly EnemyIntentSource intentSource;
+    private readonly float fireInterval;
     private readonly float missileInterval;
 
+    private float fireCooldown;
     private float missileCooldown;
     private MissileRequest nextMissileSide = MissileRequest.Left;
-```
 
-构造函数签名改为 5 参（末尾加 `float missileInterval`）并赋值。
-
-`Tick` 全文替换为：
-
-```csharp
-    public void Tick(Transform target, MechaRuntimeData runtimeData, float deltaTime)
+    public EnemyBrain(
+        EnemyPerception perception,
+        EnemyIntentSource intentSource,
+        float fireInterval,
+        float missileInterval = 6f)
     {
-        // 分别推进开火与导弹冷却。
+        this.perception = perception;
+        this.intentSource = intentSource;
+        this.fireInterval = fireInterval;
+        this.missileInterval = missileInterval;
+    }
+
+    public void Tick(
+        Transform target,
+        Vector3 targetAimPoint,
+        MechaRuntimeData runtimeData,
+        float deltaTime,
+        bool canFire = true,
+        MissileRequest availableMissiles = MissileRequest.None)
+    {
+        // 分别推进枪械与导弹冷却。
         fireCooldown = Mathf.Max(fireCooldown - deltaTime, 0f);
-        // 在失去视野时清空意图。
         missileCooldown = Mathf.Max(missileCooldown - deltaTime, 0f);
 
-        if (!perception.CanSee(target))
+        // 在不可见时清空本帧意图。
+        if (!perception.CanSee(target, targetAimPoint))
         {
             runtimeData.Intent = new MechaIntent(
                 Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.None);
@@ -2425,145 +2745,94 @@ Expected: FAIL，`CS1729`（`EnemyBrain` 没有 5 个参数的构造函数）
 
         MechaIntent move = intentSource.Read(target);
         bool inRange = move.Gear == MoveGear.Idle;
-        bool shouldFire = inRange && fireCooldown <= 0f;
+        bool shouldFire = inRange && canFire && fireCooldown <= 0f;
 
-        // 交替请求两侧导弹。
+        // 按实际配置的发射器侧边请求齐射。
         MissileRequest missile = MissileRequest.None;
-        if (inRange && missileCooldown <= 0f)
+        if (inRange && availableMissiles != MissileRequest.None && missileCooldown <= 0f)
         {
-            missile = nextMissileSide;
-            nextMissileSide = nextMissileSide == MissileRequest.Left
-                ? MissileRequest.Right
-                : MissileRequest.Left;
+            missile = PickNextSide(availableMissiles);
             missileCooldown = missileInterval;
         }
 
+        // 组合本帧移动、开火与导弹意图。
         runtimeData.Intent = new MechaIntent(
             inRange ? Vector3.zero : move.Move,
             inRange ? MoveGear.Idle : move.Gear,
             false,
             VerticalIntent.None,
-            // 组合移动、开火与导弹意图。
             shouldFire,
             missile);
 
+        // 记录本次枪械开火冷却。
         if (shouldFire)
         {
             fireCooldown = fireInterval;
         }
     }
-```
 
-> `fireCooldown`（Task 6 已有）与 `missileCooldown`（本次新增）分开计时：两者节奏差四倍，共用一份冷却会让导弹被枪的节奏拖慢。
-
-- [ ] **Step 5: 敌人导弹挂载**
-
-`Assets/Scrips/Characters/Enemy/Utilities/Weapons/EnemyMissileMount.cs`：
-
-```csharp
-using System;
-using UnityEngine;
-
-[RequireComponent(typeof(Enemy))]
-public class EnemyMissileMount : MonoBehaviour
-{
-    [field: Tooltip("发射器预制体；必须指定，缺失时启动抛错。")]
-    [field: SerializeField] public MissileLauncher LauncherPrefab { get; private set; }
-
-    [field: Tooltip("挂点节点名，在角色根下按名查找。")]
-    [field: SerializeField] public string SocketName { get; private set; } = "MissileSocket_L";
-
-    private Enemy owner;
-    private IMissileLauncher launcher;
-
-    public IMissileLauncher Launcher => launcher;
-
-    private void Awake()
+    private MissileRequest PickNextSide(MissileRequest available)
     {
-        // 获取宿主引用。
-        owner = GetComponent<Enemy>();
-    }
-
-    private void Start()
-    {
-        Mount();
-    }
-
-    private void Mount()
-    {
-        // 校验并创建发射器。
-        if (LauncherPrefab == null)
+        // 单侧配置固定返回该侧，双侧配置交替返回。
+        if (available == (MissileRequest.Left | MissileRequest.Right))
         {
-            throw new InvalidOperationException(name + " 没有指定 " + nameof(LauncherPrefab) + "，该敌人不会有导弹。");
+            MissileRequest chosen = nextMissileSide;
+            nextMissileSide = nextMissileSide == MissileRequest.Left
+                ? MissileRequest.Right
+                : MissileRequest.Left;
+            return chosen;
         }
 
-        Transform socket = MissileSocket.Find(transform.root, SocketName);
-        MissileLauncher instance = Instantiate(LauncherPrefab, socket, false);
-        instance.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-        instance.Initialize(transform.root, owner.Rigidbody);
-        launcher = instance;
-    }
-
-    private void Update()
-    {
-        // 比较并记录导弹请求。
-        MissileRequest request = owner.RuntimeData.Intent.Missile;
-        MissileRequest pressed = request & ~owner.RuntimeData.WasMissile;
-        owner.RuntimeData.WasMissile = request;
-
-        if (pressed == MissileRequest.None || launcher == null)
-        {
-            return;
-        }
-
-        // 向当前目标齐射。
-        launcher.FireSalvo(owner.AttackTarget);
+        return (available & MissileRequest.Left) != 0 ? MissileRequest.Left : MissileRequest.Right;
     }
 }
 ```
 
-- [ ] **Step 6: `Enemy` 接挂载与目标出口**
+- [ ] **Step 5: `MechaEnemy` 接入共用 `MechaMissileMount` 并显式 `Tick()`**
 
-`Enemy.cs` 加属性：
+`MechaEnemy.cs`：
+- 属性区加 `public MechaMissileMount MissileMount { get; private set; }`；
+- `Awake()` 中加 `MissileMount = GetComponent<MechaMissileMount>();`，并将 `new EnemyBrain(...)` 扩为 4 参传入 `EnemyData.MissileInterval`；
+- `Update()` 中给 `brain.Tick(...)` 传入 `MissileMount != null ? MissileMount.ConfiguredSides : MissileRequest.None`，并在 `FiringStateMachine.Update();` 之后追加一行 `MissileMount?.Tick();`。
+
+- [ ] **Step 6: 重新生成 `Enemy_YBot.prefab`（绑定左导弹巢）并同步 `MissileAssetTests`**
+
+1. 调用 `EnemyPrefabGenerator.Generate`，左导弹巢传入 `Assets/Prefabs/Weapons/Missiles/MissileLauncher_Mk12.prefab`（右巢传 `null`），覆写 `Enemy_YBot.prefab`（场景三个 prefab 实例自动继承该挂载）。
+2. 在 `Assets/Tests/Editor/MissileAssetTests.cs` 的 `SceneHasOneMountWithMatchingLauncherReferences` 中，把原本全场景搜 `MechaMissileMount` 断言唯一（会因敌人也挂 `MechaMissileMount` 而变红）改为定位场景唯一的 `MechaPlayer` 并验证其上的双巢 `MechaMissileMount`：
 
 ```csharp
-    public EnemyMissileMount MissileMount { get; private set; }
+            MechaPlayer[] players = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<MechaPlayer>(true)).ToArray();
+            Assert.That(players, Has.Length.EqualTo(1));
 
-    public Targetable AttackTarget => ChaseTarget != null ? ChaseTarget.GetComponent<Targetable>() : null;
+            MechaPlayer player = players[0];
+            MechaMissileMount playerMount = player.GetComponent<MechaMissileMount>();
+            Assert.That(playerMount, Is.Not.Null);
+            Assert.That(AssetDatabase.GetAssetPath(playerMount.LeftLauncherPrefab), Is.EqualTo(LauncherPath));
+            Assert.That(AssetDatabase.GetAssetPath(playerMount.RightLauncherPrefab), Is.EqualTo(LauncherPath));
+            Assert.That(playerMount.LeftSocketName, Is.EqualTo("MissileSocket_L"));
+            Assert.That(playerMount.RightSocketName, Is.EqualTo("MissileSocket_R"));
 ```
 
-`Awake` 里 `weaponMount = GetComponent<EnemyWeaponMount>();` 之后加：
+- [ ] **Step 7: 跑测试与 Play 验证**
 
-```csharp
-        MissileMount = GetComponent<EnemyMissileMount>();
-```
-
-> 挂载在 `EnemyMissileMount.Start` 里完成，与 `Enemy.Start` 的先后无所谓：它只读 `RuntimeData`，而后者在 `Awake` 就已就绪。
-
-- [ ] **Step 7: prefab 补挂点与组件**
-
-`Tools → Characters → Enemy Prefab Generator` 重新生成 `Enemy_YBot.prefab`（Task 10 已补 `MissileSocket_L/R` 与 `WeaponSocket`），然后在 Inspector 里把 `EnemyMissileMount.LauncherPrefab` 指向 `MissileLauncher_Mk12.prefab`，`SocketName` 保持 `MissileSocket_L`。
-
-> 敌人只挂一个导弹巢：左右交替的 `MissileRequest` 最终都落到同一个发射器，`MissileLauncher.FireSalvo` 在非 `Ready` 时静默 return，所以 `MissileInterval` 必须 ≥ 6s。
-
-- [ ] **Step 8: 跑测试与 Play 验证**
-
-Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore`
-Expected: 0 error；`EnemyBrainTests` 全绿
+Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
+Expected: 0 error；`EnemyBrainTests`、`MissileAssetTests`、`MissileLauncherTests` 全绿
 
 进 Play 验证：
-1. 敌人进入射程后先开枪，约 6 秒后放一套齐射
-2. 导弹追着机娘转，命中时机娘掉血（Task 7 已接）
-3. 任一敌人放导弹，**不会**炸伤旁边的敌人（Task 4 的阵营在起作用）
-4. 机娘倒地后导弹冻结最后位置
+1. 敌人进入射程停稳后立即开枪并放首轮左巢导弹齐射，之后每 6 秒齐射一轮
+2. 导弹制导追向机娘胸口，命中掉血 35
+3. 任一敌人的弹丸与导弹穿过同伴不误伤也不挡弹
+4. 机娘倒地后在飞导弹冻结最后位置；敌人被打死后立即消失且不再发射导弹
 
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 9: 提交**
+- [ ] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
-git add -A
-git commit -m "敌人：加入导弹挂载与决策层齐射请求"
+git add Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs Assets/Scrips/Characters/Enemy/MechaEnemy.cs Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab Assets/Tests/Editor/EnemyBrainTests.cs Assets/Tests/Editor/EnemyBrainTests.cs.meta Assets/Tests/Editor/MissileAssetTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git diff --cached --check
+git commit -m "敌人：接入共用 MechaMissileMount 与决策层导弹齐射"
 ```
 
 ## Task 12: 重写机娘栈注释
@@ -2811,7 +3080,7 @@ git commit -m "重构：统一机娘栈注释风格"
 - 红测证据：新增护栏先命中 `MechaFiringStateMachine.cs`、`MechaMovementStateMachine.cs`；实现后 16 个 `MechaArchitectureTests` 全绿。
 - 验证：`dotnet build Assembly-CSharp-Editor.csproj --no-restore` 0 error；Unity EditMode 全量 314 例 = 310 通过 / 3 个既有失败 / 1 跳过。
 - Play 只完成启动与静止冒烟：机娘正常落地并显示 Idle，Console 0 error，已截图并退出，`is_playing == false`。走/跑/停/冲刺/飞行/落地与锁定手感未人工验证，Step 9 不勾选。
-- 已执行：Step 10 按授权独立提交。
+- 已执行：Step 10 按授权独立提交（`ea4e4dd`）。
 
 #### Task 12
 
@@ -2822,39 +3091,22 @@ git commit -m "重构：统一机娘栈注释风格"
 ## 自检
 
 **规格覆盖**：
-- §2 A/B（Animancer + MechaSO）→ Task 5 Step 4/5
-- §2 C（射击树复用 + Humanoid）→ Task 3（解耦）+ Task 6（复用）
-- §2 D（Intent 上移）→ Task 2 + Task 3
-- §2 E（导弹）→ **本轮修订**：Task 1（`Missile` 电平）+ Task 2（`AttackTarget`）+ Task 8（玩家触发上移）+ Task 11（敌人导弹）
-- §2 F（敌人 prefab）→ Task 5 Step 5 + Task 10
-- §2 G（GroundFloat）→ Task 5 Step 3 的 `MechaThruster` 构造
-- §3.1 `IMechaAgent` → Task 2 Step 3
-- §3.2 `MechaRuntimeData` → Task 1 Step 5
-- §3.3 输入采集在宿主 → Task 3 Step 4
-- §3.4 射击树电平 → Task 3 Step 5
-- §4.2 组合根 → Task 5 Step 3
-- §4.4 分层 → Task 6 Step 2
-- §4.5 敌人开火 → Task 6 Step 4
-- §5 prefab 结构 → Task 5 Step 5 + Task 10 Step 1
-- 新增（原设计未覆盖）：敌我归属 → Task 4
-- 新增（原设计未覆盖）：玩家可被打 → Task 7
-- 注释只保留一句话块说明 → Task 12
+- §2 A（Animancer + 复制 `Mecha.asset` 生成 `Enemy_Mecha.asset`）→ Task 5 Step 4/5
+- §2 B（保留旧 `Enemy.cs`，新建 `MechaEnemy`）→ Task 5 Step 3
+- §2 C（射击树复用 + `MechaFiringAim` 改吃 `IMechaAgent` 敌我共用）→ Task 3 Step 5/6 + Task 6 Step 5
+- §2 D（Intent 上移 + `WasFireHeld` 归基类）→ Task 3 Step 4/5/6
+- §2 E/F（枪械与导弹挂载去角色化共用 + 导弹显式 `Tick()`）→ Task 3 Step 6 + Task 8 + Task 11
+- §2 G（阵营并入 `Targetable` + 玩家受击）→ Task 4 + Task 7
+- §2 H（敌人 prefab 与生成器）→ Task 5 Step 5 + Task 10
+- §2 I（敌人死亡 `SetAvailable(false)` + `SetActive(false)`）→ Task 5 Step 3
+- 架构护栏与 `AGENTS.md` → Task 3 Step 1 + Task 8 Step 1 + Task 9
+- 注释风格统一与零逻辑变更校验 → Task 12
 
-**本轮修订（2026-12-03）**：初稿明确「导弹不做」。补入时发现三个必须先解决的问题，因此拆出四个新 Task：
+**2026-12-04 复审修订要点**：
+1. **消除敌人开火首帧 NRE、姿势偏左 90° 与状态机强转**：`MechaFiringAim` 改依赖 `IMechaAgent`（读 `AttackTargetPosition` 与 `Rigidbody.transform`），留归 `MechaFiringStateMachine` 与相机解耦并供敌我共用；`IMechaAgent` 在 Task 3 一次性收敛为最终 10 成员，`StateMachine/` 下零 `MechaPlayer` 引用。
+2. **保护 `SampleScene` 遗留栈与测试**：`Enemy.cs` 零改动，机娘栈敌人独立为 `MechaEnemy.cs`；`Enemy_Mecha.asset` 通过复制 `Mecha.asset` 继承全套剪辑、烘焙停步曲线与 `UpperBodyMask`。
+3. **武器与导弹挂载敌我共用、时序确定**：取消重复的 `EnemyWeaponMount` / `EnemyMissileMount`；`MechaMissileMount` 依赖 `IMechaAgent`、支持单/双巢可空配置，改由组合根 `Update` 显式调用 `Tick()`，同步更新 `MissileLauncherTests` 与 `MissileAssetTests`。
+4. **控制流与几何修正**：`WasFireHeld` 上移到 `MechaFireState.HandleInput()`；`EnemyBrain.Tick` 接收 `canFire` 防止进射程切停步时白吞首枪冷却，并按 `ConfiguredSides` 请求导弹；感知视线与瞄准点统一优先指向目标胸口 `LockPoint`；武器挂点复用 `CharacterModelSwitcherSocketWriter.EnsureSocket`（`RightHand + hand.up` 口径），导弹挂点归敌人根下。
+5. **代码与提交流程卫生**：修复 Task 7 字符串跨行 `CS1010` 与 4 处错位注释；Task 3–12 全部改为按文件点名 `git add`，严禁 `git add -A` 混入工作树无关改动。
 
-1. **无阵营过滤**：`Projectile.TryFindHit` 只排 `owner` 层级，敌人导弹会清掉身边同伴（`Damage 35` vs `MaxHealth 3`）。→ Task 4，阵营并入 `Targetable` 字段，零新组件、零签名变更。
-2. **玩家没有 `Targetable`**：导弹没有制导锚点；且机娘无 `IHitReceiver`，命中不扣血，加导弹在玩法上零收益。→ Task 7，同时补最小受击。
-3. **`MechaMissileMount` 与 `MechaPlayer` 硬绑**（`RequireComponent` / `Input.MechaActions` / `LockOnController`）。→ Task 1/2 预留意图与目标出口，Task 8 把触发上移并抽出 `MissileSocket`。
-
-**缺口**：§4.3 手掌朝向改为推导（`MechaFiringAim.cs:69-77`）没有对应 Task。Task 6 选择「敌人开火走 `AttackTargetPosition`，不复用 `MechaFiringAim`」，所以这条改动对敌人无用；但它对机娘仍是既有精度问题。
-**处置**：不纳入本计划，作为独立后续任务。本计划的功能不受影响。
-
-**类型一致性**：
-- `IMechaAgent` 在 Task 2 Step 3 定义 8 个成员；Task 6 Step 4 追加 `Weapon` 与 `AttackTargetPosition`，共 10 个。两处需同步，Task 6 Step 4 已显式列出新增代码。
-- `MechaIntent` 在 Task 1 变成 6 参（`fireHeld` 之后加 `Missile`）；Task 5/6/11 的所有构造点已按 6 参书写。
-- `EnemyBrain` 构造函数在 Task 6 是 4 参，Task 11 Step 4 扩到 5 参（加 `missileInterval`），并给出 `Tick` 全文。
-- `EnemySO` 字段按 Task 推进顺序增量追加：`StopDistance`（Task 5）→ 感知与 `FireInterval`（Task 6）→ `MissileInterval`（Task 11），每一步都是「在上一段之后追加」，不要整文件覆盖。
-
-**执行顺序**：Task 1 → 2 → 3 → **4** → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12。
-
-Task 4 是唯一「不改就出 bug」的项，必须在任何敌人开火/放导弹之前落地；Task 7 与 8 只依赖 Task 1/2 的契约形状，可以并行插入；Task 11 必须在 Task 4 之后，否则 AI 会互炸。Task 12 只做注释整理，放在功能改动与回归之后，避免与结构改动混在一个 diff。
+**执行顺序**：Task 1（`7ff296c`）→ Task 2（`ea4e4dd`）→ **Task 3** → **Task 4** → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12。

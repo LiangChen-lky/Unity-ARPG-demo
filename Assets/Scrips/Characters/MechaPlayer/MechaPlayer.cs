@@ -44,11 +44,30 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
 
     public Vector3 AttackTargetPosition => RuntimeData.AttackTargetPosition;
 
+    public MechaStats Stats { get; private set; }
+
+    public MechaHitReceiver HitReceiver { get; private set; }
+
+    public Targetable Targetable { get; private set; }
+
+    public bool IsDown { get; private set; }
+
     private MechaInputReader intentReader;
 
     private void Awake()
     {
         ResolveDependencies();
+
+        // 推导胸部锁定点。
+        if (!Targetable.HasLockPoint && Animancer.Animator != null)
+        {
+            Targetable.SetLockPoint(Animancer.Animator.GetBoneTransform(HumanBodyBones.Chest));
+        }
+
+        // 初始化属性并订阅死亡。
+        Stats.Initialize(Data.MaxHealth);
+        HitReceiver.Initialize(Stats);
+        Stats.Died += OnDown;
 
         Rigidbody.useGravity = false;
 
@@ -93,8 +112,8 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
 
     private void Update()
     {
-        // 采集本帧输入与瞄准点并推进两棵状态机。
-        RuntimeData.Intent = intentReader.Read();
+        // 在倒地后清空输入意图。
+        RuntimeData.Intent = IsDown ? default : intentReader.Read();
         Targetable lockTarget = AttackTarget;
         RuntimeData.AttackTargetPosition = lockTarget != null
             ? lockTarget.LockPoint.position
@@ -111,6 +130,22 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
         // 状态机先提交本步候选，推力器最后统一落笔。
         MovementStateMachine.PhysicsUpdate();
         Thruster.PhysicsUpdate(RuntimeData.VerticalPolicy, RuntimeData.Intent.Vertical);
+    }
+
+    private void OnDestroy()
+    {
+        // 退订死亡事件。
+        Stats.Died -= OnDown;
+    }
+
+    private void OnDown()
+    {
+        // 关闭运动、射击和锁定。
+        IsDown = true;
+
+        MovementStateMachine.ChangeState(MovementStateMachine.IdlingState);
+        FiringStateMachine.ChangeState(FiringStateMachine.IdlingState);
+        Targetable.SetAvailable(false);
     }
 
     private void ResolveDependencies()
@@ -135,6 +170,28 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
         {
             throw new InvalidOperationException(
                 nameof(MechaPlayer) + " 所在物体缺少 " + nameof(MechaWeaponMount) + "，武器不会生成。");
+        }
+
+        // 解析战斗组件依赖。
+        Targetable = GetComponent<Targetable>();
+        if (Targetable == null)
+        {
+            throw new InvalidOperationException(
+                nameof(MechaPlayer) + " 所在物体缺少 " + nameof(Targetable) + "，敌人无法瞄准或制导它。");
+        }
+
+        Stats = GetComponent<MechaStats>();
+        if (Stats == null)
+        {
+            throw new InvalidOperationException(
+                nameof(MechaPlayer) + " 所在物体缺少 " + nameof(MechaStats) + "，玩家不会受伤。");
+        }
+
+        HitReceiver = GetComponent<MechaHitReceiver>();
+        if (HitReceiver == null)
+        {
+            throw new InvalidOperationException(
+                nameof(MechaPlayer) + " 所在物体缺少 " + nameof(MechaHitReceiver) + "，命中不会被结算。");
         }
     }
 }

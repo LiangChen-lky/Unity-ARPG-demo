@@ -20,4 +20,7 @@ public class MechaSO : ScriptableObject
     [field: SerializeField] public MechaFiringData FiringData { get; private set; } = new MechaFiringData();
 
     [field: SerializeField] public MechaLockOnData LockOnData { get; private set; } = new MechaLockOnData();
+
+    [field: Header("Health")]
+    [field: SerializeField, Min(1f)] public float MaxHealth { get; private set; } = 300f;
 }

@@ -1605,7 +1605,7 @@ git commit -m "敌人：加入感知、优先级决策、硬直与共用武器�
 >
 > **锁定侧不受影响**：`TargetingService.CollectCandidates` 用 `targetLayerMask`（`Mecha.asset` 里是 256 = layer 8 Enemy），玩家根在 layer 0，所以玩家永远不会被自己锁定；敌人取 `Targetable` 是直接引用，不经 layer。
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 新建 `Assets/Tests/Editor/MechaCombatTests.cs`：
 
@@ -1666,12 +1666,12 @@ public class MechaCombatTests
 }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore`
 Expected: FAIL，`CS0246`（`MechaStats` / `MechaHitReceiver` 不存在）
 
-- [ ] **Step 3: 属性组件**
+- [x] **Step 3: 属性组件**
 
 `Assets/Scrips/Characters/MechaPlayer/Combat/MechaStats.cs`：
 
@@ -1722,7 +1722,7 @@ public class MechaStats : MonoBehaviour
 }
 ```
 
-- [ ] **Step 4: 受击入口**
+- [x] **Step 4: 受击入口**
 
 `Assets/Scrips/Characters/MechaPlayer/Combat/MechaHitReceiver.cs`：
 
@@ -1751,7 +1751,7 @@ public class MechaHitReceiver : MonoBehaviour, IHitReceiver
 }
 ```
 
-- [ ] **Step 5: `MechaSO` 加生命值**
+- [x] **Step 5: `MechaSO` 加生命值**
 
 `MechaSO.cs` 字段区追加（放 `FiringData` 之后）：
 
@@ -1762,7 +1762,7 @@ public class MechaHitReceiver : MonoBehaviour, IHitReceiver
 
 > 数值依据：导弹 `Damage = 35` × 整舱 6 发 = 210，300 血一套齐射掉 70%，有压迫感但不会秒；低于 250 会被一套齐射直接打死。
 
-- [ ] **Step 6: `MechaPlayer` 装配与倒地**
+- [x] **Step 6: `MechaPlayer` 装配与倒地**
 
 `MechaPlayer.cs` 属性区加：
 
@@ -1848,13 +1848,13 @@ public class MechaHitReceiver : MonoBehaviour, IHitReceiver
     }
 ```
 
-- [ ] **Step 7: 场景接线**
+- [x] **Step 7: 场景接线**
 
 Unity 里选中 `Player`（层 0），加 `Targetable`、`MechaStats`、`MechaHitReceiver`：
 - `Targetable.Faction` = **Player**（缺省 Hostile，不改就会被自己人当敌人）
 - `Targetable.lockPoint` 留空，由 `Awake` 按 Chest 推导
 
-- [ ] **Step 8: HUD 加血量**
+- [x] **Step 8: HUD 加血量**
 
 `MechaDebugHud.BuildText` 最后一行改为：
 
@@ -1865,7 +1865,7 @@ Unity 里选中 `Player`（层 0），加 `Targetable`、`MechaStats`、`MechaHi
             + (player.IsDown ? "（倒地）" : "");
 ```
 
-- [ ] **Step 9: 跑测试与 Play 验证**
+- [x] **Step 9: 跑测试与 Play 验证**
 
 Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
 Expected: 0 error；`MechaCombatTests` 全绿
@@ -1878,7 +1878,7 @@ Expected: 0 error；`MechaCombatTests` 全绿
 
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 10: 提交（仅经明确授权后按文件点名暂存）**
+- [x] **Step 10: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
 git add Assets/Scrips/Characters/MechaPlayer/Combat/MechaStats.cs Assets/Scrips/Characters/MechaPlayer/Combat/MechaStats.cs.meta Assets/Scrips/Characters/MechaPlayer/Combat/MechaHitReceiver.cs Assets/Scrips/Characters/MechaPlayer/Combat/MechaHitReceiver.cs.meta Assets/Scrips/Characters/MechaPlayer/Combat.meta Assets/Scrips/Characters/MechaPlayer/Data/ScriptableObject/MechaSO.cs Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Debug/MechaDebugHud.cs Assets/Scenes/MechaSandbox.unity Assets/Tests/Editor/MechaCombatTests.cs Assets/Tests/Editor/MechaCombatTests.cs.meta docs/superpowers/plans/2026-12-02-enemy-ai-plan.md

@@ -55,7 +55,10 @@ public class MechaDebugHud : MonoBehaviour
             + "垂直政策 : " + player.RuntimeData.VerticalPolicy + "\n"
             + "机体高度 : " + player.Rigidbody.position.y.ToString("0.000") + "\n"
             + "贴地     : " + (player.Thruster.IsGrounded ? "是" : "否") + "\n"
-            + "状态     : " + player.MovementStateMachine.CurrentStateName;
+            // 拼接状态与生命值显示。
+            + "状态     : " + player.MovementStateMachine.CurrentStateName + "\n"
+            + "生命     : " + player.Stats.CurrentHealth.ToString("0") + "/" + player.Stats.MaxHealth.ToString("0")
+            + (player.IsDown ? "（倒地）" : "");
     }
 
     private static string DescribeGear(MoveGear gear)

@@ -36,6 +36,8 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
 
     public MechaWeaponMount WeaponMount { get; private set; }
 
+    public MechaMissileMount MissileMount { get; private set; }
+
     public MechaRuntimeData RuntimeData { get; private set; }
 
     public Targetable AttackTarget => LockOnDriver.LockOnController.CurrentTarget;
@@ -123,6 +125,7 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
         MovementStateMachine.Update();
         FiringStateMachine.HandleInput();
         FiringStateMachine.Update();
+        MissileMount?.Tick();
     }
 
     private void FixedUpdate()
@@ -193,5 +196,7 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
             throw new InvalidOperationException(
                 nameof(MechaPlayer) + " 所在物体缺少 " + nameof(MechaHitReceiver) + "，命中不会被结算。");
         }
+
+        MissileMount = GetComponent<MechaMissileMount>();
     }
 }

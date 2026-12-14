@@ -4,7 +4,6 @@ using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.TestTools;
 
 public class MissileLauncherTests
@@ -507,37 +506,38 @@ public class MissileLauncherTests
     }
 
     [Test]
-    public void MountInputForwardsTargetAndRestoresAfterDisable()
+    public void MountTickFiresOnRisingEdgeAndForwardsTarget()
     {
         MountHarness harness = CreateMountHarness();
-        InputAction leftAction = harness.Input.MechaActions.MissileLeft;
-        InputAction rightAction = harness.Input.MechaActions.MissileRight;
-        Assert.That(StartedCallbackCount(leftAction), Is.Zero);
-        Assert.That(StartedCallbackCount(rightAction), Is.Zero);
 
-        InvokeMount(harness.Mount, "OnEnable");
-        Assert.That(StartedCallbackCount(leftAction), Is.EqualTo(1));
-        Assert.That(StartedCallbackCount(rightAction), Is.EqualTo(1));
-
-        InvokeMount(harness.Mount, "OnDisable");
-        Assert.That(StartedCallbackCount(leftAction), Is.Zero);
-        Assert.That(StartedCallbackCount(rightAction), Is.Zero);
-
-        InvokeMount(harness.Mount, "OnEnable");
-        InvokeMount(harness.Mount, "OnDisable");
-        InvokeMount(harness.Mount, "OnEnable");
-        Assert.That(StartedCallbackCount(leftAction), Is.EqualTo(1), "重复启停不能叠加左侧回调。");
-        Assert.That(StartedCallbackCount(rightAction), Is.EqualTo(1), "重复启停不能叠加右侧回调。");
-
-        InvokeMount(harness.Mount, "OnLeftStarted", default(InputAction.CallbackContext));
+        // 按下左侧请求触发一次齐射。
+        harness.Mecha.RuntimeData.Intent = new MechaIntent(
+            Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.Left);
+        harness.Mount.Tick();
         Assert.That(harness.Left.FireCount, Is.EqualTo(1));
         Assert.That(harness.Left.LastTarget, Is.SameAs(harness.Target));
         Assert.That(harness.Right.FireCount, Is.Zero);
 
-        InvokeMount(harness.Mount, "OnRightStarted", default(InputAction.CallbackContext));
+        // 持续按住左侧不重复齐射。
+        harness.Mount.Tick();
+        Assert.That(harness.Left.FireCount, Is.EqualTo(1));
+
+        // 叠加按下右侧只触发右侧新边沿。
+        harness.Mecha.RuntimeData.Intent = new MechaIntent(
+            Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false,
+            MissileRequest.Left | MissileRequest.Right);
+        harness.Mount.Tick();
+        Assert.That(harness.Left.FireCount, Is.EqualTo(1));
         Assert.That(harness.Right.FireCount, Is.EqualTo(1));
         Assert.That(harness.Right.LastTarget, Is.SameAs(harness.Target));
-        InvokeMount(harness.Mount, "OnDisable");
+
+        // 松开后再按下可再次触发。
+        harness.Mecha.RuntimeData.Intent = default;
+        harness.Mount.Tick();
+        harness.Mecha.RuntimeData.Intent = new MechaIntent(
+            Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.Left);
+        harness.Mount.Tick();
+        Assert.That(harness.Left.FireCount, Is.EqualTo(2));
     }
 
     private MountHarness CreateMountHarness()
@@ -566,6 +566,7 @@ public class MissileLauncherTests
         createdInputs.Add(input.InputAction);
         SetAutoProperty(mecha, "Input", input);
         SetAutoProperty(mecha, "Rigidbody", root.GetComponent<Rigidbody>());
+        SetAutoProperty(mecha, "RuntimeData", new MechaRuntimeData());
 
         MechaLockOnDriver driver = root.AddComponent<MechaLockOnDriver>();
         SetAutoProperty(mecha, "LockOnDriver", driver);
@@ -579,7 +580,7 @@ public class MissileLauncherTests
         SetAutoProperty(controller, "CurrentTarget", target);
 
         MechaMissileMount mount = root.AddComponent<MechaMissileMount>();
-        SetPrivateField(mount, "mecha", mecha);
+        SetPrivateField(mount, "agent", mecha);
         RecordingLauncher left = new RecordingLauncher();
         RecordingLauncher right = new RecordingLauncher();
         SetPrivateField(mount, "leftLauncher", left);
@@ -599,15 +600,6 @@ public class MissileLauncherTests
     #endregion
 
     #region Helpers
-
-    private static int StartedCallbackCount(InputAction action)
-    {
-        object callbackArray = typeof(InputAction).GetField(
-            "m_OnStarted", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(action);
-        object callbacks = callbackArray.GetType().GetField(
-            "m_Callbacks", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(callbackArray);
-        return (int)callbacks.GetType().GetField("length").GetValue(callbacks);
-    }
 
     private static object InvokeMount(MechaMissileMount mount, string methodName, params object[] args)
     {

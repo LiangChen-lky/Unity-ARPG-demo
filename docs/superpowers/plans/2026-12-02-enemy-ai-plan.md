@@ -1898,7 +1898,7 @@ git commit -m "玩家：接入 Targetable 与受击，倒地后关闭运动输�
 
 > **为什么改走宿主显式 `Tick()` 而不是独立 `Update()`**：Unity 同优先级 `MonoBehaviour.Update()` 顺序未定义；若挂载先于宿主执行，读到的是上一帧意图（在玩家刚倒地或敌人刚进硬直当帧仍会把上一帧残留请求打出去）。改为 `public void Tick()` 由宿主 `Update` 末尾显式调用，帧内时序 100% 确定，且玩家双巢与敌人单/双巢共用同一个 `MechaMissileMount`。
 
-- [ ] **Step 1: 写失败的护栏**
+- [x] **Step 1: 写失败的护栏**
 
 `MechaArchitectureTests.cs` 里把 `MissileMountDoesNotBecomeASecondInputOwner` 整段替换为：
 
@@ -1916,12 +1916,12 @@ git commit -m "玩家：接入 Targetable 与受击，倒地后关闭运动输�
     }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run Unity Test Runner（EditMode）：`MechaArchitectureTests.MissileMountOnlyReadsIntentAndTarget`
 Expected: FAIL，源码仍含 `InputSystem` 与 `MechaPlayer`
 
-- [ ] **Step 3: 挂点查找上提**
+- [x] **Step 3: 挂点查找上提**
 
 `Assets/Scrips/Weapons/Missiles/MissileSocket.cs`：
 
@@ -1976,7 +1976,7 @@ public static class MissileSocket
 }
 ```
 
-- [ ] **Step 4: `MechaMissileMount` 改依赖 `IMechaAgent`、支持单/双巢并暴露 `Tick()`**
+- [x] **Step 4: `MechaMissileMount` 改依赖 `IMechaAgent`、支持单/双巢并暴露 `Tick()`**
 
 `Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs` 全文替换为：
 
@@ -2127,7 +2127,7 @@ public class MechaMissileMount : MonoBehaviour
 }
 ```
 
-- [ ] **Step 5: `MechaPlayer` 显式调用 `MissileMount?.Tick()` 并同步更新 `MissileLauncherTests`**
+- [x] **Step 5: `MechaPlayer` 显式调用 `MissileMount?.Tick()` 并同步更新 `MissileLauncherTests`**
 
 `MechaPlayer.cs`：
 - 属性区加 `public MechaMissileMount MissileMount { get; private set; }`；
@@ -2175,7 +2175,7 @@ public class MechaMissileMount : MonoBehaviour
     }
 ```
 
-- [ ] **Step 6: 跑测试与 Play 验证**
+- [x] **Step 6: 跑测试与 Play 验证**
 
 Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
 Expected: 0 error
@@ -2191,7 +2191,7 @@ Expected: 全绿
 
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 7: 提交（仅经明确授权后按文件点名暂存）**
+- [x] **Step 7: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
 git add Assets/Scrips/Weapons/Missiles/MissileSocket.cs Assets/Scrips/Weapons/Missiles/MissileSocket.cs.meta Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs Assets/Tests/Editor/MechaArchitectureTests.cs Assets/Tests/Editor/MissileLauncherTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md

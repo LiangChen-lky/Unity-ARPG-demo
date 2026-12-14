@@ -126,13 +126,15 @@ public class MechaArchitectureTests
     }
 
     [Test]
-    public void MissileMountDoesNotBecomeASecondInputOwner()
+    public void MissileMountOnlyReadsIntentAndTarget()
     {
-        // 单一输入所有者：Mount 只能从 MechaPlayer.Input 取动作，不许自己 new 一个输入资产。
+        // 读取并检查导弹挂载源码。
         string source = File.ReadAllText(ProjectPath(MechaScriptRoot + "/Utilities/Weapons/MechaMissileMount.cs"));
-        Assert.That(source, Does.Not.Contain("new PlayerInputAction"), "输入所有者只能是 PlayerInput。");
-        Assert.That(source, Does.Not.Contain("InputSystem.actions"), "不得改用全局默认动作资产。");
-        Assert.That(source, Does.Contain("mecha.Input.MechaActions"), "动作必须取自角色唯一的输入实例。");
+        Assert.That(source, Does.Not.Contain("InputSystem"), "导弹触发走 MechaIntent 电平。");
+        Assert.That(source, Does.Not.Contain("MechaActions"), "动作表属于输入所有者。");
+        Assert.That(source, Does.Not.Contain("LockOnController"), "目标由 IMechaAgent.AttackTarget 给出。");
+        Assert.That(source, Does.Not.Contain("MechaPlayer"), "挂载只依赖 IMechaAgent，供玩家与敌人共用。");
+        Assert.That(source, Does.Contain("RuntimeData.Intent.Missile"), "必须消费意图电平。");
     }
 
     [Test]

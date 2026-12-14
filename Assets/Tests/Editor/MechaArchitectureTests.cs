@@ -7,6 +7,7 @@ public class MechaArchitectureTests
 {
     private const string MechaScriptRoot = "Assets/Scrips/Characters/MechaPlayer";
     private const string MissileScriptRoot = "Assets/Scrips/Weapons/Missiles";
+    private const string EnemyScriptRoot = "Assets/Scrips/Characters/Enemy";
 
     [Test]
     public void OnlyThrusterAndGroundingWriteLinearVelocity()
@@ -190,6 +191,51 @@ public class MechaArchitectureTests
         Assert.That(
             FilesContainingUnder(MechaScriptRoot + "/StateMachine", "IntentReader"),
             Is.Empty);
+    }
+
+    [Test]
+    public void EachCharacterStackHasOneVelocityAuthority()
+    {
+        // 扫描敌人的速度直接赋值。
+        Assert.That(
+            FilesContainingUnder(EnemyScriptRoot, "linearVelocity ="),
+            Is.Empty,
+            "敌人的速度必须经 MechaThruster 写入。");
+    }
+
+    [Test]
+    public void EnemyDoesNotConstructHitContext()
+    {
+        // 扫描敌人的命中构造。
+        Assert.That(FilesContainingUnder(EnemyScriptRoot, "new HitContext"), Is.Empty);
+    }
+
+    [Test]
+    public void MovementTreeDoesNotKnowTheCamera()
+    {
+        // 扫描运动树中的相机引用。
+        Assert.That(
+            FilesContainingUnder(MechaScriptRoot + "/StateMachine/Movement", "Camera"),
+            Is.Empty);
+    }
+
+    [Test]
+    public void HitFilteringIsGeometryAndFactionNotLayers()
+    {
+        // 检查弹丸的命中过滤规则。
+        string source = File.ReadAllText(ProjectPath("Assets/Scrips/Weapons/Firearms/Projectile.cs"));
+        Assert.That(source, Does.Not.Contain("LayerMask"), "弹丸不得用图层过滤命中。");
+        Assert.That(source, Does.Contain("HitFaction"), "阵营判定必须经 Targetable 的 Faction。");
+    }
+
+    [Test]
+    public void FactionHasExactlyOneSource()
+    {
+        // 扫描独立的阵营组件。
+        Assert.That(
+            FilesContainingUnder("Assets/Scrips/Weapons", "HitFactionMember"),
+            Is.Empty,
+            "没有 HitFactionMember 这种组件，阵营只在 Targetable 上。");
     }
 
     // 逐个机娘脚本读源码，按「哪些文件出现了该 token」判定，新增违规文件会被抓住。

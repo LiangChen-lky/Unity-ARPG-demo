@@ -2206,7 +2206,7 @@ git commit -m "导弹：触发改走宿主显式 Tick 与意图电平，挂载�
 - Modify: `Assets/Tests/Editor/MechaArchitectureTests.cs`
 - Modify: `AGENTS.md`
 
-- [ ] **Step 1: 扫描根扩展**
+- [x] **Step 1: 扫描根扩展**
 
 `MechaArchitectureTests.cs` 顶部常量区加：
 
@@ -2214,7 +2214,7 @@ git commit -m "导弹：触发改走宿主显式 Tick 与意图电平，挂载�
     private const string EnemyScriptRoot = "Assets/Scrips/Characters/Enemy";
 ```
 
-- [ ] **Step 2: 五条新护栏**
+- [x] **Step 2: 五条新护栏**
 
 在 `MechaArchitectureTests.cs` 末尾加：
 
@@ -2265,12 +2265,12 @@ git commit -m "导弹：触发改走宿主显式 Tick 与意图电平，挂载�
     }
 ```
 
-- [ ] **Step 3: 跑测试确认通过**
+- [x] **Step 3: 跑测试确认通过**
 
 Run Unity Test Runner（EditMode）：`MechaArchitectureTests`、`CombatArchitectureTests`
 Expected: 全绿
 
-- [ ] **Step 4: 更新 `AGENTS.md`**
+- [x] **Step 4: 更新 `AGENTS.md`**
 
 1. 在 `### State Machine` 段把 `IMechaAgent` 说明更新为最终形态：
 
@@ -2290,7 +2290,7 @@ Expected: 全绿
 
 2. 在 `### Weapons and Projectiles` 最后一条（`Hit filtering is geometry, not layers`）补记阵营过滤规则：同阵营（`Targetable.Faction` 非 `None` 且与发射方相同）既不阻挡弹道也不结算伤害，无 `Targetable` 的环境碰撞体对所有阵营均阻挡。
 
-- [ ] **Step 5: 提交（仅经明确授权后按文件点名暂存）**
+- [x] **Step 5: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
 git add Assets/Tests/Editor/MechaArchitectureTests.cs AGENTS.md docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
@@ -2552,14 +2552,15 @@ git commit -m "敌人：新增 prefab 生成工具并将 MechaSandbox 靶子替�
 ## Task 11: 敌人接入共用导弹挂载
 
 **Files:**
-- Modify: `Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs`
+- Modify: `Assets/Scrips/Weapons/Missiles/IMissileLauncher.cs`（暴露 `MissileLauncherState State { get; }`）
+- Modify: `Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs`（暴露 `ReadySides`）
 - Modify: `Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs`
 - Modify: `Assets/Scrips/Characters/Enemy/MechaEnemy.cs`
 - Modify: `Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab`（经生成器绑定单侧 `MissileLauncher_Mk12.prefab`）
 - Modify: `Assets/Tests/Editor/MissileAssetTests.cs`（玩家双巢断言按 `MechaPlayer` 过滤）
 - Test: `Assets/Tests/Editor/EnemyBrainTests.cs`（新建）
 
-> **零重复挂载组件**：Task 8 已让 `MechaMissileMount` 依赖 `IMechaAgent` 并支持单/双巢可空配置，这里直接给 `Enemy_YBot.prefab` 挂 `MechaMissileMount`（仅配左巢 `MissileLauncher_Mk12`），`EnemyBrain` 读取 `MissileMount.ConfiguredSides` 按实际可用侧请求齐射（单巢固定请求该侧，双巢左右交替）。
+> **零重复挂载、能力与玩家完全对等**：Task 8 已让 `MechaMissileMount` 依赖 `IMechaAgent` 并支持单/双巢可空配置，这里直接给 `Enemy_YBot.prefab` 挂 `MechaMissileMount`（仅配左巢 `MissileLauncher_Mk12`）。`EnemySO` 不重复定义导弹冷却；冷却与装填完全归属 `MissileLauncher` 自身。`MechaMissileMount` 仅额外暴露各侧是否就绪的只读掩码 `ReadySides`，`EnemyBrain` 可按实际就绪侧请求单发、连发或双侧同时齐射，不与玩家割裂。
 
 - [ ] **Step 1: 写失败的测试**
 
@@ -2582,51 +2583,43 @@ public class EnemyBrainTests
     }
 
     [Test]
-    public void Brain_AlternatesSidesWhenBothPodsConfigured()
+    public void Brain_RequestsAllReadySidesSimultaneouslyAndReleasesWhenNotReady()
     {
-        EnemyBrain brain = CreateBrain(missileInterval: 6f);
+        EnemyBrain brain = CreateBrain();
         MechaRuntimeData data = new MechaRuntimeData();
         MissileRequest both = MissileRequest.Left | MissileRequest.Right;
 
-        // 首发请求左侧齐射。
+        // 双侧都就绪时允许同时请求双侧齐射。
         brain.Tick(target.transform, target.transform.position, data, 0.016f, true, both);
-        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Left));
+        Assert.That(data.Intent.Missile, Is.EqualTo(both));
 
-        // 冷却期间不再请求。
-        brain.Tick(target.transform, target.transform.position, data, 0.016f, true, both);
+        // 进入发射或冷却后就绪掩码清空，意图自动回落以复位上升沿。
+        brain.Tick(target.transform, target.transform.position, data, 0.016f, true, MissileRequest.None);
         Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.None));
 
-        // 冷却结束后交替请求右侧齐射。
-        for (float t = 0f; t < 6.1f; t += 0.1f)
-        {
-            brain.Tick(target.transform, target.transform.position, data, 0.1f, true, both);
-        }
-
-        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Right));
+        // 任一侧恢复就绪后立即允许再次请求。
+        brain.Tick(target.transform, target.transform.position, data, 0.016f, true, both);
+        Assert.That(data.Intent.Missile, Is.EqualTo(both));
     }
 
     [Test]
-    public void Brain_SingleLeftPodAlwaysRequestsLeft()
+    public void Brain_RequestsEachSideIndependentlyWithoutCrossSideLockout()
     {
-        EnemyBrain brain = CreateBrain(missileInterval: 6f);
+        EnemyBrain brain = CreateBrain();
         MechaRuntimeData data = new MechaRuntimeData();
 
-        // 单左巢首发与次发都请求左侧。
+        // 先请求左侧，下一帧右侧就绪时可直接请求右侧，不被左侧锁死。
         brain.Tick(target.transform, target.transform.position, data, 0.016f, true, MissileRequest.Left);
         Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Left));
 
-        for (float t = 0f; t < 6.1f; t += 0.1f)
-        {
-            brain.Tick(target.transform, target.transform.position, data, 0.1f, true, MissileRequest.Left);
-        }
-
-        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Left));
+        brain.Tick(target.transform, target.transform.position, data, 0.016f, true, MissileRequest.Right);
+        Assert.That(data.Intent.Missile, Is.EqualTo(MissileRequest.Right));
     }
 
     [Test]
     public void Brain_DoesNotConsumeGunCooldownWhileCannotFire()
     {
-        EnemyBrain brain = CreateBrain(missileInterval: 6f);
+        EnemyBrain brain = CreateBrain();
         MechaRuntimeData data = new MechaRuntimeData();
 
         // 停步门控期间不开枪且保留首发冷却。
@@ -2641,7 +2634,7 @@ public class EnemyBrainTests
     [Test]
     public void Brain_DoesNotRequestWeaponsWithoutSight()
     {
-        EnemyBrain brain = CreateBrain(missileInterval: 6f);
+        EnemyBrain brain = CreateBrain();
         MechaRuntimeData data = new MechaRuntimeData();
 
         // 将目标移到背后视锥外。
@@ -2659,7 +2652,7 @@ public class EnemyBrainTests
         Assert.That(data.Intent.FireHeld, Is.False);
     }
 
-    private EnemyBrain CreateBrain(float missileInterval)
+    private EnemyBrain CreateBrain()
     {
         // 创建朝向目标的观察者与追击目标。
         self = new GameObject("Self");
@@ -2673,27 +2666,42 @@ public class EnemyBrainTests
         EnemyPerception perception = new EnemyPerception(self.transform, 0, 30f, 120f);
         EnemyIntentSource intentSource = new EnemyIntentSource(self.transform, 6f);
 
-        return new EnemyBrain(perception, intentSource, 1.5f, missileInterval);
+        return new EnemyBrain(perception, intentSource, 1.5f);
     }
 }
 ```
 
 - [ ] **Step 2: 跑测试确认失败**
 
-Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
-Expected: FAIL，`CS1729`（`EnemyBrain` 尚无 4 参构造与 `availableMissiles` 参数）
+Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none -m:1`
+Expected: FAIL，`CS1501`（`EnemyBrain.Tick` 尚无 `readyMissiles` 参数）
 
-- [ ] **Step 3: `EnemySO` 加导弹间隔**
+- [ ] **Step 3: `IMissileLauncher` 与 `MechaMissileMount` 暴露就绪侧掩码**
 
-`EnemySO.cs` 在 `FireInterval` 之后追加：
+`Assets/Scrips/Weapons/Missiles/IMissileLauncher.cs` 增加只读状态（`MissileLauncher.cs` 已有 `public MissileLauncherState State { get; private set; }`，无需改实现）：
 
 ```csharp
-    [field: Header("Missile")]
-    [field: Tooltip("两次齐射的最小间隔（秒）；必须大于发射器自身的 0.6s 齐射 + 4s 整舱冷却。")]
-    [field: SerializeField, Min(5f)] public float MissileInterval { get; private set; } = 6f;
+using UnityEngine;
+
+public interface IMissileLauncher
+{
+    MissileLauncherState State { get; }
+
+    void Initialize(Transform fireOwner, Rigidbody ownerBody);
+
+    void FireSalvo(Targetable target);
+}
 ```
 
-- [ ] **Step 4: `EnemyBrain` 按实际可用侧产出导弹请求**
+`Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs` 在 `ConfiguredSides` 后追加：
+
+```csharp
+    public MissileRequest ReadySides =>
+        (leftLauncher != null && leftLauncher.State == MissileLauncherState.Ready ? MissileRequest.Left : MissileRequest.None)
+        | (rightLauncher != null && rightLauncher.State == MissileLauncherState.Ready ? MissileRequest.Right : MissileRequest.None);
+```
+
+- [ ] **Step 4: `EnemyBrain` 按就绪侧产出导弹请求**
 
 `Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs` 全文替换为：
 
@@ -2705,22 +2713,14 @@ public class EnemyBrain
     private readonly EnemyPerception perception;
     private readonly EnemyIntentSource intentSource;
     private readonly float fireInterval;
-    private readonly float missileInterval;
 
     private float fireCooldown;
-    private float missileCooldown;
-    private MissileRequest nextMissileSide = MissileRequest.Left;
 
-    public EnemyBrain(
-        EnemyPerception perception,
-        EnemyIntentSource intentSource,
-        float fireInterval,
-        float missileInterval = 6f)
+    public EnemyBrain(EnemyPerception perception, EnemyIntentSource intentSource, float fireInterval)
     {
         this.perception = perception;
         this.intentSource = intentSource;
         this.fireInterval = fireInterval;
-        this.missileInterval = missileInterval;
     }
 
     public void Tick(
@@ -2729,11 +2729,10 @@ public class EnemyBrain
         MechaRuntimeData runtimeData,
         float deltaTime,
         bool canFire = true,
-        MissileRequest availableMissiles = MissileRequest.None)
+        MissileRequest readyMissiles = MissileRequest.None)
     {
-        // 分别推进枪械与导弹冷却。
+        // 推进枪械开火冷却。
         fireCooldown = Mathf.Max(fireCooldown - deltaTime, 0f);
-        missileCooldown = Mathf.Max(missileCooldown - deltaTime, 0f);
 
         // 在不可见时清空本帧意图。
         if (!perception.CanSee(target, targetAimPoint))
@@ -2746,14 +2745,7 @@ public class EnemyBrain
         MechaIntent move = intentSource.Read(target);
         bool inRange = move.Gear == MoveGear.Idle;
         bool shouldFire = inRange && canFire && fireCooldown <= 0f;
-
-        // 按实际配置的发射器侧边请求齐射。
-        MissileRequest missile = MissileRequest.None;
-        if (inRange && availableMissiles != MissileRequest.None && missileCooldown <= 0f)
-        {
-            missile = PickNextSide(availableMissiles);
-            missileCooldown = missileInterval;
-        }
+        MissileRequest missile = inRange ? readyMissiles : MissileRequest.None;
 
         // 组合本帧移动、开火与导弹意图。
         runtimeData.Intent = new MechaIntent(
@@ -2770,21 +2762,6 @@ public class EnemyBrain
             fireCooldown = fireInterval;
         }
     }
-
-    private MissileRequest PickNextSide(MissileRequest available)
-    {
-        // 单侧配置固定返回该侧，双侧配置交替返回。
-        if (available == (MissileRequest.Left | MissileRequest.Right))
-        {
-            MissileRequest chosen = nextMissileSide;
-            nextMissileSide = nextMissileSide == MissileRequest.Left
-                ? MissileRequest.Right
-                : MissileRequest.Left;
-            return chosen;
-        }
-
-        return (available & MissileRequest.Left) != 0 ? MissileRequest.Left : MissileRequest.Right;
-    }
 }
 ```
 
@@ -2792,8 +2769,8 @@ public class EnemyBrain
 
 `MechaEnemy.cs`：
 - 属性区加 `public MechaMissileMount MissileMount { get; private set; }`；
-- `Awake()` 中加 `MissileMount = GetComponent<MechaMissileMount>();`，并将 `new EnemyBrain(...)` 扩为 4 参传入 `EnemyData.MissileInterval`；
-- `Update()` 中给 `brain.Tick(...)` 传入 `MissileMount != null ? MissileMount.ConfiguredSides : MissileRequest.None`，并在 `FiringStateMachine.Update();` 之后追加一行 `MissileMount?.Tick();`。
+- `Awake()` 中加 `MissileMount = GetComponent<MechaMissileMount>();`（`new EnemyBrain(...)` 保持 3 参不变）；
+- `Update()` 中给 `brain.Tick(...)` 传入 `MissileMount != null ? MissileMount.ReadySides : MissileRequest.None`，并在 `FiringStateMachine.Update();` 之后追加一行 `MissileMount?.Tick();`。
 
 - [ ] **Step 6: 重新生成 `Enemy_YBot.prefab`（绑定左导弹巢）并同步 `MissileAssetTests`**
 
@@ -2820,7 +2797,7 @@ Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
 Expected: 0 error；`EnemyBrainTests`、`MissileAssetTests`、`MissileLauncherTests` 全绿
 
 进 Play 验证：
-1. 敌人进入射程停稳后立即开枪并放首轮左巢导弹齐射，之后每 6 秒齐射一轮
+1. 敌人进入射程停稳后立即开枪并放首轮左巢导弹齐射，武器自身 4.6s 整舱装填完成后自动打出下一轮
 2. 导弹制导追向机娘胸口，命中掉血 35
 3. 任一敌人的弹丸与导弹穿过同伴不误伤也不挡弹
 4. 机娘倒地后在飞导弹冻结最后位置；敌人被打死后立即消失且不再发射导弹
@@ -2830,7 +2807,7 @@ Expected: 0 error；`EnemyBrainTests`、`MissileAssetTests`、`MissileLauncherTe
 - [ ] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
-git add Assets/Scrips/Characters/Enemy/Data/ScriptableObject/EnemySO.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs Assets/Scrips/Characters/Enemy/MechaEnemy.cs Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab Assets/Tests/Editor/EnemyBrainTests.cs Assets/Tests/Editor/EnemyBrainTests.cs.meta Assets/Tests/Editor/MissileAssetTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git add Assets/Scrips/Weapons/Missiles/IMissileLauncher.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs Assets/Scrips/Characters/Enemy/MechaEnemy.cs Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab Assets/Tests/Editor/EnemyBrainTests.cs Assets/Tests/Editor/EnemyBrainTests.cs.meta Assets/Tests/Editor/MissileAssetTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
 git diff --cached --check
 git commit -m "敌人：接入共用 MechaMissileMount 与决策层导弹齐射"
 ```

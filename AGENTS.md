@@ -54,9 +54,17 @@ mecha-owned module:
   implementation, used by both stacks.
 - `MechaMovementStateMachine` and `PlayerMovementStateMachine` own their concrete
   states; neither reimplements transitions.
-- Both mecha state machines depend on `IMechaAgent`, not the concrete `MechaPlayer`.
-  The host owns `MechaRuntimeData`; `MechaMovementStateMachine.ReusableData` only
-  forwards it to the movement states.
+- `IMechaAgent`（`MechaPlayer/IMechaAgent.cs`）是状态机与共享武器/导弹挂载对宿主的全部要求：
+  `Data` / `Rigidbody` / `Animancer` / `Thruster` / `CurveSampler` /
+  `MovementStateMachine` / `RuntimeData` / `AttackTarget` / `Weapon` /
+  `AttackTargetPosition`。两棵状态机只依赖该接口，`MechaPlayer` 与 `MechaEnemy`
+  各自实现（旧 `Enemy.cs` 保留给 `SampleScene` 遗留受击靶不动）。
+- **每棵角色栈各有一棵速度权威树**：`MechaThruster` 是唯一 `linearVelocity`
+  写入点，`MechaMovementState` 是唯一 `MoveRotation` 调用点。`MechaEnemy` 复用同一套
+  状态机与推力器，规则自动成立；`MechaArchitectureTests` 同时扫描两个角色目录。
+- **决策层与执行层分离**：`EnemyBrain` 只写 `RuntimeData.Intent`，不碰
+  `Rigidbody`；枪械与导弹挂载（`MechaWeaponMount` / `MechaMissileMount`）敌我共用，
+  导弹由组合根 `Update` 显式调用 `Tick()` 消费边沿。
 - Concrete states follow the `[Character][StateName]State` naming convention
   (`MechaFlightState`, `PlayerAttackState`).
 
@@ -388,6 +396,9 @@ only bridge: nothing else in the mecha stack knows what a weapon is.
   transform is the shooter's scene root or a child of it. Any collider stops a
   bullet: enemies decide the reaction through `IHitReceiver`, props just stop it.
   Do not add a bullet layer mask.
+  Same-faction targets (`Targetable.Faction` != `None` matching the shooter) neither
+  block the sweep nor take damage; environment colliders without `Targetable` block
+  every faction.
 
 ### Animation Motion
 

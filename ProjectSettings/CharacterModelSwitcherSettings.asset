@@ -45,3 +45,11 @@ MonoBehaviour:
     CapsuleYCenter: 0.7371399
     CapsuleRadius: 0.2
     CameraLookAtHeight: 1.1057099
+  - CharacterPrefab: {fileID: 2174949926601928569, guid: b2cad091cf0a85246828d8bbf145f383,
+      type: 3}
+    Data: {fileID: 11400000, guid: e629cb6f025f9be4eb81a2d46f029484, type: 2}
+    DisplayName: 
+    CapsuleHeight: 1.4803799
+    CapsuleYCenter: 0.74018997
+    CapsuleRadius: 0.2
+    CameraLookAtHeight: 1.110285

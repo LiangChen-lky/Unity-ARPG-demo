@@ -30,6 +30,7 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
     public MechaFiringStateMachine FiringStateMachine { get; private set; }
     public MechaRuntimeData RuntimeData { get; private set; }
     public MechaWeaponMount WeaponMount { get; private set; }
+    public MechaMissileMount MissileMount { get; private set; }
 
     public Targetable AttackTarget { get; private set; }
 
@@ -56,6 +57,7 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
         Rigidbody = GetComponent<Rigidbody>();
         Animancer = GetComponent<AnimancerComponent>();
         WeaponMount = GetComponent<MechaWeaponMount>();
+        MissileMount = GetComponent<MechaMissileMount>();
 
         // 按配置更新胶囊尺寸。
         CapsuleCollider capsule = GetComponent<CapsuleCollider>();
@@ -132,7 +134,8 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
         else
         {
             bool canFire = MovementStateMachine.CurrentState is MechaIdlingState;
-            brain.Tick(ChaseTarget, aimPoint, RuntimeData, Time.deltaTime, canFire);
+            MissileRequest readyMissiles = MissileMount != null ? MissileMount.ReadySides : MissileRequest.None;
+            brain.Tick(ChaseTarget, aimPoint, RuntimeData, Time.deltaTime, canFire, readyMissiles);
         }
 
         // 按顺序推进运动与射击状态机。
@@ -140,6 +143,7 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
         MovementStateMachine.Update();
         FiringStateMachine.HandleInput();
         FiringStateMachine.Update();
+        MissileMount?.Tick();
     }
 
     private void FixedUpdate()

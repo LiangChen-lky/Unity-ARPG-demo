@@ -23,6 +23,10 @@ public class MechaMissileMount : MonoBehaviour
         (LeftLauncherPrefab != null ? MissileRequest.Left : MissileRequest.None)
         | (RightLauncherPrefab != null ? MissileRequest.Right : MissileRequest.None);
 
+    public MissileRequest ReadySides =>
+        (leftLauncher != null && leftLauncher.State == MissileLauncherState.Ready ? MissileRequest.Left : MissileRequest.None)
+        | (rightLauncher != null && rightLauncher.State == MissileLauncherState.Ready ? MissileRequest.Right : MissileRequest.None);
+
     #region Lifecycle
 
     private void Awake()

@@ -617,6 +617,7 @@ public class MissileLauncherTests
 
     private sealed class RecordingLauncher : IMissileLauncher
     {
+        public MissileLauncherState State => MissileLauncherState.Ready;
         public int FireCount;
         public Targetable LastTarget;
 

@@ -77,15 +77,18 @@ public class MissileAssetTests
 
         try
         {
-            MechaMissileMount[] mounts = scene.GetRootGameObjects()
-                .SelectMany(root => root.GetComponentsInChildren<MechaMissileMount>(true)).ToArray();
-            Assert.That(mounts, Has.Length.EqualTo(1));
-            Assert.That(AssetDatabase.GetAssetPath(mounts[0].LeftLauncherPrefab), Is.EqualTo(LauncherPath));
-            Assert.That(AssetDatabase.GetAssetPath(mounts[0].RightLauncherPrefab), Is.EqualTo(LauncherPath));
-            Assert.That(mounts[0].LeftSocketName, Is.EqualTo("MissileSocket_L"));
-            Assert.That(mounts[0].RightSocketName, Is.EqualTo("MissileSocket_R"));
+            MechaPlayer[] players = scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<MechaPlayer>(true)).ToArray();
+            Assert.That(players, Has.Length.EqualTo(1));
 
-            MechaPlayer player = mounts[0].GetComponent<MechaPlayer>();
+            MechaPlayer player = players[0];
+            MechaMissileMount playerMount = player.GetComponent<MechaMissileMount>();
+            Assert.That(playerMount, Is.Not.Null);
+            Assert.That(AssetDatabase.GetAssetPath(playerMount.LeftLauncherPrefab), Is.EqualTo(LauncherPath));
+            Assert.That(AssetDatabase.GetAssetPath(playerMount.RightLauncherPrefab), Is.EqualTo(LauncherPath));
+            Assert.That(playerMount.LeftSocketName, Is.EqualTo("MissileSocket_L"));
+            Assert.That(playerMount.RightSocketName, Is.EqualTo("MissileSocket_R"));
+
             Transform leftSocket = player.transform.Find("MissileSocket_L");
             Transform rightSocket = player.transform.Find("MissileSocket_R");
             Assert.That(leftSocket, Is.Not.Null);

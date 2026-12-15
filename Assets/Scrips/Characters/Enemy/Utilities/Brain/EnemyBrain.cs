@@ -20,9 +20,10 @@ public class EnemyBrain
         Vector3 targetAimPoint,
         MechaRuntimeData runtimeData,
         float deltaTime,
-        bool canFire = true)
+        bool canFire = true,
+        MissileRequest readyMissiles = MissileRequest.None)
     {
-        // 推进开火冷却。
+        // 推进枪械开火冷却。
         fireCooldown = Mathf.Max(fireCooldown - deltaTime, 0f);
 
         // 在不可见时清空意图。
@@ -36,15 +37,16 @@ public class EnemyBrain
         MechaIntent move = intentSource.Read(target);
         bool inRange = move.Gear == MoveGear.Idle;
         bool shouldFire = inRange && canFire && fireCooldown <= 0f;
+        MissileRequest missile = inRange ? readyMissiles : MissileRequest.None;
 
-        // 组合移动与开火意图。
+        // 组合移动、开火与导弹意图。
         runtimeData.Intent = new MechaIntent(
             inRange ? Vector3.zero : move.Move,
             inRange ? MoveGear.Idle : move.Gear,
             false,
             VerticalIntent.None,
             shouldFire,
-            MissileRequest.None);
+            missile);
 
         // 记录本次开火冷却。
         if (shouldFire)

@@ -25,7 +25,7 @@ Transform:
   m_GameObject: {fileID: 980202114695056885}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.35, y: 1.62, z: 0}
+  m_LocalPosition: {x: -0.35, y: 1.688262, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -56,7 +56,7 @@ Transform:
   m_GameObject: {fileID: 993560347262464630}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.35, y: 1.62, z: 0}
+  m_LocalPosition: {x: 0.35, y: 1.688262, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -77,8 +77,9 @@ GameObject:
   - component: {fileID: 8171398798961103635}
   - component: {fileID: 3846587121277966387}
   - component: {fileID: 1540231188344041582}
-  - component: {fileID: 5654147668412597413}
   - component: {fileID: 8914753663591237384}
+  - component: {fileID: 8770303437433464922}
+  - component: {fileID: 5654147668412597413}
   m_Layer: 8
   m_Name: Enemy_YBot
   m_TagString: Untagged
@@ -151,9 +152,9 @@ CapsuleCollider:
   m_Enabled: 1
   serializedVersion: 2
   m_Radius: 0.2
-  m_Height: 1.3499999
+  m_Height: 1.406885
   m_Direction: 1
-  m_Center: {x: 0, y: 1.125, z: 0}
+  m_Center: {x: 0, y: 1.1724043, z: 0}
 --- !u!114 &8126177419397465216
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -208,6 +209,37 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Targetable
   faction: 2
   lockPoint: {fileID: 0}
+--- !u!114 &8914753663591237384
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5595328758858356007}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 28e3d90f932e0a74a8b3177c4e55375e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MechaWeaponMount
+  <WeaponPrefab>k__BackingField: {fileID: 487906212354016620, guid: 89f2a6925b223024db76faf88c149a2d,
+    type: 3}
+--- !u!114 &8770303437433464922
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5595328758858356007}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d60cd06ee067bbf49b7b27d2b49c1689, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MechaMissileMount
+  <LeftLauncherPrefab>k__BackingField: {fileID: 3480697279427745603, guid: 00cdeb85ff1acfe4aa62b2ef48fd49f8,
+    type: 3}
+  <RightLauncherPrefab>k__BackingField: {fileID: 0}
+  <LeftSocketName>k__BackingField: MissileSocket_L
+  <RightSocketName>k__BackingField: MissileSocket_R
 --- !u!114 &5654147668412597413
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -228,9 +260,9 @@ MonoBehaviour:
     groundLayer:
       serializedVersion: 2
       m_Bits: 64
-    groundRayDistance: 2
-    defaultHeight: 1.8
-    defaultYCenter: 0.9
+    groundRayDistance: 1.3
+    defaultHeight: 1.8758467
+    defaultYCenter: 0.9379234
     defaultRadius: 0.2
     stepHeightPercentage: 0.25
     groundReachForce: 25
@@ -238,20 +270,6 @@ MonoBehaviour:
   <HitReceiver>k__BackingField: {fileID: 3846587121277966387}
   <Targetable>k__BackingField: {fileID: 1540231188344041582}
   <ChaseTarget>k__BackingField: {fileID: 0}
---- !u!114 &8914753663591237384
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5595328758858356007}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 28e3d90f932e0a74a8b3177c4e55375e, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::MechaWeaponMount
-  <WeaponPrefab>k__BackingField: {fileID: 487906212354016620, guid: 89f2a6925b223024db76faf88c149a2d,
-    type: 3}
 --- !u!1001 &615327645738957790
 PrefabInstance:
   m_ObjectHideFlags: 0

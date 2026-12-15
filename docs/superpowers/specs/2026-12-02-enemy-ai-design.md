@@ -127,7 +127,7 @@ Assets/Scrips/Characters/Enemy/
 ├── EnemyStats.cs                     # 生命值与死亡广播（共用）
 ├── EnemyHitReceiver.cs               # 受击扣血与硬直计时 IsStaggered
 ├── Data/
-│   └── ScriptableObject/EnemySO.cs   # 追击、感知、开火与导弹间隔参数
+│   └── ScriptableObject/EnemySO.cs   # 追击、感知与开火参数
 ├── Editor/
 │   ├── EnemyPrefabGenerator.cs
 │   └── EnemyPrefabGeneratorWindow.cs
@@ -151,7 +151,7 @@ EnemyIntentSource┴─▶ EnemyBrain.Tick ──▶ RuntimeData.Intent ─┬�
 约束：
 - 决策层只写 `RuntimeData.Intent`，不碰 `Rigidbody` / `MoveRotation`；执行层不认识感知或 AI。
 - `EnemyPerception.CanSee` 与 `MechaEnemy.AttackTargetPosition` 均优先瞄向 `AttackTarget.LockPoint.position`（玩家胸口），避免朝脚底 `y=0` 射击或微坡地面误挡视线。
-- `EnemyBrain.Tick` 接收当前是否允许枪械开火（`canFire`）：当敌人刚跑进射程切入 `MechaStoppingState` 时，不提前触发并吞掉首枪冷却；导弹请求按 `MechaMissileMount.ConfiguredSides`（单巢只发单侧，双巢左右交替）产出。
+- `EnemyBrain.Tick` 接收当前是否允许枪械开火（`canFire`）：当敌人刚跑进射程切入 `MechaStoppingState` 时，不提前触发并吞掉首枪冷却；导弹请求按 `MechaMissileMount.ReadySides` 产出（支持单侧、连发或双侧同时齐射，冷却归属 `MissileLauncher` 自身，不与玩家能力割裂）。
 
 ## 5. 敌人 Prefab 与生成工具
 
@@ -195,7 +195,7 @@ Enemy_YBot.prefab
 8. **Task 8**：抽出 `MissileSocket`，`MechaMissileMount` 改依赖 `IMechaAgent`、支持单/双巢可空配置并改走显式 `Tick()`，同步更新 `MissileLauncherTests`。
 9. **Task 9**：架构护栏扩展至 `Enemy` 目录与阵营契约，更新 `AGENTS.md`。
 10. **Task 10**：实现 `EnemyPrefabGenerator`（含武器/导弹挂点与可选导弹挂载），将 `MechaSandbox` 三个内联靶子替换为 prefab 实例。
-11. **Task 11**：`EnemyBrain` 按可用侧产出导弹请求，`Enemy_YBot.prefab` 挂载单巢导弹，同步 `MissileAssetTests`。
+11. **Task 11**：`IMissileLauncher` / `MechaMissileMount` 暴露 `ReadySides`，`EnemyBrain` 按就绪侧产出导弹请求，`Enemy_YBot.prefab` 挂载单巢导弹，同步 `MissileAssetTests`。
 12. **Task 12**：独立整理机娘栈注释风格并补注释护栏，验证零逻辑变更。
 
 ## 8. 验收标准

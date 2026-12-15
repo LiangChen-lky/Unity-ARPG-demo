@@ -57,10 +57,10 @@ public class Missile : MonoBehaviour
     [field: SerializeField] public float RearArcAngle { get; private set; } = 45f;
 
     [field: Tooltip("恢复弧收敛到该水平偏航误差内即交接三维制导（度）。")]
-    [field: SerializeField] public float RearArcExitAngle { get; private set; } = 10f;
+    [field: SerializeField] public float RearArcExitAngle { get; private set; } = 30f;
 
     [field: Tooltip("恢复弧最长持续时长（秒），超时直接转直飞。")]
-    [field: SerializeField] public float RearArcMaxTime { get; private set; } = 2.5f;
+    [field: SerializeField] public float RearArcMaxTime { get; private set; } = 1f;
 
     [field: Tooltip("三维制导允许的最大目标方向误差（度），超出即放弃制导。")]
     [field: SerializeField] public float TraceLimitAngle { get; private set; } = 80f;
@@ -100,6 +100,7 @@ public class Missile : MonoBehaviour
     private float nextTelemetryTime;
     private string telemetryId;
     private Targetable target;
+    private Rigidbody targetBody;
     private Transform fireOwner;
     private HitFaction fireFaction;
     private Vector3 origin;
@@ -134,6 +135,7 @@ public class Missile : MonoBehaviour
     {
         // 初始化时固定目标和发射者，之后不再读取角色速度。
         this.target = target;
+        targetBody = target != null ? target.GetComponentInParent<Rigidbody>() : null;
         this.fireOwner = fireOwner;
         fireFaction = Projectile.ResolveFaction(fireOwner);
         origin = transform.position;
@@ -166,6 +168,7 @@ public class Missile : MonoBehaviour
         if (hadTarget && (target == null || !target.IsAvailable))
         {
             target = null;
+            targetBody = null;
             hadTarget = false;
             followLastKnownPosition = true;
             targetVelocity = Vector3.zero;
@@ -269,7 +272,11 @@ public class Missile : MonoBehaviour
         else
         {
             sampledTargetPosition = targetPosition;
-            if (hasTargetSample && deltaTime > 0f)
+            if (targetBody != null && !targetBody.isKinematic)
+            {
+                targetVelocity = targetBody.linearVelocity;
+            }
+            else if (hasTargetSample && deltaTime > 0f)
             {
                 targetVelocity = (targetPosition - previousTargetPosition) / deltaTime;
             }
@@ -285,10 +292,12 @@ public class Missile : MonoBehaviour
                 ? targetPosition + targetVelocity * interceptTime
                 : targetPosition;
 
+        Vector3 toTarget = targetPosition - transform.position;
         Vector3 toAimPoint = aimPoint - transform.position;
         Vector3 desiredDirection = toAimPoint.normalized;
-        float targetDistance = Vector3.Distance(transform.position, targetPosition);
-        float targetError = Vector3.Angle(Velocity, desiredDirection);
+        float targetSightError = toTarget.sqrMagnitude > 1e-8f
+            ? Vector3.Angle(Velocity, toTarget)
+            : 0f;
 
         // 恢复弧超时直接放弃，避免任何情况下无限绕飞。
         if (Phase == MissileFlightPhase.RearArc &&
@@ -301,7 +310,7 @@ public class Missile : MonoBehaviour
 
         // 三维制导段只在真实目标超界时放弃，冻结位置不受限。
         if (Phase == MissileFlightPhase.Homing && !followLastKnownPosition &&
-            targetError > TraceLimitAngle)
+            targetSightError > TraceLimitAngle)
         {
             Phase = MissileFlightPhase.Ballistic;
             currentTurnRate = 0f;
@@ -312,8 +321,14 @@ public class Missile : MonoBehaviour
         float speedTarget = rearArc ? RearArcSpeed : CruiseSpeed;
         if (rearArc)
         {
-            desiredDirection = Vector3.ProjectOnPlane(
-                sampledTargetPosition - transform.position, Vector3.up).normalized;
+            Vector3 flatAim = Vector3.ProjectOnPlane(aimPoint - transform.position, Vector3.up);
+            if (flatAim.sqrMagnitude < 1e-8f)
+            {
+                flatAim = Vector3.ProjectOnPlane(toTarget, Vector3.up);
+            }
+            desiredDirection = flatAim.sqrMagnitude > 1e-8f
+                ? flatAim.normalized
+                : Vector3.ProjectOnPlane(Velocity, Vector3.up).normalized;
         }
         else if (Phase == MissileFlightPhase.Ejection)
         {
@@ -334,14 +349,20 @@ public class Missile : MonoBehaviour
             Velocity, desiredDirection, speedTarget, Acceleration,
             TurnRate * turnScale, TurnAcceleration, TurnResponseTime, deltaTime, ref currentTurnRate, rearArc);
 
-        // 本帧转向后再判定是否已对准：绕飞切向时偏航误差接近 90°，不会误判收敛。
+        // 本帧转向后再判定是否已对准或满足高空安全俯冲交接条件。
         if (Phase == MissileFlightPhase.RearArc)
         {
-            Vector3 flatToTarget = Vector3.ProjectOnPlane(
-                sampledTargetPosition - transform.position, Vector3.up);
-            if (flatToTarget.sqrMagnitude < 1e-8f ||
-                Vector3.Angle(Vector3.ProjectOnPlane(Velocity, Vector3.up), flatToTarget)
-                    <= RearArcExitAngle)
+            Vector3 flatToAim = Vector3.ProjectOnPlane(aimPoint - transform.position, Vector3.up);
+            Vector3 flatToTarget = Vector3.ProjectOnPlane(toTarget, Vector3.up);
+            Vector3 flatReference = flatToAim.sqrMagnitude >= 1e-8f ? flatToAim : flatToTarget;
+            float postTurnSightError = toTarget.sqrMagnitude > 1e-8f
+                ? Vector3.Angle(Velocity, toTarget)
+                : 0f;
+            bool highAltitudeHandoff = Mathf.Abs(toTarget.y) > flatToTarget.magnitude &&
+                postTurnSightError <= TraceLimitAngle - 10f;
+            if (flatReference.sqrMagnitude < 1e-8f ||
+                Vector3.Angle(Vector3.ProjectOnPlane(Velocity, Vector3.up), flatReference) <= RearArcExitAngle ||
+                highAltitudeHandoff)
             {
                 Phase = MissileFlightPhase.Homing;
             }
@@ -373,7 +394,9 @@ public class Missile : MonoBehaviour
         float error = Vector3.Angle(direction, targetDirection);
         if (error > Mathf.Epsilon)
         {
-            float desiredTurnRate = Mathf.Min(turnRate, error / turnResponseTime);
+            float desiredTurnRate = yawOnly
+                ? turnRate
+                : Mathf.Min(turnRate, error / turnResponseTime);
             currentTurnRate = Mathf.MoveTowards(
                 currentTurnRate, desiredTurnRate, turnAcceleration * deltaTime);
             Vector3 axis = Vector3.Cross(direction, targetDirection);

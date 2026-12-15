@@ -60,10 +60,11 @@ MonoBehaviour:
   <TurnAcceleration>k__BackingField: 1440
   <TurnResponseTime>k__BackingField: 0.25
   <EjectionPitch>k__BackingField: 15
-  <CaptureRadius>k__BackingField: 3
-  <CaptureAngle>k__BackingField: 90
   <RearArcSpeed>k__BackingField: 12
   <RearArcAngle>k__BackingField: 45
+  <RearArcExitAngle>k__BackingField: 30
+  <RearArcMaxTime>k__BackingField: 1
+  <TraceLimitAngle>k__BackingField: 80
   <ShowTrajectory>k__BackingField: 1
   <ShowGuidance>k__BackingField: 1
   <WriteTelemetry>k__BackingField: 1

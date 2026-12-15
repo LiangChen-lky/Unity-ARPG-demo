@@ -51,8 +51,8 @@ public class MissileAssetTests
         Assert.That(missile.EjectionPitch, Is.EqualTo(15f));
         Assert.That(missile.RearArcSpeed, Is.EqualTo(12f));
         Assert.That(missile.RearArcAngle, Is.EqualTo(45f));
-        Assert.That(missile.RearArcExitAngle, Is.EqualTo(10f));
-        Assert.That(missile.RearArcMaxTime, Is.EqualTo(2.5f));
+        Assert.That(missile.RearArcExitAngle, Is.EqualTo(30f));
+        Assert.That(missile.RearArcMaxTime, Is.EqualTo(1f));
         Assert.That(missile.TraceLimitAngle, Is.EqualTo(80f));
     }
 

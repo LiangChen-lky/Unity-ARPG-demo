@@ -695,6 +695,76 @@ public class MissileTests
         Assert.That(orbit, Is.LessThan(360f), "高度差 " + gap + " 时不得绕目标飞满一圈。");
     }
 
+    [Test]
+    public void RigidbodyTargetVelocityPreventsZeroDeltaAliasing()
+    {
+        // 非运动学刚体目标即使渲染帧位置未变，导弹也直接读取其真实线速度计算提前量。
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 20f));
+        Rigidbody body = target.gameObject.AddComponent<Rigidbody>();
+        body.useGravity = false;
+        body.linearVelocity = Vector3.right * 6f;
+
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+        AdvanceToHoming(missile);
+
+        Assert.That(missile.Velocity.x, Is.GreaterThan(0.1f),
+            "目标刚体向右运动时，导弹应基于刚体速度产生向右提前量。");
+    }
+
+    [Test]
+    public void HighAltitudeRearArcHitsMovingGroundTargetWithoutOrbiting()
+    {
+        // 复现高空背身发射打地面横移目标场景：应快速掉头并转入三维俯冲命中，不得画圆超时。
+        Targetable target = CreateHitTarget(new Vector3(0f, IsolationHeight, 15f), out HitCounter counter);
+        Rigidbody body = target.gameObject.AddComponent<Rigidbody>();
+        body.useGravity = false;
+        Vector3 targetVelocity = Vector3.right * 5f;
+        body.linearVelocity = targetVelocity;
+
+        Missile missile = CreateMissile();
+        missile.transform.position = new Vector3(0f, IsolationHeight + 20f, 0f);
+        missile.Initialize(target, null, Vector3.zero, Vector3.back);
+
+        bool enteredRearArc = false;
+        bool enteredHoming = false;
+        for (int i = 0; i < 200 && counter.HitCount == 0 && missile != null; i++)
+        {
+            target.transform.position += targetVelocity * 0.02f;
+            Physics.SyncTransforms();
+            Advance(missile, 0.02f);
+            if (missile != null)
+            {
+                if (missile.Phase == MissileFlightPhase.RearArc) enteredRearArc = true;
+                if (missile.Phase == MissileFlightPhase.Homing) enteredHoming = true;
+            }
+        }
+
+        Assert.That(enteredRearArc, Is.True, "背身发射应先进入恢复弧。");
+        Assert.That(enteredHoming, Is.True, "高空恢复弧应顺利交接三维制导而不是画圆超时。");
+        Assert.That(counter.HitCount, Is.EqualTo(1), "应俯冲命中地面横移目标。");
+    }
+
+    [Test]
+    public void FastLateralTargetDoesNotTriggerTraceLimitFromLeadPoint()
+    {
+        // 真实目标在 40° 内、但高速横移使提前预测点偏角超过 80° 时，不应误判脱锁。
+        Targetable target = CreateTarget(new Vector3(0f, IsolationHeight, 10f));
+        Rigidbody body = target.gameObject.AddComponent<Rigidbody>();
+        body.useGravity = false;
+        body.linearVelocity = Vector3.right * 30f;
+
+        Missile missile = CreateMissile();
+        Vector3 initialDirection = Quaternion.Euler(0f, -40f, 0f) * Vector3.forward;
+        missile.Initialize(target, null, Vector3.zero, initialDirection);
+        SetHomingState(missile, initialDirection * 20f, 0f);
+
+        Advance(missile, 0.02f);
+
+        Assert.That(missile.Phase, Is.EqualTo(MissileFlightPhase.Homing),
+            "追踪限界应按真实目标视线判定，不应被大提前量误触发。");
+    }
+
     #endregion
 
     #region Impact

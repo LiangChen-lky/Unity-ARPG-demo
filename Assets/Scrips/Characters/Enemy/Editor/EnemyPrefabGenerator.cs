@@ -35,6 +35,7 @@ internal static class EnemyPrefabGenerator
             // 配置刚体与碰撞胶囊。
             Rigidbody body = root.AddComponent<Rigidbody>();
             body.useGravity = false;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
             body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
 
             CapsuleCollider capsule = root.AddComponent<CapsuleCollider>();

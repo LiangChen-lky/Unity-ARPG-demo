@@ -6,7 +6,7 @@ public abstract class MechaAirborneState : MechaMovementState
     {
         base.Update();
 
-        // 空中共通：油门边沿点火。
+        // 处理空中冲刺输入。
         if (TryEnterDash())
         {
             return;

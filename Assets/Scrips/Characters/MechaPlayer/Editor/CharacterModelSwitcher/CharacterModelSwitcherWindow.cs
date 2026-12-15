@@ -1,21 +1,12 @@
-﻿using System;
+using System;
 using UnityEditor;
 using UnityEngine;
 
-/// <summary>
-/// 角色模型更换工具的编辑器入口：维护角色列表，并在校验通过后把场景里的玩家角色整体切换到选中条目。
-/// 列表数据存放在 <see cref="CharacterModelSwitcherSettings"/>（项目级配置），窗口只是它的一层视图；
-/// 真正的场景改动全部交给 <see cref="CharacterModelSwitcherApplier"/>，窗口本身不碰场景对象。
-/// </summary>
 internal sealed class CharacterModelSwitcherWindow : EditorWindow
 {
-    // 折叠状态的 EditorPrefs 键前缀。折叠属于"某个使用者自己的视图状态"，不是项目配置，
-    // 所以刻意不写进 CharacterModelSwitcherSettings——那个资产进版本控制，
-    // 把各人的折叠选择混进去只会制造无意义的 diff 冲突。
-    private const string CollapsePrefsPrefix = "CharacterModelSwitcher.Collapsed.";
+        private const string CollapsePrefsPrefix = "CharacterModelSwitcher.Collapsed.";
 
-    // 仅界面用的临时输入，不属于配置。私有字段不会被 EditorWindow 序列化，域重载后自然清空。
-    private GameObject newCharacterPrefab;
+        private GameObject newCharacterPrefab;
     private Vector2 entryScroll;
 
     [MenuItem("Tools/Characters/Character Model Switcher")]
@@ -42,8 +33,7 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
 
         EditorGUILayout.Space();
 
-        // 条目字段直接在配置对象上编辑：条目就是每角色数值的唯一权威来源，不再做窗口侧的副本，
-        // 免得出现"窗口显示的值"和"落盘的值"两份。
+        // 直接在配置对象上绘制条目列表。
         int removeIndex = -1;
         EditorGUI.BeginChangeCheck();
 
@@ -81,10 +71,6 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
             MessageType.Info);
     }
 
-    /// <summary>
-    /// 绘制一个角色条目：标题行本身是可点击的折叠开关，展开后才画属性与操作按钮。
-    /// 折叠只影响呈现，不影响数据——条目即使被折叠也照常参与切换与落盘。
-    /// </summary>
     private void DrawEntry(
         CharacterModelSwitcherSettings settings,
         int index,
@@ -114,9 +100,7 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
         entry.DisplayName = EditorGUILayout.TextField("显示名", entry.DisplayName);
         entry.CharacterPrefab = (GameObject)EditorGUILayout.ObjectField(
             "角色预制件", entry.CharacterPrefab, typeof(GameObject), false);
-        // 必填：留空会让"切回该角色"时无法确定 MechaPlayer.Data 该指向哪一份，校验器会按硬失败拒绝。
-        // 多个条目填同一份即表示共用一套机娘参数。
-        entry.Data = (MechaSO)EditorGUILayout.ObjectField(
+                entry.Data = (MechaSO)EditorGUILayout.ObjectField(
             "角色 MechaSO", entry.Data, typeof(MechaSO), false);
 
         // 这三项写进 GroundingData，存的是未扣迈步间隙的默认值；实体胶囊由 MechaCapsuleSizing 派生。
@@ -152,10 +136,6 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
         EditorGUILayout.Space();
     }
 
-    /// <summary>
-    /// 折叠状态的记忆键：优先用角色预制件的 GUID——改显示名、调列表顺序都不会让它失忆；
-    /// 条目还没指定预制件时退回用下标，此时键不稳定但条目本身也还没成形。
-    /// </summary>
     private static string GetCollapsePrefsKey(CharacterModelSwitcherEntry entry, int index)
     {
         string identity = $"entry{index}";
@@ -174,7 +154,6 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
         return CollapsePrefsPrefix + identity;
     }
 
-    /// <summary>添加新角色：按角色预制件追加一条，并立刻用模型身高推导出初值。</summary>
     private void DrawAddEntry(CharacterModelSwitcherSettings settings)
     {
         EditorGUILayout.LabelField("添加角色", EditorStyles.boldLabel);
@@ -193,11 +172,6 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
         }
     }
 
-    /// <summary>
-    /// 切换到条目对应的角色。
-    /// 两级处置：硬失败一律中止（不提供覆盖开关，这些问题会让角色根本不能正常运行）；
-    /// 只有警告时列出问题并要求显式确认，因为"这角色还不完整但就是要先用"属于作者的判断。
-    /// </summary>
     private void SwitchTo(CharacterModelSwitcherSettings settings, CharacterModelSwitcherEntry entry)
     {
         // 条目缺角色预制件或缺 MechaSO 都属于硬失败，统一由校验器列出，窗口不再单独预判一遍。
@@ -227,26 +201,21 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
         try
         {
             CharacterModelSwitcherApplier.Apply(entry);
-            // 切换成功后落盘：条目里的数值可能刚被编辑过，确保下次打开窗口拿到的是同一份。
+            // 保存切换后的配置资产。
             settings.SaveSettings();
             ShowNotification(new GUIContent($"已切换到 {entry.ResolvedDisplayName}"));
         }
         catch (Exception exception)
         {
-            // 定位失败属于场景被手工改乱，报出原始异常而不是吞掉：它带着具体是哪个位点找不到。
+            // 输出完整异常信息便于定位缺失位点。
             Debug.LogException(exception);
             EditorUtility.DisplayDialog("切换失败", exception.Message, "确定");
         }
     }
 
-    /// <summary>
-    /// 显示当前挂着的角色：取 Player 根下连着预制件的直接子物体，再按资产路径反查列表条目。
-    /// 这里只是显示，取第一个匹配即可；"多于一个"的判定由 Applier 负责（它会直接抛）。
-    /// </summary>
     private static string DescribeCurrentCharacter(CharacterModelSwitcherSettings settings)
     {
-        // PlayMode 下 PrefabUtility 的实例状态查询不可靠，硬查只会误报"没有角色预制件实例"，
-        // 不如直接说明原因，免得让人以为场景里真的没挂角色。
+        // 运行模式下不查询场景预制件实例状态。
         if (Application.isPlaying)
         {
             return "PlayMode 中不识别（实例状态查询在该状态下不可靠），退出 PlayMode 后恢复";
@@ -291,11 +260,6 @@ internal sealed class CharacterModelSwitcherWindow : EditorWindow
         return $"未识别（{characterPath}），它不在下面的列表里";
     }
 
-    /// <summary>
-    /// 显示 MechaPlayer 组件当下挂着的 MechaSO。切换会连它一起换，单独列出来是为了让人一眼确认
-    /// "模型换了、参数也换了"，而不必去场景里点开 MechaPlayer 组件看。
-    /// 直接读 MechaPlayer.Data（公开只读属性），不经过序列化路径——它在编辑期与 PlayMode 下都可用。
-    /// </summary>
     private static string DescribeCurrentMechaData()
     {
         MechaPlayer mecha = UnityEngine.Object.FindAnyObjectByType<MechaPlayer>();

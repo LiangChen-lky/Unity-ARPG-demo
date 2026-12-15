@@ -21,7 +21,6 @@ public class MechaCameraController
     private float sceneAccelTime;
     private bool wasLocked;
 
-    // 换目标牵引：角度偏差与它在两根轴上的速度，逐帧积分到停稳。
     private float pullGapYaw;
     private float pullGapPitch;
     private float pullSpeedYaw;
@@ -250,7 +249,6 @@ public class MechaCameraController
         transposer.m_ZDamping = dampTime;
     }
 
-    // 每帧率换成阻尼时长：两种实现的时间常数 k 相等则行为相同。
     private float RateToDampTime(float rate)
     {
         float k = -Mathf.Log(1f - Mathf.Clamp(rate, 0.0001f, 0.9999f)) * 60f;

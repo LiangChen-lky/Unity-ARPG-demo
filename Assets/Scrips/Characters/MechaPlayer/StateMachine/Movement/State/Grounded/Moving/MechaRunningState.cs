@@ -1,4 +1,3 @@
-// 跑档：跑速 + 跑循环，松手进跑停。
 public class MechaRunningState : MechaLocomotionState
 {
     public MechaRunningState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }

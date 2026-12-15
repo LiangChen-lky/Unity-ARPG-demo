@@ -1,7 +1,6 @@
 using Cinemachine;
 using UnityEngine;
 
-// 锁定与相机跟随的每帧驱动：排在 MechaPlayer 之前，所以开火读到的必是本帧目标。
 [DefaultExecutionOrder(-100)]
 [RequireComponent(typeof(MechaPlayer))]
 public class MechaLockOnDriver : MonoBehaviour
@@ -14,7 +13,7 @@ public class MechaLockOnDriver : MonoBehaviour
 
     private void Awake()
     {
-        // 只取引用：MechaPlayer.Awake 还没跑，Data / Input / 主相机都还没赋值。
+        // 缓存同一根对象上的机娘组件。
         mecha = GetComponent<MechaPlayer>();
     }
 
@@ -55,7 +54,7 @@ public class MechaLockOnDriver : MonoBehaviour
     {
         CameraController.HandleInput();
         LockOnController.Update(CameraController.IsPlayerDriving);
-        // 只有硬锁才驱动相机：软锁也常驻选中目标，但相机必须归玩家。
+        // 仅在硬锁状态下驱动相机跟随。
         CameraController.Update(LockOnController.IsLockedOn ? LockOnController.CurrentTarget : null);
     }
 }

@@ -1,4 +1,3 @@
-// 走档：走速 + 走循环，松手进走停。
 public class MechaWalkingState : MechaLocomotionState
 {
     public MechaWalkingState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }

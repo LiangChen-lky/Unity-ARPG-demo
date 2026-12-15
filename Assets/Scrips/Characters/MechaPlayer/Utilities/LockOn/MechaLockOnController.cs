@@ -2,7 +2,6 @@ using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// 锁定会话：中键是锁定模式的唯一开关；选目标每帧都跑，所以没有硬锁时也在选（软锁）。
 public class MechaLockOnController
 {
     private readonly PlayerInputAction.MechaActions mechaActions;
@@ -14,7 +13,6 @@ public class MechaLockOnController
     // 锁定模式的开与关只由中键决定。
     public bool IsLockedOn { get; private set; }
 
-    // 当前可操作的目标：只在矩形内选取，相机、瞄准、准星都读它。
     public Targetable CurrentTarget { get; private set; }
 
     // 上一帧玩家是否在操控相机，用来识别「松手」这个下降沿。
@@ -47,7 +45,6 @@ public class MechaLockOnController
         this.data = data;
     }
 
-    // 与 MechaLockOnDriver 生命周期配对：Start 订阅、OnDisable 退订。
     public void Enable()
     {
         mechaActions.LockOn.started += OnLockOnStarted;
@@ -58,7 +55,6 @@ public class MechaLockOnController
         mechaActions.LockOn.started -= OnLockOnStarted;
     }
 
-    // 每帧推进：先补目标，松手那帧再选一次，在动期间逐帧切换。
     public void Update(bool isPlayerDriving)
     {
         bool released = WasPlayerDriving && !isPlayerDriving;
@@ -83,7 +79,6 @@ public class MechaLockOnController
         }
     }
 
-    // 中键语义：锁定模式的唯一开关。
     public void ToggleLock()
     {
         if (IsLockedOn)
@@ -96,7 +91,6 @@ public class MechaLockOnController
         AcquireTarget();
     }
 
-    // 目标是否还值得保留：可用、在最大距离内、且仍在矩形里。
     private bool IsTargetUsable()
     {
         if (CurrentTarget == null || !CurrentTarget.IsAvailable)
@@ -125,7 +119,6 @@ public class MechaLockOnController
             data.TargetLayerMask);
     }
 
-    // 松手瞬间的重新选优：不带迟滞，选画面中心矩形内最近的候选。
     private bool TryReselectOnRelease()
     {
         Targetable target = targetingService.FindBestTargetInRect(
@@ -170,7 +163,6 @@ public class MechaLockOnController
         return true;
     }
 
-    // 目标脱离，清空状态
     private void Disengage()
     {
         IsLockedOn = false;

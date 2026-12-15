@@ -1,4 +1,3 @@
-// 移动档骨架：档位切换与松手进停步由本类做，速度与循环动画由各档声明。
 public abstract class MechaLocomotionState : MechaGroundedState
 {
     public MechaLocomotionState(MechaMovementStateMachine stateMachine) : base(stateMachine) { }

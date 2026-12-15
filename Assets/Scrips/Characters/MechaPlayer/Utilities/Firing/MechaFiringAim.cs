@@ -66,8 +66,7 @@ public class MechaFiringAim
         Vector3 handDirection = (aimPoint - leftUpperArm.position).normalized;
         handTarget.position = leftUpperArm.position + handDirection * agent.Data.FiringData.HandTargetDistance;
 
-        // 手骨的手指轴是本地 up（实测与指骨同向仅差 16.7°；forward/right 各差 101°）。
-        // 所以要让手指沿瞄准方向，必须把 up 轴对齐 handDirection；forward 取世界 up 在垂直平面的投影，手掌就朝上。
+        // 对齐手掌朝向。
         Vector3 palmForward = Vector3.ProjectOnPlane(Vector3.up, handDirection).normalized;
         if (palmForward.sqrMagnitude < 0.001f)
         {
@@ -101,7 +100,7 @@ public class MechaFiringAim
         rigObject.transform.SetParent(animator.transform, false);
         Rig rig = rigObject.AddComponent<Rig>();
 
-        // 先建躯干约束再建手臂约束：Rig 按层级顺序求值，手臂 IK 必须解在扭好的躯干上。
+        // 创建躯干与左臂约束。
         spineConstraint = CreateSpineConstraint(rig, spine);
         armConstraint = CreateArmConstraint(rig, leftUpperArm, leftLowerArm, leftHand);
 
@@ -128,13 +127,13 @@ public class MechaFiringAim
         MultiAimConstraintData aimData = aimConstraint.data;
         aimData.constrainedObject = spine;
         aimData.aimAxis = agent.Data.FiringData.AimAxis;
-        // up 修正会在限幅之外再叠加扭转，实测让 135° 限幅实际转到 ~160°，故关闭。
+        // 关闭向上修正以免超出扭角限幅。
         aimData.worldUpType = MultiAimConstraintData.WorldUpType.None;
         // 限幅由 MechaFiringAim 的准星钳制负责；约束放宽，否则钳制后的目标会被它再截断一次。
         aimData.limits = new Vector2(-180f, 180f);
 
         // 运行时 AddComponent 不走编辑器的 Reset()，轴掩码与 upAxis 都是结构体默认值（全 false / X），必须显式写。
-        // 只约束 Y：躯干绕竖直轴转，避免最短弧在侧向目标上把身体掰歪。
+        // 只约束竖直轴偏航。
         aimData.constrainedXAxis = false;
         aimData.constrainedYAxis = true;
         aimData.constrainedZAxis = false;
@@ -164,7 +163,7 @@ public class MechaFiringAim
         armData.target = handTarget;
         armData.hint = elbowHint;
         armData.targetPositionWeight = 1f;
-        // 位置与朝向都交给 IK：手骨是 IK 的 tip，只解位置时它的朝向会变成解算副产品（实测被拧 43°）。
+        // 启用位置与朝向约束。
         armData.targetRotationWeight = 1f;
         armData.hintWeight = 1f;
 
@@ -173,7 +172,6 @@ public class MechaFiringAim
         return arm;
     }
 
-    // source 必须在建图前绑好：job 在 Build 时创建，IsValid 要求 source 非空，否则约束被静默丢弃。
     private static void BuildGraph(Animator animator, Rig rig)
     {
         RigBuilder builder = animator.gameObject.AddComponent<RigBuilder>();

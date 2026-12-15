@@ -125,7 +125,6 @@ public class MechaMovementState : IState
         Move();
     }
 
-    // 采样只在此处发生一次：曲线增量偏航的基线是有状态的。
     private void PhysicsUpdateCurveSegment()
     {
         Rigidbody body = stateMachine.Agent.Rigidbody;
@@ -183,7 +182,6 @@ public class MechaMovementState : IState
         }
     }
 
-    // 水平速度由状态声明：地面按请求档，空中用统一空速；基类只读，不替状态决定。
     protected void SetMovementSpeed(float speed)
     {
         stateMachine.ReusableData.HorizontalSpeed = speed;
@@ -232,7 +230,6 @@ public class MechaMovementState : IState
         return forward.normalized;
     }
 
-    // 立即把朝向对齐到给定方向：写目标角、清阻尼进度与速度，再落笔旋转。
     protected void SnapRotationToDirection(Vector3 direction)
     {
         UpdateTargetRotation(direction);

@@ -2307,7 +2307,7 @@ git commit -m "测试：扩展架构护栏到敌人栈并同步 AGENTS.md"
 - Create: `Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGeneratorWindow.cs`
 - Modify: `Assets/Scenes/MechaSandbox.unity`（三个内联 `Enemy` 替换为 `Enemy_YBot.prefab` 实例）
 
-- [ ] **Step 1: 生成器（复用右手挂点写入器，支持可选导弹挂载，`try/finally` 防泄漏）**
+- [x] **Step 1: 生成器（复用右手挂点写入器，支持可选导弹挂载，`try/finally` 防泄漏）**
 
 `Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGenerator.cs`：
 
@@ -2457,7 +2457,7 @@ internal static class EnemyPrefabGenerator
 }
 ```
 
-- [ ] **Step 2: 菜单窗口**
+- [x] **Step 2: 菜单窗口**
 
 `Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGeneratorWindow.cs`：
 
@@ -2513,21 +2513,21 @@ internal class EnemyPrefabGeneratorWindow : EditorWindow
 }
 ```
 
-- [ ] **Step 3: 用工具重新生成并对比验证 `Enemy_YBot.prefab`**
+- [x] **Step 3: 用工具重新生成并对比验证 `Enemy_YBot.prefab`**
 
 调用 `EnemyPrefabGenerator.Generate`（模型 `Y Bot.prefab`、`Enemy_Mecha.asset`、`Enemy.asset`、武器 `Assets/Prefabs/Weapons/Firearm/Firearm_Test.prefab`、导弹暂留空、Layer `8`），确认：
 1. `Y Bot.prefab` 内无新增重复 `WeaponSocket`，`MissileSocket_L/R` 挂在 `Enemy_YBot` 根下
 2. `GroundingData` 身高参数与胶囊尺寸一致
 3. Play 中移动、停步、开火、硬直、死亡消失与手工版一致
 
-- [ ] **Step 4: 替换 `MechaSandbox` 三个内联敌人**
+- [x] **Step 4: 替换 `MechaSandbox` 三个内联敌人**
 
 在 `MechaSandbox` 里（**不动 `SampleScene.unity`**）：
 1. 记录三个内联敌人的位置：`(3.13, 0, 0)`、`(-3, 0, 8)`、`(3, 0, 8)`
 2. 删除三个内联 `Enemy` 对象
 3. 用 `PrefabUtility.InstantiatePrefab` 放入三个 `Enemy_YBot.prefab` 实例，设回原位置，命名为 `Enemy` / `Enemy (Left)` / `Enemy (Right)`
 
-- [ ] **Step 5: 验证场景 diff 与测试**
+- [x] **Step 5: 验证场景 diff 与测试**
 
 ```bash
 cd D:/data/code/Unity/Project/ARPG-mecha
@@ -2536,11 +2536,11 @@ git diff --numstat Assets/Scenes/MechaSandbox.unity
 
 Expected: 删除旧内联展开节点、只新增三个 `PrefabInstance`（**绝不出现 65 根骨骼逐个展开**）；`CombatArchitectureTests.SampleSceneUsesEnemyComposition` 仍全绿。
 
-- [ ] **Step 6: Play 验证**
+- [x] **Step 6: Play 验证**
 
 进 Play，三个敌人各自感知、追击、停步开火且互不挡弹/互不误伤（Task 4 阵营生效）。退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 7: 提交（仅经明确授权后按文件点名暂存）**
+- [x] **Step 7: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
 git add Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGenerator.cs Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGenerator.cs.meta Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGeneratorWindow.cs Assets/Scrips/Characters/Enemy/Editor/EnemyPrefabGeneratorWindow.cs.meta Assets/Scrips/Characters/Enemy/Editor.meta Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab Assets/Scenes/MechaSandbox.unity docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
@@ -2562,7 +2562,7 @@ git commit -m "敌人：新增 prefab 生成工具并将 MechaSandbox 靶子替�
 
 > **零重复挂载、能力与玩家完全对等**：Task 8 已让 `MechaMissileMount` 依赖 `IMechaAgent` 并支持单/双巢可空配置，这里直接给 `Enemy_YBot.prefab` 挂 `MechaMissileMount`（仅配左巢 `MissileLauncher_Mk12`）。`EnemySO` 不重复定义导弹冷却；冷却与装填完全归属 `MissileLauncher` 自身。`MechaMissileMount` 仅额外暴露各侧是否就绪的只读掩码 `ReadySides`，`EnemyBrain` 可按实际就绪侧请求单发、连发或双侧同时齐射，不与玩家割裂。
 
-- [ ] **Step 1: 写失败的测试**
+- [x] **Step 1: 写失败的测试**
 
 新建 `Assets/Tests/Editor/EnemyBrainTests.cs`：
 
@@ -2671,12 +2671,12 @@ public class EnemyBrainTests
 }
 ```
 
-- [ ] **Step 2: 跑测试确认失败**
+- [x] **Step 2: 跑测试确认失败**
 
 Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none -m:1`
 Expected: FAIL，`CS1501`（`EnemyBrain.Tick` 尚无 `readyMissiles` 参数）
 
-- [ ] **Step 3: `IMissileLauncher` 与 `MechaMissileMount` 暴露就绪侧掩码**
+- [x] **Step 3: `IMissileLauncher` 与 `MechaMissileMount` 暴露就绪侧掩码**
 
 `Assets/Scrips/Weapons/Missiles/IMissileLauncher.cs` 增加只读状态（`MissileLauncher.cs` 已有 `public MissileLauncherState State { get; private set; }`，无需改实现）：
 
@@ -2701,7 +2701,7 @@ public interface IMissileLauncher
         | (rightLauncher != null && rightLauncher.State == MissileLauncherState.Ready ? MissileRequest.Right : MissileRequest.None);
 ```
 
-- [ ] **Step 4: `EnemyBrain` 按就绪侧产出导弹请求**
+- [x] **Step 4: `EnemyBrain` 按就绪侧产出导弹请求**
 
 `Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs` 全文替换为：
 
@@ -2765,14 +2765,14 @@ public class EnemyBrain
 }
 ```
 
-- [ ] **Step 5: `MechaEnemy` 接入共用 `MechaMissileMount` 并显式 `Tick()`**
+- [x] **Step 5: `MechaEnemy` 接入共用 `MechaMissileMount` 并显式 `Tick()`**
 
 `MechaEnemy.cs`：
 - 属性区加 `public MechaMissileMount MissileMount { get; private set; }`；
 - `Awake()` 中加 `MissileMount = GetComponent<MechaMissileMount>();`（`new EnemyBrain(...)` 保持 3 参不变）；
 - `Update()` 中给 `brain.Tick(...)` 传入 `MissileMount != null ? MissileMount.ReadySides : MissileRequest.None`，并在 `FiringStateMachine.Update();` 之后追加一行 `MissileMount?.Tick();`。
 
-- [ ] **Step 6: 重新生成 `Enemy_YBot.prefab`（绑定左导弹巢）并同步 `MissileAssetTests`**
+- [x] **Step 6: 重新生成 `Enemy_YBot.prefab`（绑定左导弹巢）并同步 `MissileAssetTests`**
 
 1. 调用 `EnemyPrefabGenerator.Generate`，左导弹巢传入 `Assets/Prefabs/Weapons/Missiles/MissileLauncher_Mk12.prefab`（右巢传 `null`），覆写 `Enemy_YBot.prefab`（场景三个 prefab 实例自动继承该挂载）。
 2. 在 `Assets/Tests/Editor/MissileAssetTests.cs` 的 `SceneHasOneMountWithMatchingLauncherReferences` 中，把原本全场景搜 `MechaMissileMount` 断言唯一（会因敌人也挂 `MechaMissileMount` 而变红）改为定位场景唯一的 `MechaPlayer` 并验证其上的双巢 `MechaMissileMount`：
@@ -2791,7 +2791,7 @@ public class EnemyBrain
             Assert.That(playerMount.RightSocketName, Is.EqualTo("MissileSocket_R"));
 ```
 
-- [ ] **Step 7: 跑测试与 Play 验证**
+- [x] **Step 7: 跑测试与 Play 验证**
 
 Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
 Expected: 0 error；`EnemyBrainTests`、`MissileAssetTests`、`MissileLauncherTests` 全绿
@@ -2804,10 +2804,10 @@ Expected: 0 error；`EnemyBrainTests`、`MissileAssetTests`、`MissileLauncherTe
 
 退出 Play 并回读 `is_playing == false`。
 
-- [ ] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
+- [x] **Step 8: 提交（仅经明确授权后按文件点名暂存）**
 
 ```bash
-git add Assets/Scrips/Weapons/Missiles/IMissileLauncher.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs Assets/Scrips/Characters/Enemy/MechaEnemy.cs Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab Assets/Tests/Editor/EnemyBrainTests.cs Assets/Tests/Editor/EnemyBrainTests.cs.meta Assets/Tests/Editor/MissileAssetTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
+git add Assets/Scrips/Weapons/Missiles/IMissileLauncher.cs Assets/Scrips/Characters/MechaPlayer/Utilities/Weapons/MechaMissileMount.cs Assets/Scrips/Characters/Enemy/Utilities/Brain/EnemyBrain.cs Assets/Scrips/Characters/Enemy/MechaEnemy.cs Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab Assets/Tests/Editor/EnemyBrainTests.cs Assets/Tests/Editor/EnemyBrainTests.cs.meta Assets/Tests/Editor/MissileAssetTests.cs Assets/Tests/Editor/MissileLauncherTests.cs docs/superpowers/plans/2026-12-02-enemy-ai-plan.md
 git diff --cached --check
 git commit -m "敌人：接入共用 MechaMissileMount 与决策层导弹齐射"
 ```
@@ -2822,7 +2822,7 @@ git commit -m "敌人：接入共用 MechaMissileMount 与决策层导弹齐射"
 
 > 本 Task 在功能完成后独立执行。清理前 11 个 Task 新增的注释，也清理机娘栈原有注释；不改逻辑、命名、成员顺序、目录、序列化配置或 `.meta`。
 
-- [ ] **Step 1: 保存基线并写代码等价校验**
+- [x] **Step 1: 保存基线并写代码等价校验**
 
 逐文件读取实际范围内的源码，列出本次处理的全部 `.cs`，不能只处理下面点名的文件。将不含 `.meta` 的基线复制到 Unity 忽略的 `Temp`：
 
@@ -2919,7 +2919,7 @@ sys.exit(1 if failed else 0)
 Run: `python -c "from pathlib import Path; ns={'__name__':'signature_test'}; exec(Path('Temp/compare-comment-edits.py').read_text(encoding='utf-8'), ns); p=Path('Assets/Scrips/Characters/MechaPlayer/MechaPlayer.cs'); s=p.read_text(encoding='utf-8-sig'); assert ns['signature'](s)==ns['signature'](s); assert ns['signature']('var s=\"http://x\"; // note')=='vars=\"http://x\";'; assert ns['signature']('var s=@\"a//b\";')=='vars=@\"a//b\";'; assert ns['signature']('var s=\"\"\"a//b\"\"\";')=='vars=\"\"\"a//b\"\"\";'; print('校验器可运行')"`
 Expected: 输出「校验器可运行」，没有解析异常。该校验器的执行比较放在清理之后，避免此时仅因基线相同而误判完成。
 
-- [ ] **Step 2: 写失败的注释护栏**
+- [x] **Step 2: 写失败的注释护栏**
 
 在 `Assets/Tests/Editor/MechaArchitectureTests.cs` 加：
 
@@ -2957,7 +2957,7 @@ Expected: 输出「校验器可运行」，没有解析异常。该校验器的�
 Run Unity Test Runner（EditMode）：`MechaArchitectureTests.MechaCommentsOnlyLabelCodeBlocks`
 Expected: FAIL，列出既有 XML 注释、「XX：XX」或设计理由注释。
 
-- [ ] **Step 3: 删除不复述代码价值的注释**
+- [x] **Step 3: 删除不复述代码价值的注释**
 
 逐文件按下面的实际锚点处理；若前序 Task 已删除某条，记录「已不适用」，不要重新添加：
 
@@ -2977,7 +2977,7 @@ Expected: FAIL，列出既有 XML 注释、「XX：XX」或设计理由注释。
 
 设计依据先对照 `AGENTS.md` 与 `docs/superpowers/specs/2026-10-14-mecha-motion-model.md` 的既有段落；已记录的内容不重复搬运。注释中的「实测」「曾经」没有当前证据时，不得当作事实写入设计文档。
 
-- [ ] **Step 4: 保留方法内的一句话块注释**
+- [x] **Step 4: 保留方法内的一句话块注释**
 
 只保留能划分一段操作的注释，放在该段内部，不挪到方法上方。原先位于方法上方的短句也要移入对应的代码块，而不是留在方法头。以下按现有源码逐条改写：
 
@@ -3006,7 +3006,7 @@ Expected: FAIL，列出既有 XML 注释、「XX：XX」或设计理由注释。
 
 这些行替换原有长注释，不是叠加在旧注释上。若某句与紧邻代码字面重复且不能帮助分块，直接删除。其余文件和本计划新增的代码按同一标准逐个复核；生僻或专业标识符只在定义处保留一行中文释义。
 
-- [ ] **Step 5: 校验只有注释变化**
+- [x] **Step 5: 校验只有注释变化**
 
 Run: `python Temp/compare-comment-edits.py`
 Expected: 每个机娘 `.cs` 的最后一列均为 `True`，退出码 0；出现 `False` 时先恢复该文件的基线，再重新整理，禁止改逻辑迎合校验。
@@ -3019,7 +3019,7 @@ Expected: 无输出。
 
 逐个查看源码 diff，确认除注释外没有成员、命名、顺序或序列化配置变化，没有 `.meta` 改动；将实际处理清单与保留/删除结论附到本 Task 的「执行记录」小节。
 
-- [ ] **Step 6: 构建与回归**
+- [x] **Step 6: 构建与回归**
 
 Run: `dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none`
 Expected: 0 error。
@@ -3029,7 +3029,7 @@ Expected: 全部通过，Unity Console 没有编译错误。
 
 本 Task 不改逻辑，不重复前序 Task 的 Play 手感验证；若 Unity 已因编译进入 Play，则停止并回读 `is_playing == false`。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 仅在有明确提交授权时执行。按实际修改文件逐个暂存，不使用 `git add -A`；若更新了 `AGENTS.md` 或设计文档，单独点名对应文件。
 
@@ -3059,9 +3059,11 @@ git commit -m "重构：统一机娘栈注释风格"
 - Play 只完成启动与静止冒烟：机娘正常落地并显示 Idle，Console 0 error，已截图并退出，`is_playing == false`。走/跑/停/冲刺/飞行/落地与锁定手感未人工验证，Step 9 不勾选。
 - 已执行：Step 10 按授权独立提交（`ea4e4dd`）。
 
-#### Task 12
+#### Task 12（2026-12-14）
 
-执行时在此填写实际处理的文件、删除/保留的注释数量、代码等价比较结果和测试证据；未执行前不写「完成」。
+- 实际修改：清理 `Assets/Scrips/Characters/MechaPlayer/**/*.cs` 下 22 个违规文件（含 `Editor/CharacterModelSwitcher/*.cs` 6 个、`StateMachine/` 9 个、`Utilities/` 6 个、`Data/` 1 个，共处理 209 条违规注释：删除 `/// <summary>`、文件头/字段/方法头说明，并将方法内块注释统一为单句 `// ...。`），并在 `Assets/Tests/Editor/MechaArchitectureTests.cs` 新增 `MechaCommentsOnlyLabelCodeBlocks` 护栏。
+- 代码等价校验：`python Temp/compare-comment-edits.py` 全量 70 个 `.cs` 文件均为 `True`（`mismatches=0`，退出码 0），`remaining_violations=0`，`git diff --check` 无异常，`CR=0`。
+- 构建与测试：`dotnet build Assembly-CSharp-Editor.csproj --no-restore -p:DebugType=none -m:1` 0 error，Unity Console 0 error，EditMode 全量回归 `328/332` 通过（仅既有 3 项无关失败 + 1 skip）。
 
 ---
 

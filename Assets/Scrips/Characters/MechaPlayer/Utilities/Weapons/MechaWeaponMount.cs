@@ -14,7 +14,6 @@ public class MechaWeaponMount : MonoBehaviour
     // 角色唯一的武器出口；未挂上时为 null。
     public IFirearm Weapon => weapon;
 
-    // 找挂点、实例化武器并父子化。换模型后可以再调一次重建。
     public void Remount()
     {
         if (WeaponPrefab == null)
@@ -48,7 +47,7 @@ public class MechaWeaponMount : MonoBehaviour
 
         foreach (Transform child in GetComponentsInChildren<Transform>(true))
         {
-            // 只记录被武器声明过的名字：模型里成千上万个骨骼不该全进字典。
+            // 仅匹配当前武器声明的挂点名。
             if (child.name != WeaponPrefab.SocketName)
             {
                 continue;

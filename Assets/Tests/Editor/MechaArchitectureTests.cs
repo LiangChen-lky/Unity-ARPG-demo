@@ -238,6 +238,35 @@ public class MechaArchitectureTests
             "没有 HitFactionMember 这种组件，阵营只在 Targetable 上。");
     }
 
+    [Test]
+    public void MechaCommentsOnlyLabelCodeBlocks()
+    {
+        // 扫描所有机娘源码的注释。
+        string[] paths = Directory.GetFiles(ProjectPath(MechaScriptRoot), "*.cs", SearchOption.AllDirectories);
+
+        // 逐行检查注释形式。
+        foreach (string path in paths)
+        {
+            string[] lines = File.ReadAllLines(path);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string comment = lines[i].TrimStart();
+                if (!comment.StartsWith("//"))
+                {
+                    continue;
+                }
+
+                string location = path + ":" + (i + 1);
+                Assert.That(comment.StartsWith("///"), Is.False, location);
+                Assert.That(comment, Does.Not.Contain("："), location);
+                Assert.That(comment, Does.Not.Contain("实测"), location);
+                Assert.That(comment, Does.Not.Contain("曾经"), location);
+                Assert.That(comment, Does.Not.Contain("刻意"), location);
+                Assert.That(comment, Does.Match(@"^// [^。\r\n]+。$"), location);
+            }
+        }
+    }
+
     // 逐个机娘脚本读源码，按「哪些文件出现了该 token」判定，新增违规文件会被抓住。
     private static string[] FilesContaining(string token)
     {

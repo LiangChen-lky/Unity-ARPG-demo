@@ -19,7 +19,6 @@ public sealed class MechaCurveSampler
 
     public bool IsActive => isActive;
 
-    // 起始进度与激活一并声明：激活即有进度，调用方造不出「激活但无进度」。
     public void Begin(AnimationMotionData data, Vector3 direction, float startNormalizedTime)
     {
         ValidateData(data);

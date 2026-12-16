@@ -1,9 +1,12 @@
+using System;
 using UnityEngine;
 
 public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
 {
     [field: Tooltip("命中后禁止行动的秒数。")]
     [field: SerializeField, Min(0f)] public float StaggerDuration { get; private set; } = 0.2f;
+
+    public event Action<Vector3> HitReceived;
 
     private EnemyStats stats;
     private float staggerRemaining;
@@ -22,9 +25,13 @@ public class EnemyHitReceiver : MonoBehaviour, IHitReceiver
             return;
         }
 
-        // 结算伤害并刷新硬直计时。
+        // 结算伤害、刷新硬直并在存活时通知受击来源。
         stats.TakeDamage(context.Damage);
         staggerRemaining = StaggerDuration;
+        if (!stats.IsDead)
+        {
+            HitReceived?.Invoke(context.SourcePosition);
+        }
     }
 
     private void Update()

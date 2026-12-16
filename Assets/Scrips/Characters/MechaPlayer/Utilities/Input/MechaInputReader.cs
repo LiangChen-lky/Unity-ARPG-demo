@@ -6,11 +6,17 @@ public class MechaInputReader
     private readonly PlayerInputAction.MechaActions mechaActions;
     private readonly MechaInputData inputData;
     private readonly Transform moveBasis;
+    private readonly Transform selfTransform;
+    private readonly MechaLockOnDriver lockOnDriver;
 
     private bool shouldWalk;
 
     public MechaInputReader(
-        PlayerInputAction.MechaActions mechaActions, MechaInputData inputData, Transform moveBasis)
+        PlayerInputAction.MechaActions mechaActions,
+        MechaInputData inputData,
+        Transform moveBasis,
+        Transform selfTransform,
+        MechaLockOnDriver lockOnDriver)
     {
         if (moveBasis == null)
         {
@@ -19,9 +25,25 @@ public class MechaInputReader
                 nameof(MechaInputReader) + " 需要移动参考系（相机的 Transform），否则无法把摇杆输入转成世界方向。");
         }
 
+        if (selfTransform == null)
+        {
+            throw new ArgumentNullException(
+                nameof(selfTransform),
+                nameof(MechaInputReader) + " 需要机体 Transform，否则无法计算相对锁定目标的水平朝向。");
+        }
+
+        if (lockOnDriver == null)
+        {
+            throw new ArgumentNullException(
+                nameof(lockOnDriver),
+                nameof(MechaInputReader) + " 需要锁定驱动组件，否则无法判断硬锁朝向。");
+        }
+
         this.mechaActions = mechaActions;
         this.inputData = inputData;
         this.moveBasis = moveBasis;
+        this.selfTransform = selfTransform;
+        this.lockOnDriver = lockOnDriver;
     }
 
     public MechaIntent Read()
@@ -32,15 +54,33 @@ public class MechaInputReader
         }
 
         Vector2 move = mechaActions.Movement.ReadValue<Vector2>();
+        MechaLockOnController lockOnController = lockOnDriver.LockOnController;
+        Targetable hardLockTarget = lockOnController != null && lockOnController.IsLockedOn
+            ? lockOnController.CurrentTarget
+            : null;
 
-        // 组合本帧的移动与战斗意图。
+        // 组合本帧的移动、朝向与战斗意图。
         return new MechaIntent(
             ResolveWorldDirection(move),
             ResolveGear(move),
             mechaActions.Throttle.IsPressed(),
             ResolveVertical(),
             mechaActions.Fire.IsPressed(),
-            ResolveMissile());
+            ResolveMissile(),
+            ResolveFacing(selfTransform.position, hardLockTarget));
+    }
+
+    // 硬锁目标投影到水平面，得到世界期望朝向。
+    internal static Vector3 ResolveFacing(Vector3 selfPosition, Targetable hardLockTarget)
+    {
+        if (hardLockTarget == null)
+        {
+            return Vector3.zero;
+        }
+
+        Vector3 toTarget = hardLockTarget.LockPoint.position - selfPosition;
+        toTarget.y = 0f;
+        return toTarget.sqrMagnitude > 1e-6f ? toTarget.normalized : Vector3.zero;
     }
 
     // 摇杆输入投影到参考系的水平面，得到世界方向。

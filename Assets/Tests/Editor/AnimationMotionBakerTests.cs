@@ -103,7 +103,7 @@ public class AnimationMotionBakerTests
             Is.EqualTo(3));
     }
 
-    // ---- 曲线换算：验证本地 Z 有符号速度、累计偏航以及忽略横向位移的既定数据契约 ----
+    // ---- 曲线换算：验证水平位移模长非负速率与累计偏航 ----
 
     [Test]
     public void CurveBuilderProducesSignedForwardSpeedAndAccumulatedYaw()
@@ -133,7 +133,7 @@ public class AnimationMotionBakerTests
     }
 
     [Test]
-    public void CurveBuilderUsesLocalForwardSpeedAndIgnoresLateralDisplacement()
+    public void CurveBuilderUsesPlanarDisplacementMagnitude()
     {
         List<AnimationMotionRootSample> samples =
             new List<AnimationMotionRootSample>
@@ -144,14 +144,14 @@ public class AnimationMotionBakerTests
                     Quaternion.identity),
                 new AnimationMotionRootSample(
                     1f,
-                    new Vector3(0.25f, 0f, -1f),
+                    new Vector3(3f, 2f, -4f),
                     Quaternion.identity)
             };
 
         AnimationMotionBakeResult result =
             AnimationMotionSampler.BuildResult(samples);
 
-        Assert.That(result.SpeedCurve.Evaluate(0.5f), Is.EqualTo(-1f).Within(0.001f));
+        Assert.That(result.SpeedCurve.Evaluate(0.5f), Is.EqualTo(5f).Within(0.001f));
     }
 
     // ---- 写回：验证扫描所得 PropertyPath 能把曲线写回内嵌数据，同时保持运行时访问器只读 ----

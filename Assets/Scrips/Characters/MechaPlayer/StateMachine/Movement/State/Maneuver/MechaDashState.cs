@@ -21,12 +21,26 @@ public class MechaDashState : MechaMovementState
 
         dashData = Data.ManeuverData.DashData;
         dashDirection = HasMovementInput() ? stateMachine.ReusableData.Intent.Move : GetNoseDirection();
-        // 方向入场锁定，朝向同时对齐。
-        SnapRotationToDirection(dashDirection);
+
+        // 硬锁时面向锁定目标并按相对八向选播，否则顺向对齐位移方向播前冲。
+        Vector3 facing = stateMachine.ReusableData.Intent.Facing;
+        ClipTransition dashAnimation;
+        if (facing != Vector3.zero)
+        {
+            SnapRotationToDirection(facing);
+            MechaOctant octant = MechaDirectionalResolver.ResolveOctant(facing, dashDirection);
+            dashAnimation = dashData.GetAnimation(octant);
+        }
+        else
+        {
+            SnapRotationToDirection(dashDirection);
+            dashAnimation = dashData.Animation;
+        }
+
         entrySpeed = GetHorizontalVelocity().magnitude;
         handoffSpeed = Data.ManeuverData.SprintData.Speed;
 
-        dashingAnimationState = PlayAnimationFromStart(dashData.Animation);
+        dashingAnimationState = PlayAnimationFromStart(dashAnimation);
         dashingAnimationState.Events(this).OnEnd = FinishDash;
         ResolveRampDurations(dashingAnimationState.Length);
     }

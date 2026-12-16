@@ -82,7 +82,8 @@ public class MechaPlayer : MonoBehaviour, IMechaAgent
             Data.VerticalData);
         CurveSampler = new MechaCurveSampler();
         RuntimeData = new MechaRuntimeData();
-        intentReader = new MechaInputReader(Input.MechaActions, Data.InputData, MainCameraTransform);
+        intentReader = new MechaInputReader(
+            Input.MechaActions, Data.InputData, MainCameraTransform, transform, LockOnDriver);
 
         MovementStateMachine = new MechaMovementStateMachine(this);
         FiringStateMachine = new MechaFiringStateMachine(this);

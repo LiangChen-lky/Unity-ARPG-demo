@@ -69,8 +69,8 @@ internal sealed class AnimationMotionSampler : IDisposable
 
     /// <summary>
     /// 把原始位姿采样换算成两条标量曲线：
-    /// 速度取相邻帧世界位移经上一帧朝向逆变换后的本地 Z 分量除以时间差，因此只保留前后向分量（负值为后退），
-    /// 侧向与竖直位移被丢弃；转向取相邻帧前向在水平面投影的有符号夹角并逐帧累加，得到单调连续、可跨 ±180° 的偏航曲线。
+    /// 速度取相邻帧水平位移模长除以时间差（非负标量速率，覆盖前后左右四向，丢弃竖直位移）；
+    /// 转向取相邻帧前向在水平面投影的有符号夹角并逐帧累加，得到单调连续、可跨 ±180° 的偏航曲线。
     /// 独立于实例方法暴露为 internal static，便于测试直接用构造好的采样序列验证换算规则。
     /// </summary>
     internal static AnimationMotionBakeResult BuildResult(
@@ -100,14 +100,14 @@ internal sealed class AnimationMotionSampler : IDisposable
                 throw new InvalidOperationException("根运动采样时间必须严格递增。");
             }
 
-            // 世界位移逆变换回上一帧的本地空间，只取 Z 分量作为有符号前向速度（米/秒）。
+            // 世界位移逆变换回上一帧的本地空间，取水平位移模长作为非负速率（米/秒）。
             Vector3 worldDelta = current.Position - previous.Position;
             Vector3 localDelta = Quaternion.Inverse(previous.Rotation) * worldDelta;
-            float forwardSpeed = localDelta.z / deltaTime;
+            float planarSpeed = new Vector2(localDelta.x, localDelta.z).magnitude / deltaTime;
             // 速度是区间量而非瞬时量，关键帧放在区间中点，避免整条曲线相对动画整体偏移半帧。
             float midpoint = previous.Time + deltaTime * 0.5f;
 
-            speedKeys.Add(new Keyframe(midpoint, forwardSpeed));
+            speedKeys.Add(new Keyframe(midpoint, planarSpeed));
 
             accumulatedYaw += CalculateDeltaYaw(previous.Rotation, current.Rotation);
             rotationCurve.AddKey(current.Time, accumulatedYaw);

@@ -16,17 +16,26 @@ public abstract class MechaStoppingState : MechaMovementState
     // 贴地媒介才做 Space 进 Flight、探针打空进 Fall。
     private bool IsGroundedStop => StopPolicy == MechaVerticalPolicy.GroundFloat;
 
+    // 默认按停步档位取固定动作，派生状态可按入场方向改选。
+    protected virtual AnimationMotionData ResolveStopMotion(Vector3 entryDirection)
+    {
+        return StopMotion;
+    }
+
     public override void Enter()
     {
         base.Enter();
         stateMachine.ReusableData.VerticalPolicy = StopPolicy;
 
+        Vector3 entryDirection = GetEntryDirection();
+        AnimationMotionData stopMotion = ResolveStopMotion(entryDirection);
+
         // 播放停步动画。
-        stoppingAnimationState = PlayAnimation(StopMotion.Animation);
+        stoppingAnimationState = PlayAnimation(stopMotion.Animation);
         stoppingAnimationState.Events(this).OnEnd = FinishStop;
 
         stateMachine.Agent.CurveSampler.Begin(
-            StopMotion, GetEntryDirection(), stoppingAnimationState.NormalizedTime);
+            stopMotion, entryDirection, stoppingAnimationState.NormalizedTime);
     }
 
     public override void Exit()

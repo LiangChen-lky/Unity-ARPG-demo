@@ -68,16 +68,22 @@ public class MechaMovementState : IState
         stateMachine.Agent.Thruster.SetHorizontalVelocity(movementDirection * speed);
     }
 
-    // 有输入才刷新目标角，阻尼推进无条件执行。
+    // 有目标朝向才刷新目标角，阻尼推进无条件执行。
     protected void Rotate()
     {
-        Vector3 movementDirection = stateMachine.ReusableData.Intent.Move;
-        if (movementDirection != Vector3.zero)
+        Vector3 rotationDirection = ResolveRotationDirection();
+        if (rotationDirection != Vector3.zero)
         {
-            UpdateTargetRotation(movementDirection);
+            UpdateTargetRotation(rotationDirection);
         }
 
         RotateTowardTargetRotation();
+    }
+
+    // 默认顺向对齐位移方向，派生状态可改为硬锁朝向。
+    protected virtual Vector3 ResolveRotationDirection()
+    {
+        return stateMachine.ReusableData.Intent.Move;
     }
 
     // 方向变了才重设目标角并清零进度。

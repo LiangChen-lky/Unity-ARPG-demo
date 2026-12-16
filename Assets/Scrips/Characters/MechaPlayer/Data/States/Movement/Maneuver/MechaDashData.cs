@@ -7,6 +7,15 @@ public class MechaDashData
 {
     [field: SerializeField] public ClipTransition Animation { get; private set; } = new ClipTransition();
 
+    [field: Header("多向冲刺动画")]
+    [field: SerializeField] public ClipTransition ForwardRightAnimation { get; private set; } = new ClipTransition();
+    [field: SerializeField] public ClipTransition RightAnimation { get; private set; } = new ClipTransition();
+    [field: SerializeField] public ClipTransition BackRightAnimation { get; private set; } = new ClipTransition();
+    [field: SerializeField] public ClipTransition BackAnimation { get; private set; } = new ClipTransition();
+    [field: SerializeField] public ClipTransition BackLeftAnimation { get; private set; } = new ClipTransition();
+    [field: SerializeField] public ClipTransition LeftAnimation { get; private set; } = new ClipTransition();
+    [field: SerializeField] public ClipTransition ForwardLeftAnimation { get; private set; } = new ClipTransition();
+
     [field: Tooltip("冲刺峰值速度（m/s）。按角色身高 1.67 m 取 10 身位/秒，与 AC6 QB 的视觉速度感对齐。")]
     [field: SerializeField]
     public float PeakSpeed { get; private set; } = 18f;
@@ -25,4 +34,21 @@ public class MechaDashData
 
     [field: Header("特效")]
     [field: SerializeField] public MechaEffectConfig Effect { get; private set; } = new MechaEffectConfig();
+
+    public ClipTransition GetAnimation(MechaOctant octant)
+    {
+        switch (octant)
+        {
+            case MechaOctant.F: return Animation;
+            case MechaOctant.FR: return ForwardRightAnimation;
+            case MechaOctant.R: return RightAnimation;
+            case MechaOctant.BR: return BackRightAnimation;
+            case MechaOctant.B: return BackAnimation;
+            case MechaOctant.BL: return BackLeftAnimation;
+            case MechaOctant.L: return LeftAnimation;
+            case MechaOctant.FL: return ForwardLeftAnimation;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(octant), octant, null);
+        }
+    }
 }

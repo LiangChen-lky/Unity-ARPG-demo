@@ -37,13 +37,17 @@ public readonly struct MechaIntent
 
     public MissileRequest Missile { get; }
 
+    // 硬锁时的世界水平期望朝向，零向量表示自由顺向。
+    public Vector3 Facing { get; }
+
     public MechaIntent(
         Vector3 move,
         MoveGear gear,
         bool throttleHeld,
         VerticalIntent vertical,
         bool fireHeld,
-        MissileRequest missile)
+        MissileRequest missile,
+        Vector3 facing = default)
     {
         Move = move;
         Gear = gear;
@@ -51,5 +55,6 @@ public readonly struct MechaIntent
         Vertical = vertical;
         FireHeld = fireHeld;
         Missile = missile;
+        Facing = facing;
     }
 }

@@ -88,6 +88,25 @@ public class MechaIntentTests
         Assert.That(intent.Missile.HasFlag(MissileRequest.Right), Is.True);
     }
 
+    [Test]
+    public void Intent_DefaultsFacingToZeroWhenOmitted()
+    {
+        MechaIntent intent = new MechaIntent(
+            Vector3.forward, MoveGear.Run, false, VerticalIntent.None, false, MissileRequest.None);
+
+        Assert.That(intent.Facing, Is.EqualTo(Vector3.zero));
+    }
+
+    [Test]
+    public void Intent_CarriesExplicitFacingIndependentlyOfMove()
+    {
+        MechaIntent intent = new MechaIntent(
+            Vector3.left, MoveGear.Run, false, VerticalIntent.None, false, MissileRequest.None, Vector3.forward);
+
+        Assert.That(intent.Facing, Is.EqualTo(Vector3.forward));
+        Assert.That(intent.Move, Is.EqualTo(Vector3.left));
+    }
+
     // 与 MechaInputReader.ResolveWorldDirection 同一算法，此处独立复现以便纯计算测试。
     private static Vector3 Resolve(Transform basis, Vector2 input)
     {

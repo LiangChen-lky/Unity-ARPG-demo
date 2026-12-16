@@ -16,6 +16,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 17b5273a5c92f634faeaa6aa6d82e79b, type: 2}
   - {fileID: 11400000, guid: 8ddf8aa22e606de41bbf88e03f8f18f7, type: 2}
   - {fileID: 11400000, guid: e629cb6f025f9be4eb81a2d46f029484, type: 2}
-  samplePrefab: {fileID: 919132149155446097, guid: f8a70080ed072c5488e9336df5319d2b,
+  samplePrefab: {fileID: 2174949926601928569, guid: b2cad091cf0a85246828d8bbf145f383,
     type: 3}
   sampleRateMode: 0

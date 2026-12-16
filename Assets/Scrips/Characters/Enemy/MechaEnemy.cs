@@ -24,6 +24,8 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
 
     [SerializeField] private EnemySquadHost squadHost;
 
+    [field: SerializeField] public bool AiEnabled { get; set; } = true;
+
     public Rigidbody Rigidbody { get; private set; }
     public AnimancerComponent Animancer { get; private set; }
     public MechaThruster Thruster { get; private set; }
@@ -167,9 +169,10 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
                 : transform.position + transform.forward;
         RuntimeData.AttackTargetPosition = aimPoint;
 
-        // 在硬直期间清空意图，否则运行决策。
-        if (HitReceiver.IsStaggered)
+        // 在硬直或关闭决策时清空意图，否则运行决策。
+        if (HitReceiver.IsStaggered || !AiEnabled)
         {
+            coordinator?.ReleaseMissileToken(transform);
             RuntimeData.Intent = new MechaIntent(
                 Vector3.zero, MoveGear.Idle, false, VerticalIntent.None, false, MissileRequest.None);
         }

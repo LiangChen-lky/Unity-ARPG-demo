@@ -62,9 +62,15 @@ mecha-owned module:
 - **每棵角色栈各有一棵速度权威树**：`MechaThruster` 是唯一 `linearVelocity`
   写入点，`MechaMovementState` 是唯一 `MoveRotation` 调用点。`MechaEnemy` 复用同一套
   状态机与推力器，规则自动成立；`MechaArchitectureTests` 同时扫描两个角色目录。
-- **决策层与执行层分离**：`EnemyBrain` 只写 `RuntimeData.Intent`，不碰
-  `Rigidbody`；枪械与导弹挂载（`MechaWeaponMount` / `MechaMissileMount`）敌我共用，
-  导弹由组合根 `Update` 显式调用 `Tick()` 消费边沿。
+- **决策层与执行层分离**：`EnemyBrain` 只写 `RuntimeData.Intent`（含 `Facing`
+  驱动 4 向环绕/后撤），不碰 `Rigidbody`；数据流严格单向：`EnemyPerception`（视野
+  锥 + 近身 360° + 受击事件 + 小队警报 + 战斗记忆）每帧产出只读
+  `EnemyPerceptionSnapshot` → `EnemyBrain` 统一触发小队警报、调用 `EnemySteering`
+  （距离带 + 8 向 Context Steering 避障/避同伴）与导弹 Token 裁决 → 写入
+  `MechaIntent`。`EnemyCombatCoordinator` 由场景组件 `EnemySquadHost`（懒加载）
+  持有，不设全局单例；`MechaEnemy` 仅作薄组合根接线。枪械与导弹挂载
+  （`MechaWeaponMount` / `MechaMissileMount`）敌我共用，导弹由组合根 `Update`
+  显式调用 `Tick()` 消费边沿。
 - Concrete states follow the `[Character][StateName]State` naming convention
   (`MechaFlightState`, `PlayerAttackState`).
 

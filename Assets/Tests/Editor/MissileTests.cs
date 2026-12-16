@@ -896,6 +896,52 @@ public class MissileTests
         Assert.That(missile == null, Is.False, "友军也不该把导弹拦下来。");
     }
 
+    [Test]
+    public void FrontalLaunchHitsRunningLateralTarget()
+    {
+        // 正面 16m 发射追踪 5m/s 横移目标，应稳定命中。
+        Targetable target = CreateHitTarget(new Vector3(0f, IsolationHeight, 16f), out HitCounter hits);
+        Rigidbody targetBody = target.gameObject.AddComponent<Rigidbody>();
+        targetBody.isKinematic = false;
+        targetBody.useGravity = false;
+        targetBody.linearVelocity = new Vector3(5f, 0f, 0f);
+
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+
+        for (float elapsed = 0f; elapsed < 2.5f && missile != null; elapsed += 0.016f)
+        {
+            target.transform.position += targetBody.linearVelocity * 0.016f;
+            Physics.SyncTransforms();
+            Advance(missile, 0.016f);
+        }
+
+        Assert.That(hits.HitCount, Is.EqualTo(1), "正面发射应对 5m/s 横移目标稳定命中。");
+    }
+
+    [Test]
+    public void SprintLateralTargetEvadesGuidedMissile()
+    {
+        // 16m 距离 13m/s Sprint 横移目标应能甩掉正面发射导弹。
+        Targetable target = CreateHitTarget(new Vector3(0f, IsolationHeight, 16f), out HitCounter hits);
+        Rigidbody targetBody = target.gameObject.AddComponent<Rigidbody>();
+        targetBody.isKinematic = false;
+        targetBody.useGravity = false;
+        targetBody.linearVelocity = new Vector3(13f, 0f, 0f);
+
+        Missile missile = CreateMissile();
+        missile.Initialize(target, null, Vector3.zero, Vector3.forward);
+
+        for (float elapsed = 0f; elapsed < 2.5f && missile != null; elapsed += 0.016f)
+        {
+            target.transform.position += targetBody.linearVelocity * 0.016f;
+            Physics.SyncTransforms();
+            Advance(missile, 0.016f);
+        }
+
+        Assert.That(hits.HitCount, Is.EqualTo(0), "13m/s Sprint 横移应在典型交战距离甩掉导弹。");
+    }
+
     #endregion
 
     #region Helpers

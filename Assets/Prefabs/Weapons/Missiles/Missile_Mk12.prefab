@@ -49,6 +49,8 @@ MonoBehaviour:
   <CruiseSpeed>k__BackingField: 35
   <Acceleration>k__BackingField: 25
   <TurnRate>k__BackingField: 360
+  <HomingTurnRate>k__BackingField: 95
+  <LeadFactor>k__BackingField: 0.3
   <Lifetime>k__BackingField: 8
   <MaxDistance>k__BackingField: 200
   <HitRadius>k__BackingField: 0.12
@@ -58,7 +60,7 @@ MonoBehaviour:
   <ImpactLifetime>k__BackingField: 2
   <EjectionBlendDuration>k__BackingField: 0.08
   <TurnAcceleration>k__BackingField: 1440
-  <TurnResponseTime>k__BackingField: 0.25
+  <TurnResponseTime>k__BackingField: 0.06
   <EjectionPitch>k__BackingField: 15
   <RearArcSpeed>k__BackingField: 12
   <RearArcAngle>k__BackingField: 45

@@ -19,8 +19,14 @@ public class Missile : MonoBehaviour
     [field: Tooltip("速率收敛加速度（米/秒²）。")]
     [field: SerializeField] public float Acceleration { get; private set; } = 25f;
 
-    [field: Tooltip("最大转弯角速度（度/秒）：这是导弹可被甩掉的原因。")]
+    [field: Tooltip("恢复弧最大转弯角速度（度/秒）。")]
     [field: SerializeField] public float TurnRate { get; private set; } = 360f;
+
+    [field: Tooltip("追踪段最大转弯角速度（度/秒）：这是高速横移可甩掉导弹的原因。")]
+    [field: SerializeField] public float HomingTurnRate { get; private set; } = 95f;
+
+    [field: Tooltip("预测拦截提前量系数：0 为纯追踪，1 为完全提前拦截。")]
+    [field: SerializeField, Range(0f, 1f)] public float LeadFactor { get; private set; } = 0.30f;
 
     [field: Tooltip("兜底生存期（秒）。")]
     [field: SerializeField] public float Lifetime { get; private set; } = 8f;
@@ -45,7 +51,7 @@ public class Missile : MonoBehaviour
     [field: SerializeField] public float TurnAcceleration { get; private set; } = 1440f;
 
     [field: Tooltip("接近目标方向时收束转向的时间常数（秒）。")]
-    [field: SerializeField] public float TurnResponseTime { get; private set; } = 0.25f;
+    [field: SerializeField] public float TurnResponseTime { get; private set; } = 0.06f;
 
     [field: Tooltip("出膛时相对炮管方向的上仰角（度）。")]
     [field: SerializeField] public float EjectionPitch { get; private set; } = 15f;
@@ -285,7 +291,7 @@ public class Missile : MonoBehaviour
         }
 
         float interceptTime = CalculateInterceptTime(
-            targetPosition - transform.position, targetVelocity, CruiseSpeed);
+            targetPosition - transform.position, targetVelocity, CruiseSpeed) * LeadFactor;
         aimPoint = followLastKnownPosition
             ? targetPosition
             : interceptTime > 0f
@@ -345,9 +351,10 @@ public class Missile : MonoBehaviour
         float turnScale = rearArc || Phase != MissileFlightPhase.Ejection || EjectionBlendDuration <= 0f
             ? 1f
             : Mathf.SmoothStep(0f, 1f, elapsed / EjectionBlendDuration);
+        float maxTurnRate = rearArc ? TurnRate : HomingTurnRate;
         Velocity = CalculateGuidedVelocity(
             Velocity, desiredDirection, speedTarget, Acceleration,
-            TurnRate * turnScale, TurnAcceleration, TurnResponseTime, deltaTime, ref currentTurnRate, rearArc);
+            maxTurnRate * turnScale, TurnAcceleration, TurnResponseTime, deltaTime, ref currentTurnRate, rearArc);
 
         // 本帧转向后再判定是否已对准或满足高空安全俯冲交接条件。
         if (Phase == MissileFlightPhase.RearArc)

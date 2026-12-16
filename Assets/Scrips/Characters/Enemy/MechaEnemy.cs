@@ -22,6 +22,8 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
     [field: Tooltip("追击目标；留空则在 Awake 时按 Player tag 查找。")]
     [field: SerializeField] public Transform ChaseTarget { get; private set; }
 
+    [SerializeField] private EnemySquadHost squadHost;
+
     public Rigidbody Rigidbody { get; private set; }
     public AnimancerComponent Animancer { get; private set; }
     public MechaThruster Thruster { get; private set; }
@@ -38,9 +40,10 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
 
     public Vector3 AttackTargetPosition => RuntimeData.AttackTargetPosition;
 
-    private EnemyIntentSource intentSource;
     private EnemyPerception perception;
+    private EnemySteering steering;
     private EnemyBrain brain;
+    private EnemyCombatCoordinator coordinator;
 
     private void Awake()
     {
@@ -75,10 +78,36 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
         RuntimeData.TargetRotationAngle = transform.eulerAngles.y;
         MovementStateMachine = new MechaMovementStateMachine(this);
 
-        intentSource = new EnemyIntentSource(transform, EnemyData.StopDistance);
+        if (squadHost == null)
+        {
+            squadHost = FindFirstObjectByType<EnemySquadHost>();
+        }
+
+        coordinator = squadHost != null ? squadHost.Coordinator : null;
         perception = new EnemyPerception(
-            transform, EnemyData.ObstructionMask, EnemyData.SightRange, EnemyData.FieldOfView);
-        brain = new EnemyBrain(perception, intentSource, EnemyData.FireInterval);
+            transform,
+            EnemyData.ObstructionMask,
+            EnemyData.SightRange,
+            EnemyData.FieldOfView,
+            EnemyData.ProximitySenseRange,
+            EnemyData.DisengageRange,
+            EnemyData.MemoryDuration);
+        steering = new EnemySteering(
+            transform,
+            EnemyData.ObstructionMask,
+            EnemyData.MinEngageDistance,
+            EnemyData.IdealEngageDistance,
+            EnemyData.MaxEngageDistance,
+            EnemyData.StrafeSwitchInterval,
+            EnemyData.ObstacleProbeDistance,
+            EnemyData.AllySeparationDistance);
+        brain = new EnemyBrain(
+            transform,
+            perception,
+            steering,
+            EnemyData.MaxEngageDistance,
+            EnemyData.FireInterval,
+            coordinator);
         FiringStateMachine = new MechaFiringStateMachine(this);
 
         // 推导胸部锁定点并初始化受击组件。
@@ -90,6 +119,7 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
         Stats.Initialize(EnemyData.MaxHealth);
         HitReceiver.Initialize(Stats);
         Stats.Died += OnDied;
+        HitReceiver.HitReceived += perception.NotifyDamaged;
 
         // 解析追击目标与可锁定引用。
         if (ChaseTarget == null)
@@ -99,6 +129,18 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
         }
 
         AttackTarget = ChaseTarget != null ? ChaseTarget.GetComponent<Targetable>() : null;
+    }
+
+    private void OnEnable()
+    {
+        // 向协调器登记成员与警报回调。
+        coordinator?.Register(transform, perception.NotifyAlerted);
+    }
+
+    private void OnDisable()
+    {
+        // 从协调器注销成员并回收导弹配额。
+        coordinator?.Unregister(transform);
     }
 
     private void Start()
@@ -133,9 +175,9 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
         }
         else
         {
-            bool canFire = MovementStateMachine.CurrentState is MechaIdlingState;
+            bool canFire = MovementStateMachine.CurrentState is not (MechaDashState or MechaStoppingState);
             MissileRequest readyMissiles = MissileMount != null ? MissileMount.ReadySides : MissileRequest.None;
-            brain.Tick(ChaseTarget, aimPoint, RuntimeData, Time.deltaTime, canFire, readyMissiles);
+            brain.Tick(ChaseTarget, aimPoint, RuntimeData, Time.deltaTime, Time.time, canFire, readyMissiles);
         }
 
         // 按顺序推进运动与射击状态机。
@@ -155,10 +197,15 @@ public class MechaEnemy : MonoBehaviour, IMechaAgent
 
     private void OnDestroy()
     {
-        // 退订死亡事件。
+        // 退订死亡与受击事件。
         if (Stats != null)
         {
             Stats.Died -= OnDied;
+        }
+
+        if (HitReceiver != null && perception != null)
+        {
+            HitReceiver.HitReceived -= perception.NotifyDamaged;
         }
     }
 

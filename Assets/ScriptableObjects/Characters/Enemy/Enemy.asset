@@ -19,4 +19,13 @@ MonoBehaviour:
     m_Bits: 64
   <SightRange>k__BackingField: 30
   <FieldOfView>k__BackingField: 120
+  <ProximitySenseRange>k__BackingField: 9
+  <DisengageRange>k__BackingField: 45
+  <MemoryDuration>k__BackingField: 4
+  <MinEngageDistance>k__BackingField: 8
+  <IdealEngageDistance>k__BackingField: 14
+  <MaxEngageDistance>k__BackingField: 22
+  <StrafeSwitchInterval>k__BackingField: 3
+  <ObstacleProbeDistance>k__BackingField: 3.5
+  <AllySeparationDistance>k__BackingField: 4
   <FireInterval>k__BackingField: 1.5

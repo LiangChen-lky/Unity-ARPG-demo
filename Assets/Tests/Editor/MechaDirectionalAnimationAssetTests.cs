@@ -7,11 +7,13 @@ using UnityEngine;
 public class MechaDirectionalAnimationAssetTests
 {
     private const string MechaAssetPath = "Assets/ScriptableObjects/Characters/Mecha/Mecha.asset";
+    private const string EnemyMechaAssetPath = "Assets/ScriptableObjects/Characters/Enemy/Enemy_Mecha.asset";
 
-    [Test]
-    public void DashData_AllEightOctantsHaveNonLoopingClipsHostingBothRamps()
+    [TestCase(MechaAssetPath)]
+    [TestCase(EnemyMechaAssetPath)]
+    public void DashData_AllEightOctantsHaveNonLoopingClipsHostingBothRamps(string assetPath)
     {
-        MechaSO mecha = AssetDatabase.LoadAssetAtPath<MechaSO>(MechaAssetPath);
+        MechaSO mecha = AssetDatabase.LoadAssetAtPath<MechaSO>(assetPath);
         Assert.That(mecha, Is.Not.Null);
 
         MechaDashData dashData = mecha.ManeuverData.DashData;
@@ -31,10 +33,11 @@ public class MechaDirectionalAnimationAssetTests
         }
     }
 
-    [Test]
-    public void SprintData_DirectionalMixerHasFourLoopingClipsAndThresholds()
+    [TestCase(MechaAssetPath)]
+    [TestCase(EnemyMechaAssetPath)]
+    public void SprintData_DirectionalMixerHasFourLoopingClipsAndThresholds(string assetPath)
     {
-        MechaSO mecha = AssetDatabase.LoadAssetAtPath<MechaSO>(MechaAssetPath);
+        MechaSO mecha = AssetDatabase.LoadAssetAtPath<MechaSO>(assetPath);
         Assert.That(mecha, Is.Not.Null);
 
         MixerTransition2D mixer = mecha.ManeuverData.SprintData.DirectionalMixer;
@@ -53,10 +56,11 @@ public class MechaDirectionalAnimationAssetTests
         }
     }
 
-    [Test]
-    public void RunData_DirectionalMixerHasFourLoopingClipsAndThresholds()
+    [TestCase(MechaAssetPath)]
+    [TestCase(EnemyMechaAssetPath)]
+    public void RunData_DirectionalMixerHasFourLoopingClipsAndThresholds(string assetPath)
     {
-        MechaSO mecha = AssetDatabase.LoadAssetAtPath<MechaSO>(MechaAssetPath);
+        MechaSO mecha = AssetDatabase.LoadAssetAtPath<MechaSO>(assetPath);
         Assert.That(mecha, Is.Not.Null);
 
         MixerTransition2D mixer = mecha.GroundedData.RunData.DirectionalMixer;
@@ -75,10 +79,11 @@ public class MechaDirectionalAnimationAssetTests
         }
     }
 
-    [Test]
-    public void StopData_AllFourQuadrantsHaveNonLoopingClipsAndBakedPositiveSpeedCurves()
+    [TestCase(MechaAssetPath)]
+    [TestCase(EnemyMechaAssetPath)]
+    public void StopData_AllFourQuadrantsHaveNonLoopingClipsAndBakedPositiveSpeedCurves(string assetPath)
     {
-        MechaSO mecha = AssetDatabase.LoadAssetAtPath<MechaSO>(MechaAssetPath);
+        MechaSO mecha = AssetDatabase.LoadAssetAtPath<MechaSO>(assetPath);
         Assert.That(mecha, Is.Not.Null);
 
         MechaStopData stopData = mecha.StopData;

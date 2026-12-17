@@ -1928,7 +1928,7 @@ MonoBehaviour:
   m_YDamping: 0.4
   m_ZDamping: 1
   m_TargetMovementOnly: 1
-  m_ScreenX: 0.4
+  m_ScreenX: 0.5
   m_ScreenY: 0.5
   m_CameraDistance: 3
   m_DeadZoneWidth: 0
@@ -3496,6 +3496,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAiToggleHud
   startAiEnabled: 0
+  toggleKey: 94
 --- !u!1 &961417350
 GameObject:
   m_ObjectHideFlags: 0
@@ -4743,7 +4744,7 @@ MonoBehaviour:
   m_YDamping: 0.4
   m_ZDamping: 1
   m_TargetMovementOnly: 1
-  m_ScreenX: 0.4
+  m_ScreenX: 0.5
   m_ScreenY: 0.5
   m_CameraDistance: 3
   m_DeadZoneWidth: 0

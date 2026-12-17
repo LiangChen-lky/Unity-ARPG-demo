@@ -296,7 +296,8 @@ physics step that composes and writes velocity. "Single" means states never
 touch `linearVelocity` and the composition happens once per step — not that
 literally one method assigns it: `MechaGrounding.ApplyFloatForce` writes the
 vertical component on behalf of the thruster and must only be reached through
-the `GroundFloat` policy. States only *submit* a horizontal candidate
+`MechaThruster` (`GroundFloat`, or the grounded non-ascending branch of
+`DashGate`). States only *submit* a horizontal candidate
 (`SetHorizontalVelocity`); a step with no submission keeps its inertia. The
 thruster writes last, in `MechaPlayer.FixedUpdate`, after
 `MovementStateMachine.PhysicsUpdate()`.

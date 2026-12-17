@@ -111,6 +111,22 @@ public class MechaThrusterVerticalTests
     }
 
     [Test]
+    public void DashGatePullsDownToFloatHeightWhenGroundedAboveTarget()
+    {
+        CreateGroundAndRebuildThruster();
+        // 落在探针射程内（1.009 + 0.25 = 1.259 < 1.3）但高于贴地平衡点 0.25 m。
+        go.transform.position = new Vector3(0f, 0.25f, 0f);
+        Physics.SyncTransforms();
+
+        body.linearVelocity = Vector3.zero;
+        thruster.PhysicsUpdate(MechaVerticalPolicy.DashGate, VerticalIntent.None);
+
+        float expectedVy = new MechaGroundingData().GroundReachForce * -0.25f;
+        Assert.That(thruster.IsGrounded, Is.True);
+        Assert.That(body.linearVelocity.y, Is.EqualTo(expectedVy).Within(0.01f));
+    }
+
+    [Test]
     public void SetVerticalVelocityWritesYOnly()
     {
         body.linearVelocity = new Vector3(1f, 0f, 2f);

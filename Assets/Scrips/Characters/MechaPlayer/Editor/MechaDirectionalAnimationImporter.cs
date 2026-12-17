@@ -35,6 +35,13 @@ public static class MechaDirectionalAnimationImporter
         ("Mecha_Sprint_R.fbx", new Vector2(1f, 0f)),
     };
 
+    private static readonly Dictionary<string, float> SprintHeightOffsets = new Dictionary<string, float>
+    {
+        { "Mecha_Sprint_F.fbx", 0.32f },
+        { "Mecha_Sprint_L.fbx", 0.24f },
+        { "Mecha_Sprint_R.fbx", 0.24f },
+    };
+
     private static readonly (string FileName, string PropertyName)[] BrakeMappings =
     {
         ("Mecha_Brake_F.fbx", "<ManeuverMotion>k__BackingField"),
@@ -69,7 +76,8 @@ public static class MechaDirectionalAnimationImporter
         // 先统一配置 20 个 FBX 的 Humanoid 与循环设置。
         Avatar runSourceAvatar = EnsureTPoseSourceAvatar();
         Dictionary<string, AnimationClip> dashClips = ImportGroup(DashFolder, GetFileNames(DashMappings), false, null, false);
-        Dictionary<string, AnimationClip> sprintClips = ImportGroup(SprintFolder, GetFileNames(SprintMappings), true, null, false);
+        Dictionary<string, AnimationClip> sprintClips = ImportGroup(
+            SprintFolder, GetFileNames(SprintMappings), true, null, false, SprintHeightOffsets);
         Dictionary<string, AnimationClip> brakeClips = ImportGroup(BrakeFolder, GetFileNames(BrakeMappings), false, null, false);
         Dictionary<string, AnimationClip> runClips = ImportGroup(RunFolder, GetFileNames(RunMappings), true, runSourceAvatar, true);
 
@@ -122,14 +130,18 @@ public static class MechaDirectionalAnimationImporter
         IReadOnlyList<string> fileNames,
         bool loopTime,
         Avatar sourceAvatar,
-        bool bakeOriginalOrientation)
+        bool bakeOriginalOrientation,
+        IReadOnlyDictionary<string, float> heightOffsets = null)
     {
         Dictionary<string, AnimationClip> clips = new Dictionary<string, AnimationClip>(fileNames.Count);
 
         foreach (string fileName in fileNames)
         {
             string assetPath = folder + "/" + fileName;
-            ConfigureModelImporter(assetPath, loopTime, sourceAvatar, bakeOriginalOrientation);
+            float heightOffset = heightOffsets != null && heightOffsets.TryGetValue(fileName, out float offset)
+                ? offset
+                : 0f;
+            ConfigureModelImporter(assetPath, loopTime, sourceAvatar, bakeOriginalOrientation, heightOffset);
             AnimationClip clip = LoadMainClip(assetPath);
             clips[fileName] = clip;
             Debug.Log("[MechaDirectionalAnimationImporter] " + fileName + " length=" + clip.length.ToString("F4") + " loop=" + clip.isLooping);
@@ -142,7 +154,8 @@ public static class MechaDirectionalAnimationImporter
         string assetPath,
         bool loopTime,
         Avatar sourceAvatar,
-        bool bakeOriginalOrientation)
+        bool bakeOriginalOrientation,
+        float heightOffset = 0f)
     {
         ModelImporter importer = AssetImporter.GetAtPath(assetPath) as ModelImporter;
         if (importer == null)
@@ -150,7 +163,7 @@ public static class MechaDirectionalAnimationImporter
             throw new InvalidOperationException("找不到 FBX 导入器，路径为 " + assetPath);
         }
 
-        // 设为 Humanoid，按需复用角色 T-pose Avatar 并覆写循环与朝向设置。
+        // 设为 Humanoid，按需复用角色 T-pose Avatar 并覆写循环、朝向与高度偏移设置。
         importer.animationType = ModelImporterAnimationType.Human;
         if (sourceAvatar != null)
         {
@@ -183,6 +196,14 @@ public static class MechaDirectionalAnimationImporter
             {
                 clipAnimations[index].lockRootRotation = true;
                 clipAnimations[index].keepOriginalOrientation = true;
+            }
+
+            if (heightOffset != 0f)
+            {
+                clipAnimations[index].lockRootHeightY = true;
+                clipAnimations[index].keepOriginalPositionY = true;
+                clipAnimations[index].heightFromFeet = false;
+                clipAnimations[index].heightOffset = heightOffset;
             }
         }
 

@@ -40,7 +40,7 @@ public class MechaThruster
         body.linearVelocity = velocity;
     }
 
-    // 进 Dash 族时清一次垂速；之后贴地保高、离地按重力下落。
+    // 进 Dash 族时清一次垂速，之后贴地走浮空力收敛、离地按重力下落。
     public void ClearVerticalVelocity()
     {
         SetVerticalVelocity(0f);
@@ -93,11 +93,10 @@ public class MechaThruster
 
     private void ApplyDashGate(VerticalIntent vertical, bool grounded)
     {
-        float dt = Time.fixedDeltaTime;
-        Vector3 velocity = body.linearVelocity;
-
         if (vertical == VerticalIntent.Ascend)
         {
+            float dt = Time.fixedDeltaTime;
+            Vector3 velocity = body.linearVelocity;
             velocity.y = Mathf.MoveTowards(
                 velocity.y,
                 verticalData.AscendSpeed,
@@ -106,15 +105,14 @@ public class MechaThruster
             return;
         }
 
-        // 离地按弹道下落，贴地保高。
+        // 离地按弹道下落，贴地走浮空力收敛到目标高度。
         if (!grounded)
         {
             ApplyBallistic();
             return;
         }
 
-        velocity.y = 0f;
-        body.linearVelocity = velocity;
+        grounding.ApplyFloatForce();
     }
 
     private void ApplyFlightControl(VerticalIntent vertical)

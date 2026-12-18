@@ -131,6 +131,101 @@ public class MechaFiringTests
     }
 
 
+    [TestCase("Assets/Prefabs/Characters/Players/KESTREL-07_Rinne.prefab")]
+    [TestCase("Assets/Prefabs/Characters/Players/Y Bot.prefab")]
+    [TestCase("Assets/Prefabs/Characters/Players/七实_无装甲.prefab")]
+    [TestCase("Assets/Prefabs/Characters/Players/洁塔薇_泛用式_破晓.prefab")]
+    [TestCase("Assets/Prefabs/Characters/Players/Cian.prefab")]
+    [TestCase("Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab")]
+    public void CharacterModelHasRightArmChain(string prefabPath)
+    {
+        GameObject contents = PrefabUtility.LoadPrefabContents(prefabPath);
+        try
+        {
+            Animator animator = contents.GetComponentInChildren<Animator>(true);
+            Assert.That(animator, Is.Not.Null, prefabPath);
+            Assert.That(animator.avatar, Is.Not.Null, prefabPath);
+            Assert.That(animator.avatar.isHuman && animator.avatar.isValid, Is.True, prefabPath);
+            Transform spine = animator.GetBoneTransform(HumanBodyBones.Spine);
+            Transform upper = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            Transform lower = animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            Transform hand = animator.GetBoneTransform(HumanBodyBones.RightHand);
+            Assert.That(spine, Is.Not.Null, prefabPath);
+            Assert.That(upper, Is.Not.Null, prefabPath);
+            Assert.That(lower, Is.Not.Null, prefabPath);
+            Assert.That(hand, Is.Not.Null, prefabPath);
+            Assert.That(lower.IsChildOf(upper), Is.True, "前臂必须在右上臂之下；" + prefabPath);
+            Assert.That(hand.IsChildOf(lower), Is.True, "右手必须在右前臂之下；" + prefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
+    [TestCase("Assets/Prefabs/Characters/Players/Y Bot.prefab", 0.554393f, -0.417079f, -0.482185f, -0.534968f)]
+    [TestCase("Assets/Prefabs/Characters/Players/七实_无装甲.prefab", -0.575896f, -0.406649f, -0.440870f, 0.555531f)]
+    [TestCase("Assets/Prefabs/Characters/Players/洁塔薇_泛用式_破晓.prefab", 0.635567f, 0.312788f, 0.403440f, -0.579184f)]
+    [TestCase("Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab", 0.554393f, -0.417079f, -0.482185f, -0.534968f)]
+    public void WeaponSocketUsesCalibratedLocalRotation(string prefabPath, float x, float y, float z, float w)
+    {
+        GameObject contents = PrefabUtility.LoadPrefabContents(prefabPath);
+        try
+        {
+            Transform socket = contents.GetComponentsInChildren<Transform>(true).Single(t => t.name == "WeaponSocket");
+            Quaternion rotation = socket.localRotation;
+            Assert.That(rotation.x, Is.EqualTo(x).Within(1e-3f), prefabPath);
+            Assert.That(rotation.y, Is.EqualTo(y).Within(1e-3f), prefabPath);
+            Assert.That(rotation.z, Is.EqualTo(z).Within(1e-3f), prefabPath);
+            Assert.That(rotation.w, Is.EqualTo(w).Within(1e-3f), prefabPath);
+            Assert.That(socket.localPosition, Is.EqualTo(Vector3.zero), prefabPath);
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(contents);
+        }
+    }
+
+    [Test]
+    public void EnemyPrefabBindsEnemyMechaData()
+    {
+        GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Characters/Enemies/Enemy_YBot.prefab");
+        MechaEnemy enemy = prefab.GetComponentInChildren<MechaEnemy>(true);
+        Assert.That(enemy, Is.Not.Null);
+        Assert.That(enemy.Data, Is.SameAs(AssetDatabase.LoadAssetAtPath<MechaSO>(EnemyAssetPath)));
+    }
+
+    [Test]
+    public void SandboxPlayerBindsMechaData()
+    {
+        Scene scene = SceneManager.GetSceneByPath(SandboxScenePath);
+        bool closeAfter = !scene.IsValid() || !scene.isLoaded;
+        if (closeAfter) scene = EditorSceneManager.OpenScene(SandboxScenePath, OpenSceneMode.Additive);
+        try
+        {
+            MechaPlayer player = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MechaPlayer>(true)).Single();
+            Assert.That(player.Data, Is.SameAs(AssetDatabase.LoadAssetAtPath<MechaSO>(MechaAssetPath)));
+        }
+        finally
+        {
+            if (closeAfter) EditorSceneManager.CloseScene(scene, true);
+        }
+    }
+
+    [Test]
+    public void AimImplementationGuardsRightArmAndRotationContract()
+    {
+        string source = File.ReadAllText(AimScriptPath);
+        Assert.That(source, Does.Contain("HumanBodyBones.RightUpperArm"));
+        Assert.That(source, Does.Contain("HumanBodyBones.RightLowerArm"));
+        Assert.That(source, Does.Contain("HumanBodyBones.RightHand"));
+        Assert.That(source, Does.Contain("HandReachRatio"));
+        Assert.That(source, Does.Contain("targetRotationWeight = 0f"));
+        Assert.That(source, Does.Not.Contain("handTarget.rotation = Quaternion.LookRotation"));
+        Assert.That(source, Does.Not.Contain("HandTargetDistance"));
+        Assert.That(source, Does.Not.Contain("AimAxis"));
+        Assert.That(source, Does.Not.Contain("ResolveAxis(root.up"));
+    }
     private static SerializedProperty GetFiringAnimation(MechaSO mecha)
     {
         SerializedProperty firingData = new SerializedObject(mecha).FindProperty("<FiringData>k__BackingField");

@@ -270,6 +270,8 @@ MonoBehaviour:
   <HitReceiver>k__BackingField: {fileID: 3846587121277966387}
   <Targetable>k__BackingField: {fileID: 1540231188344041582}
   <ChaseTarget>k__BackingField: {fileID: 0}
+  squadHost: {fileID: 0}
+  <AiEnabled>k__BackingField: 1
 --- !u!1001 &615327645738957790
 PrefabInstance:
   m_ObjectHideFlags: 0

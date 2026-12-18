@@ -425,6 +425,36 @@ public class MechaFiringAimMathTests
         Assert.Throws<InvalidOperationException>(() => MechaFiringAim.ComputeElbowHintPosition(Vector3.zero, Vector3.forward, Vector3.forward, float.NaN));
     }
 
+    [TestCase(0f, 0f, 0f)]
+    [TestCase(1f, 0f, 0f)]
+    [TestCase(2.5f, 0f, 0.5f)]
+    [TestCase(4f, 0f, 1f)]
+    [TestCase(0f, 0.02f, 0f)]
+    [TestCase(0f, 0.04f, 0.5f)]
+    [TestCase(0f, 0.06f, 1f)]
+    public void ComputeRightArmWeightFollowsResidualAndVerticalThresholds(float residualDegrees, float verticalOffset, float expectedWeight)
+    {
+        float weight = MechaFiringAim.ComputeRightArmWeight(residualDegrees, verticalOffset, 0.4f);
+
+        Assert.That(weight, Is.EqualTo(expectedWeight).Within(Tolerance));
+    }
+
+    [Test]
+    public void ComputeRightArmWeightUsesLargestOfResidualAndVertical()
+    {
+        float weight = MechaFiringAim.ComputeRightArmWeight(3.25f, 0.04f, 0.4f);
+
+        Assert.That(weight, Is.EqualTo(0.75f).Within(Tolerance));
+    }
+
+    [Test]
+    public void ComputeRightArmWeightThrowsForInvalidArmLength()
+    {
+        Assert.Throws<InvalidOperationException>(() => MechaFiringAim.ComputeRightArmWeight(0f, 0f, 0f));
+        Assert.Throws<InvalidOperationException>(() => MechaFiringAim.ComputeRightArmWeight(0f, 0f, float.NaN));
+        Assert.Throws<InvalidOperationException>(() => MechaFiringAim.ComputeRightArmWeight(0f, 0f, float.PositiveInfinity));
+    }
+
     private static bool IsFinite(Vector3 value)
     {
         return float.IsFinite(value.x) && float.IsFinite(value.y) && float.IsFinite(value.z);

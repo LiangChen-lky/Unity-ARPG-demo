@@ -216,13 +216,34 @@ gap oscillate instead of decay.
 
 - Aiming is Fire-only and self-contained: `MechaFiringAim` (`Utilities/Firing/`)
   builds a runtime rig at `MechaPlayer.Start` — Spine `MultiAimConstraint` plus a
-  left-arm `TwoBoneIKConstraint` — and both constraint weights follow
-  `AnimancerLayer.Weight`. The waist twist is clamped to
-  `MechaFiringData.TwistLimits`; beyond it the left arm IK covers the residual. The
-  clamp tracks the aim yaw continuously (unwrapped) and only then clamps the twist,
-  so the waist holds on one side instead of flipping. The firing clip is a side-on
-  stance (`AimAxis = X_NEG`), so the waist sits about 90° from the aim by design;
-  Movement and the input layer are never touched.
+  right-arm `TwoBoneIKConstraint` over RightUpperArm/RightLowerArm/RightHand.
+  `ComputeAimYaw` projects character forward and aim direction onto the horizontal
+  plane first, so elevation never leaks into waist yaw. `AimYawState` advances and
+  reanchors the target yaw before clamping to `MechaFiringData.TwistLimits`;
+  `Update(float deltaTime)` slews applied twist toward the clamped target at 720°/s
+  with a 24° per-call cap so reanchor or a long hitch cannot snap the waist. Only
+  `Snap` bypasses slew for explicit initialization, and stopping fire resets it.
+  `ResolveAxis(spine, root.forward)`
+  is only a startup dominant-axis approximation, and `worldUpType=None` means
+  `upAxis` is not used for correction; runtime acceptance must measure the
+  constrained Spine direction. The spine weight follows `AnimancerLayer.Weight`.
+  Right-arm reach is `HandReachRatio` (default 0.90) times the measured upper+lower
+  arm length. Its target weight is the larger of the yaw residual and vertical
+  offset ramps, smoothed toward target with `deltaTime/0.08` and multiplied once
+  by the firing layer weight; `targetPositionWeight=1`, `targetRotationWeight=0`,
+  `hintWeight=0.6`. `Update(float deltaTime)` accepts an explicit frame step for
+  deterministic probes; the parameterless overload uses `Time.deltaTime`.
+  Front-reachable poses let the v5 right-arm animation play without IK; large yaw
+  residual or elevation engages IK. `ElbowHintState` parallel-transports its pole
+  along the frame-to-frame hand direction, with a vertical/zero-direction fallback
+  only for the first sample or a near-antipodal jump; hint offsets stay scaled by
+  arm length. This avoids a fixed pole reference's singularity near vertical aim.
+  WeaponSocket rotations (and 七实's offset)
+  are calibrated on Y Bot/Enemy_YBot, 七实, and 洁塔薇 so the actual
+  `Firearm.Muzzle` points forward at the firing frame; Rinne/Cian were already
+  within tolerance and stay untouched. `Firearm.Fire` still aims from actual
+  `Muzzle.position` to the aim point, so visual muzzle direction and projectile
+  direction are verified separately. Movement and the input layer are never touched.
 
 **Crosshair** (`Assets/Scrips/UI/MechaCrosshair.cs`) is two parts, not one:
 

@@ -1,7 +1,6 @@
 using System;
 using Animancer;
 using UnityEngine;
-using UnityEngine.Animations.Rigging;
 
 [Serializable]
 public class MechaFiringData
@@ -16,17 +15,14 @@ public class MechaFiringData
     [field: SerializeField]
     public float AimDistance { get; private set; } = 10f;
 
-    [field: Tooltip("对准轴：应选与发射手臂同侧的躯干侧向。")]
-    [field: SerializeField]
-    public MultiAimConstraintData.Axis AimAxis { get; private set; } = MultiAimConstraintData.Axis.X_NEG;
-
-    [field: Tooltip("腰部扭转限幅（度）；超出部分由左臂 IK 补。")]
+    [field: Tooltip("腰部扭转限幅（度）；超出部分由右臂 IK 补。")]
     [field: SerializeField]
     public Vector2 TwistLimits { get; private set; } = new Vector2(-90f, 90f);
 
-    [field: Tooltip("左臂 IK 目标距肩部的米数；越近越保留弯肘。")]
+    [field: Tooltip("右臂 IK 目标距肩部的比例；按该角色真实右臂长换算。")]
+    [field: Range(0.5f, 0.98f)]
     [field: SerializeField]
-    public float HandTargetDistance { get; private set; } = 1f;
+    public float HandReachRatio { get; private set; } = 0.90f;
 
     [field: Tooltip("开火剪辑的归一化进度：到这里才真正射出子弹，用来对齐抬枪动作。")]
     [field: Range(0f, 0.99f)]

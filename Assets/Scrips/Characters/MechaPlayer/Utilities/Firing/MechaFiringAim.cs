@@ -64,7 +64,7 @@ public class MechaFiringAim
 
         // 计算左臂 IK 目标与肘部提示位置。
         Vector3 handDirection = (aimPoint - leftUpperArm.position).normalized;
-        handTarget.position = leftUpperArm.position + handDirection * agent.Data.FiringData.HandTargetDistance;
+        handTarget.position = leftUpperArm.position + handDirection * agent.Data.FiringData.HandReachRatio;
 
         // 对齐手掌朝向。
         Vector3 palmForward = Vector3.ProjectOnPlane(Vector3.up, handDirection).normalized;
@@ -126,7 +126,7 @@ public class MechaFiringAim
 
         MultiAimConstraintData aimData = aimConstraint.data;
         aimData.constrainedObject = spine;
-        aimData.aimAxis = agent.Data.FiringData.AimAxis;
+        aimData.aimAxis = MultiAimConstraintData.Axis.X_NEG;
         // 关闭向上修正以免超出扭角限幅。
         aimData.worldUpType = MultiAimConstraintData.WorldUpType.None;
         // 限幅由 MechaFiringAim 的准星钳制负责；约束放宽，否则钳制后的目标会被它再截断一次。

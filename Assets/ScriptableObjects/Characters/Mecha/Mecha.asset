@@ -2834,14 +2834,14 @@ MonoBehaviour:
         _NormalizedTimes: []
         _Callbacks: []
         _Names: []
-      _Clip: {fileID: 7400000, guid: f9ee43a1e95c39a429a9ca74c8b8b5d1, type: 2}
+      _Clip: {fileID: -623603649343465320, guid: d16c8feaefa6de9468e81e4b255a0028,
+        type: 3}
       _NormalizedStartTime: NaN
     <UpperBodyMask>k__BackingField: {fileID: 31900000, guid: bcbdee132c1b2904cacbd4358a99a4dd,
       type: 2}
     <AimDistance>k__BackingField: 10
-    <AimAxis>k__BackingField: 1
     <TwistLimits>k__BackingField: {x: -90, y: 90}
-    <HandTargetDistance>k__BackingField: 1
+    <HandReachRatio>k__BackingField: 0.9
     <ShootTime>k__BackingField: 0.35
   <LockOnData>k__BackingField:
     <ViewportSize>k__BackingField: {x: 0.6, y: 0.5}
